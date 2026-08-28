@@ -772,6 +772,18 @@ class Settings(BaseSettings):
     # in full here: default OFF, and admin-gated on top.
     graph_identity_lookup_enabled: bool = False
 
+    # Kill-switch for the identity-WRITE erasure guards (Track A §1b). One flag
+    # covers every non-resolver write path into IdentifiedVisitor: the dashboard
+    # "Identify" button and the CSV contact importer. Deliberately ONE flag, not
+    # per-site flags — a partial guard is a defeated guard, since an operator
+    # blocked at one door simply uses the other.
+    #
+    # Defaults ON, unlike most new flags here. The resolver's own write-boundary
+    # guard already ships enabled; leaving these two doors open by default would
+    # mean an erasure can be undone by retyping one email, which is the exact
+    # harm the erasure feature claims to prevent.
+    identity_write_erasure_guard_enabled: bool = True
+
     # ─── Server-side AI-fetch capture beacon (Handoff Detection H5) ───
     # When true, POST /api/v1/agents/fetch-beacon accepts an authenticated
     # server-side beacon (from the getbeam.fyi edge middleware) that classifies

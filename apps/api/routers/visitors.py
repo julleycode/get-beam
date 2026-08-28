@@ -1163,6 +1163,42 @@ async def manual_identify_visitor(
     if not visitor:
         raise HTTPException(status_code=404, detail="Visitor not found")
 
+    # ── Identity-write erasure guard (Track A §1b, path 4a) ──
+    # This route is the second front door into IdentifiedVisitor: the resolver's
+    # own write-boundary guard does not cover it, so without this check a site
+    # owner can undo a completed platform-wide erasure by retyping one email.
+    # Placed BEFORE the upsert block so it covers both the create branch and the
+    # existing-row overwrite branch (which reassigns identified.email) with one
+    # check.
+    if settings.identity_write_erasure_guard_enabled:
+        from apps.api.services.graph_erasure import GRAPH_WRITE_BLOCKING_SCOPES
+        from apps.api.services.suppression import is_email_suppressed_any
+
+        # Fail CLOSED, matching _upsert_beam_identity: when the guard cannot
+        # prove this person has NOT asked to be forgotten, refuse the write.
+        try:
+            blocked = await is_email_suppressed_any(
+                db, body.email, GRAPH_WRITE_BLOCKING_SCOPES
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("identity_write_guard_failed", error=str(exc))
+            blocked = True
+        if blocked:
+            # 422 and a deliberately generic message, never 403/404 and never the
+            # word "erased": this route is tenant-reachable, so the response must
+            # not become an existence oracle telling a site owner that a specific
+            # stranger was erased platform-wide. 422 is already the shape used for
+            # validation rejects on this surface.
+            logger.info(
+                "identity_write_blocked_erased",
+                source="manual",
+                visitor_id=visitor_id[:8],
+                site_id=site_id,
+            )
+            raise HTTPException(
+                status_code=422, detail="This email cannot be identified."
+            )
+
     # Upsert identified visitor
     existing = await db.execute(
         select(IdentifiedVisitor).where(
