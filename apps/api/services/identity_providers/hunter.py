@@ -24,7 +24,7 @@ class HunterMixin:
         success = data is not None
 
         elapsed_ms = int((time.monotonic() - start) * 1000)
-        cost = 0.0  # Hunter free tier
+        cost = 0.0  # Free plan: 50 credits/month (hunter.io/pricing) — $0 while on it
         await self._log_resolution(visitor, "hunter", success, cost, elapsed_ms)
 
         if data:
@@ -37,7 +37,21 @@ class HunterMixin:
 
         Retries up to 3× on transient errors (5xx, 429, timeouts).
         """
-        if not settings.hunter_api_key or not settings.hunter_enabled:
+        if not settings.hunter_enabled:
+            return None
+        if settings.mock_external_apis:
+            # Deterministic per-domain/offset fake so dev/tests/demo run keyless;
+            # offset cycling still yields a different contact per visitor.
+            position = offset + 1
+            return {
+                "email": f"mock.contact{position}@{domain}",
+                "full_name": f"Mock Contact {position}",
+                "city": None,
+                "region": None,
+                "country": None,
+                "confidence_score": 0.5,
+            }
+        if not settings.hunter_api_key:
             return None
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(

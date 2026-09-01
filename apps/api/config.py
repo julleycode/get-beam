@@ -972,8 +972,10 @@ class Settings(BaseSettings):
 
     # ─── Waterfall enrichment providers ───
     ipinfo_token: str = ""          # IP → company/geolocation (50K free/month)
-    hunter_api_key: str = ""        # Domain → employee emails (25 free/month)
-    apollo_api_key: str = ""        # Contact database + email finder (10K credits free/month)
+    hunter_api_key: str = ""        # Domain → employee emails (free plan: 50 credits/month — hunter.io/pricing)
+    apollo_api_key: str = ""        # Contact database + email finder (free plan: 900 credits/seat/YEAR, granted
+                                    # monthly ≈ 75/mo — apollo.io/pricing; people search = 0 credits,
+                                    # people/match = 1 credit — docs.apollo.io/docs/api-pricing)
 
     # ─── Provider on/off toggles (own-data P3) ───
     # Disable a provider WITHOUT deleting its key. Default on = no behavior change;
