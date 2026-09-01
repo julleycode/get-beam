@@ -12,7 +12,9 @@ Failures generally cost $0 (most providers bill per match/credit, not per call).
 # here if the plan changes and spend should start tracking).
 _DEFAULT_PRICES: dict[str, float] = {
     # Identity resolution
-    "pdl": 0.01,              # People Data Labs person/email enrich
+    "pdl": 0.28,              # People Data Labs person/email enrich — Pro Tier 1 list price
+                              # $0.28/credit ($98/mo for 350 credits, 1 credit per successful call;
+                              # peopledatalabs.com/pricing/person + support.peopledatalabs.com "Pricing & credits")
     "pdl_ip": 0.01,          # PDL IP-enrich
     "rb2b": 0.09,
     "leadpipe": 0.0,         # free trial
