@@ -64,3 +64,26 @@ class TestVisitorsSection:
         assert "<script>Co" not in html
         assert "&lt;script&gt;" in html
         assert "&lt;b&gt;X&lt;/b&gt;" in html
+
+
+async def test_agent_origin_row_is_not_person_level():
+    """AC10 at the digest query: an agent-origin row must sort into `rest`,
+    behind genuine person-level identities, never into the person bucket."""
+    from datetime import datetime, timezone
+    from unittest.mock import AsyncMock, MagicMock
+
+    from apps.api.services.outcome_digest import _top_visitors_this_week
+
+    result = MagicMock()
+    result.all.return_value = [
+        # (full_name, provider, source_agent_visit_id, is_abuse_flagged, title, company)
+        ("Agent Row", "rb2b", "agent-visit", False, "VP", "Acme"),
+        ("Human Row", "rb2b", None, False, "VP", "Globex"),
+    ]
+    db = MagicMock()
+    db.execute = AsyncMock(return_value=result)
+
+    out = await _top_visitors_this_week(
+        db, "site-1", cutoff=datetime(2026, 1, 1, tzinfo=timezone.utc)
+    )
+    assert [v.full_name for v in out] == ["Human Row", "Agent Row"]
