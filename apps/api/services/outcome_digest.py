@@ -200,6 +200,8 @@ async def _top_visitors_this_week(
             select(
                 IdentifiedVisitor.full_name,
                 IdentifiedVisitor.resolution_provider,
+                IdentifiedVisitor.source_agent_visit_id,
+                IdentifiedVisitor.is_abuse_flagged,
                 EnrichmentProfile.job_title,
                 EnrichmentProfile.company_name,
             )
@@ -219,11 +221,24 @@ async def _top_visitors_this_week(
 
     person_level: list[VisitorHighlight] = []
     rest: list[VisitorHighlight] = []
-    for full_name, provider, job_title, company_name in rows:
+    for (
+        full_name,
+        provider,
+        source_agent_visit_id,
+        is_abuse_flagged,
+        job_title,
+        company_name,
+    ) in rows:
         if not full_name and not company_name:
             continue
         highlight = VisitorHighlight(full_name, job_title, company_name)
-        (person_level if is_emailable_identity(provider) else rest).append(highlight)
+        (
+            person_level
+            if is_emailable_identity(
+                provider, source_agent_visit_id, bool(is_abuse_flagged)
+            )
+            else rest
+        ).append(highlight)
     return (person_level + rest)[:limit]
 
 

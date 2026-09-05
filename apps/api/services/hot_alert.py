@@ -85,7 +85,13 @@ async def maybe_send_hot_alert(
     # Only name/email the visitor when the identity is person-level. A company-
     # level guess (hunter/apollo) is a RANDOM employee, not the visitor — alert
     # that a high-intent visit happened without claiming/exposing a wrong person.
-    is_person = is_emailable_identity(identified.resolution_provider)
+    # Agent-origin (source_agent_visit_id) and abuse-flagged identities are
+    # likewise never named — same shared guardrail, all three args passed.
+    is_person = is_emailable_identity(
+        identified.resolution_provider,
+        getattr(identified, "source_agent_visit_id", None),
+        getattr(identified, "is_abuse_flagged", False),
+    )
     name = (
         (identified.full_name or identified.email or "A high-intent visitor")
         if is_person
