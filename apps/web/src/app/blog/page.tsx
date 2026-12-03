@@ -9,12 +9,10 @@ import {
 } from "@/lib/blog-fetch";
 import { PostList } from "@/components/blog/post-list";
 
-// ISR instead of force-dynamic: a publish/unpublish now shows within a 5-minute
-// window rather than instantly, and in exchange the HTML is CDN-cacheable.
-// force-dynamic made every request a cache MISS — slow TTFB for crawlers.
-// Literal, not the imported constant: Next statically analyses this export and
-// rejects non-literal values.
-export const revalidate = 300;
+// Request-time, not prerendered. The post list is cached for 5 minutes inside
+// the fetch. Prerendering this page bakes "No posts yet" whenever the build
+// cannot reach the API, and that HTML is what crawlers would get after deploy.
+export const dynamic = "force-dynamic";
 
 // The layout supplies the "| Beam" title template, so don't repeat the suffix.
 const DESCRIPTION =

@@ -10,10 +10,8 @@ import {
 } from "@/lib/blog-fetch";
 import { PostList } from "@/components/blog/post-list";
 
-// ISR instead of force-dynamic: a publish shows within 5 minutes instead of
-// instantly, in exchange for CDN-cacheable HTML (force-dynamic made every
-// crawler hit a cache MISS). Literal value — Next statically analyses it.
-export const revalidate = 300;
+// See blog/page.tsx. The tag's post list is still cached on the fetch.
+export const dynamic = "force-dynamic";
 
 type Params = { params: { tag: string } };
 

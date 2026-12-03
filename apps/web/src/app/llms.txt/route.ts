@@ -2,10 +2,9 @@ import { REVALIDATE_SECONDS, SITE_URL, fetchAllPublishedPosts } from "@/lib/blog
 import { blogPostDescription } from "@/lib/blog-seo";
 
 // Serves /llms.txt (https://llmstxt.org/) — a curated, LLM-readable map of the
-// public site. Uses the same revalidate fetch as /blog and the sitemap so a
-// freshly published post shows up without a redeploy, and a single upstream
-// miss does not drop the post list.
-export const revalidate = 300;
+// public site. Same cached fetch as /blog. Not prerendered: a build during an
+// API outage would otherwise publish this file with no posts.
+export const dynamic = "force-dynamic";
 
 // llms.txt link descriptions must be single-line. Collapse whitespace and cap
 // length so a long excerpt can't blow up the file or break the list format.
@@ -16,7 +15,12 @@ function oneLine(text: string | null, max = 160): string {
 }
 
 export async function GET(): Promise<Response> {
-  const posts = await fetchAllPublishedPosts(undefined, { revalidate: REVALIDATE_SECONDS });
+  let posts: Awaited<ReturnType<typeof fetchAllPublishedPosts>> = [];
+  try {
+    posts = await fetchAllPublishedPosts(undefined, { revalidate: REVALIDATE_SECONDS });
+  } catch {
+    // The pages section below is still useful if the post list can't be read.
+  }
 
   const lines: string[] = [
     "# Beam",

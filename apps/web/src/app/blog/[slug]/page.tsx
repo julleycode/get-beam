@@ -16,7 +16,8 @@ import {
   blogPostTitle,
 } from "@/lib/blog-seo";
 
-export const revalidate = 300;
+// See blog/page.tsx. A prerendered 404 while the API is down would stick.
+export const dynamic = "force-dynamic";
 
 type Params = { params: { slug: string } };
 
