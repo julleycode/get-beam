@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { decidePricingPlanClick } from "@/lib/pricing-checkout";
+import { useAuthSafe } from "@/lib/use-auth-safe";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -88,27 +90,40 @@ const FAQ = [
 
 export default function PricingPage() {
   const router = useRouter();
+  const auth = useAuthSafe();
+  // Click handler must see the latest Clerk snapshot. The token sync effect
+  // has not necessarily run yet on a cold load, so the handler waits and
+  // fetches a fresh token instead of reading api.getToken() once.
+  const authRef = useRef(auth);
+  authRef.current = auth;
   const [interval, setInterval] = useState<BillingInterval>("monthly");
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
 
   async function handlePlanClick(planId: string) {
-    if (planId === "free") {
-      router.push("/signup");
-      return;
-    }
-
-    const token = api.getToken();
-    if (!token) {
-      router.push(`/signup?plan=${planId}&interval=${interval}`);
-      return;
-    }
-
-    setLoadingPlan(planId);
+    if (planId !== "free") setLoadingPlan(planId);
     try {
-      const { checkout_url } = await api.createCheckout(
-        planId as "pro" | "max",
-        interval
-      );
+      const action = await decidePricingPlanClick({
+        planId,
+        interval,
+        readAuth: () => ({
+          isLoaded: authRef.current.isLoaded,
+          isSignedIn: authRef.current.isSignedIn,
+        }),
+        getToken: () => authRef.current.getToken(),
+        getCachedToken: () => api.getToken(),
+      });
+      if (action.type === "signup") {
+        router.push(action.href);
+        return;
+      }
+      // Only a freshly fetched Clerk JWT is written onto the client. A legacy
+      // cache hit is already what api.getToken() returns, and promoting it
+      // into the Clerk slot would change 401 handling.
+      if (action.source === "clerk") {
+        api.setClerkToken(action.token);
+        api.setClerkTokenGetter(() => authRef.current.getToken());
+      }
+      const { checkout_url } = await api.createCheckout(action.plan, action.interval);
       window.location.href = checkout_url;
     } catch {
       router.push(`/dashboard/billing?plan=${planId}&interval=${interval}`);
