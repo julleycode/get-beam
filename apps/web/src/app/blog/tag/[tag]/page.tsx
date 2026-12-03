@@ -5,7 +5,7 @@ import {
   OG_IMAGE_HEIGHT,
   OG_IMAGE_WIDTH,
   REVALIDATE_SECONDS,
-  fetchPublishedPosts,
+  fetchAllPublishedPosts,
   SITE_URL,
 } from "@/lib/blog-fetch";
 import { PostList } from "@/components/blog/post-list";
@@ -51,7 +51,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function BlogTagPage({ params }: Params) {
   const tag = decodeTag(params.tag);
-  const posts = await fetchPublishedPosts(50, tag, {
+  const posts = await fetchAllPublishedPosts(tag, {
     revalidate: REVALIDATE_SECONDS,
   });
 

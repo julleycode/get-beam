@@ -5,9 +5,16 @@ import {
   OG_IMAGE,
   REVALIDATE_SECONDS,
   SITE_URL,
+  fetchAllPublishedPosts,
   fetchPublishedPost,
   fetchPublishedPosts,
 } from "@/lib/blog-fetch";
+import {
+  blogPostCanonical,
+  blogPostDescription,
+  blogPostLastModified,
+  blogPostTitle,
+} from "@/lib/blog-seo";
 
 export const revalidate = 300;
 
@@ -15,7 +22,7 @@ type Params = { params: { slug: string } };
 
 // Pre-render known published slugs at build; new ones render on-demand (ISR).
 export async function generateStaticParams() {
-  const posts = await fetchPublishedPosts();
+  const posts = await fetchAllPublishedPosts(undefined, { revalidate: REVALIDATE_SECONDS });
   return posts.map((p) => ({ slug: p.slug }));
 }
 
@@ -23,20 +30,21 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const post = await fetchPublishedPost(params.slug);
   if (!post) return { title: "Post not found" };
 
-  const canonical = post.canonical_url || `${SITE_URL}/blog/${post.slug}`;
-  const description = post.meta_description || post.excerpt || undefined;
+  const canonical = blogPostCanonical(SITE_URL, post);
+  const description = blogPostDescription(post);
+  const title = blogPostTitle(post);
   // Fall back to the site's default social card so every post has an OG image
   // (a card-less link previews poorly and the twitter summary_large_image needs
   // an image to render). Posts can still override via og_image_url/cover.
   const ogImage = post.og_image_url || post.cover_image_url || OG_IMAGE;
 
   return {
-    title: post.meta_title || post.title,
+    title,
     description,
     alternates: { canonical },
     openGraph: {
       type: "article",
-      title: post.meta_title || post.title,
+      title,
       description,
       url: canonical,
       images: [{ url: ogImage }],
@@ -45,7 +53,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     },
     twitter: {
       card: "summary_large_image",
-      title: post.meta_title || post.title,
+      title,
       description,
       images: [ogImage],
     },
@@ -108,14 +116,15 @@ export default async function BlogPostPage({ params }: Params) {
     .filter((p, i, arr) => arr.findIndex((x) => x.slug === p.slug) === i)
     .slice(0, 4);
 
-  const canonical = post.canonical_url || `${SITE_URL}/blog/${post.slug}`;
+  const canonical = blogPostCanonical(SITE_URL, post);
+  const modified = blogPostLastModified(post);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: post.title,
-    description: post.meta_description || post.excerpt || undefined,
+    description: blogPostDescription(post),
     datePublished: post.published_at || undefined,
-    dateModified: post.published_at || undefined,
+    dateModified: modified ? modified.toISOString() : post.published_at || undefined,
     author: { "@type": "Person", name: post.author_name },
     image: post.og_image_url || post.cover_image_url || OG_IMAGE,
     mainEntityOfPage: { "@type": "WebPage", "@id": canonical },

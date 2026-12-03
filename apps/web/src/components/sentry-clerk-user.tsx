@@ -6,7 +6,7 @@ import { useEffect } from "react";
 
 /**
  * Puts the Clerk user id on the browser Sentry scope. Never email or name.
- * Only mount this under ClerkProvider (see layout.tsx HAS_CLERK).
+ * Only mount this under ClerkProvider (see ClerkAppShell).
  */
 export function SentryClerkUser() {
   const { isLoaded, userId } = useAuth();

@@ -5,7 +5,7 @@ import {
   OG_IMAGE_WIDTH,
   REVALIDATE_SECONDS,
   SITE_URL,
-  fetchPublishedPosts,
+  fetchAllPublishedPosts,
 } from "@/lib/blog-fetch";
 import { PostList } from "@/components/blog/post-list";
 
@@ -44,10 +44,10 @@ export const metadata: Metadata = {
 };
 
 export default async function BlogIndexPage() {
-  // Fetch up to the API max (100) so every published post is linked from the
-  // index. The default 50 left later posts orphaned from the index HTML, which
-  // leaves Google with "Discovered - currently not indexed".
-  const posts = await fetchPublishedPosts(100, undefined, {
+  // Every published post is linked from this index, including past the API's
+  // 100-item page. A later page that is not linked from /blog stays
+  // "Discovered - currently not indexed".
+  const posts = await fetchAllPublishedPosts(undefined, {
     revalidate: REVALIDATE_SECONDS,
   });
 

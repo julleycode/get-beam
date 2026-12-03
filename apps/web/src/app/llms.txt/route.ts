@@ -1,9 +1,11 @@
-import { SITE_URL, fetchPublishedPosts } from "@/lib/blog-fetch";
+import { REVALIDATE_SECONDS, SITE_URL, fetchAllPublishedPosts } from "@/lib/blog-fetch";
+import { blogPostDescription } from "@/lib/blog-seo";
 
 // Serves /llms.txt (https://llmstxt.org/) — a curated, LLM-readable map of the
-// public site. Dynamic like sitemap.ts: reflects the current published post set
-// (no-store fetch) so a freshly published post shows up without a redeploy.
-export const dynamic = "force-dynamic";
+// public site. Uses the same revalidate fetch as /blog and the sitemap so a
+// freshly published post shows up without a redeploy, and a single upstream
+// miss does not drop the post list.
+export const revalidate = 300;
 
 // llms.txt link descriptions must be single-line. Collapse whitespace and cap
 // length so a long excerpt can't blow up the file or break the list format.
@@ -14,9 +16,7 @@ function oneLine(text: string | null, max = 160): string {
 }
 
 export async function GET(): Promise<Response> {
-  // 100 is the blog API's max page size (?limit is capped at 100) — matches
-  // sitemap.ts. Revisit with pagination if published-post count nears 100.
-  const posts = await fetchPublishedPosts(100);
+  const posts = await fetchAllPublishedPosts(undefined, { revalidate: REVALIDATE_SECONDS });
 
   const lines: string[] = [
     "# Beam",
@@ -39,7 +39,7 @@ export async function GET(): Promise<Response> {
   if (posts.length > 0) {
     lines.push("", "## Blog posts", "");
     for (const post of posts) {
-      const desc = oneLine(post.excerpt || post.meta_description);
+      const desc = oneLine(blogPostDescription(post) || null);
       const suffix = desc ? `: ${desc}` : "";
       lines.push(`- [${post.title}](${SITE_URL}/blog/${post.slug})${suffix}`);
     }

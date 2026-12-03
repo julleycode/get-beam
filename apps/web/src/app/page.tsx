@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { api } from "@/lib/api";
+import { ClerkAppShell } from "@/components/clerk-app-shell";
 import { BrandSplash } from "@/components/skeletons";
 
 const HAS_CLERK = !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
@@ -45,5 +46,9 @@ function LegacyHome() {
 }
 
 export default function Home() {
-  return HAS_CLERK ? <ClerkHome /> : <LegacyHome />;
+  return (
+    <ClerkAppShell>
+      {HAS_CLERK ? <ClerkHome /> : <LegacyHome />}
+    </ClerkAppShell>
+  );
 }
