@@ -5,16 +5,14 @@ import {
   OG_IMAGE_WIDTH,
   REVALIDATE_SECONDS,
   SITE_URL,
-  fetchPublishedPosts,
+  fetchAllPublishedPosts,
 } from "@/lib/blog-fetch";
 import { PostList } from "@/components/blog/post-list";
 
-// ISR instead of force-dynamic: a publish/unpublish now shows within a 5-minute
-// window rather than instantly, and in exchange the HTML is CDN-cacheable.
-// force-dynamic made every request a cache MISS — slow TTFB for crawlers.
-// Literal, not the imported constant: Next statically analyses this export and
-// rejects non-literal values.
-export const revalidate = 300;
+// Request-time, not prerendered. The post list is cached for 5 minutes inside
+// the fetch. Prerendering this page bakes "No posts yet" whenever the build
+// cannot reach the API, and that HTML is what crawlers would get after deploy.
+export const dynamic = "force-dynamic";
 
 // The layout supplies the "| Beam" title template, so don't repeat the suffix.
 const DESCRIPTION =
@@ -44,10 +42,10 @@ export const metadata: Metadata = {
 };
 
 export default async function BlogIndexPage() {
-  // Fetch up to the API max (100) so every published post is linked from the
-  // index. The default 50 left later posts orphaned from the index HTML, which
-  // leaves Google with "Discovered - currently not indexed".
-  const posts = await fetchPublishedPosts(100, undefined, {
+  // Every published post is linked from this index, including past the API's
+  // 100-item page. A later page that is not linked from /blog stays
+  // "Discovered - currently not indexed".
+  const posts = await fetchAllPublishedPosts(undefined, {
     revalidate: REVALIDATE_SECONDS,
   });
 

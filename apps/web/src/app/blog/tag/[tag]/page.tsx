@@ -5,15 +5,13 @@ import {
   OG_IMAGE_HEIGHT,
   OG_IMAGE_WIDTH,
   REVALIDATE_SECONDS,
-  fetchPublishedPosts,
+  fetchAllPublishedPosts,
   SITE_URL,
 } from "@/lib/blog-fetch";
 import { PostList } from "@/components/blog/post-list";
 
-// ISR instead of force-dynamic: a publish shows within 5 minutes instead of
-// instantly, in exchange for CDN-cacheable HTML (force-dynamic made every
-// crawler hit a cache MISS). Literal value — Next statically analyses it.
-export const revalidate = 300;
+// See blog/page.tsx. The tag's post list is still cached on the fetch.
+export const dynamic = "force-dynamic";
 
 type Params = { params: { tag: string } };
 
@@ -51,7 +49,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function BlogTagPage({ params }: Params) {
   const tag = decodeTag(params.tag);
-  const posts = await fetchPublishedPosts(50, tag, {
+  const posts = await fetchAllPublishedPosts(tag, {
     revalidate: REVALIDATE_SECONDS,
   });
 

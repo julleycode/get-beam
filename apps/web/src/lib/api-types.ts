@@ -76,6 +76,7 @@ export interface BlogPost {
   og_image_url: string | null;
   reading_time_minutes: number | null;
   published_at: string | null;
+  updated_at?: string | null;
   created_at: string;
 }
 
