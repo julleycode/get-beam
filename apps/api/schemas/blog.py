@@ -40,7 +40,8 @@ class BlogPostUpdate(BaseModel):
 
 
 class BlogPostOut(BaseModel):
-    """Public-facing post. Excludes status / site_id / updated_at."""
+    """Public-facing post. Excludes status / site_id. updated_at is public so
+    sitemap lastmod can use the real edit time instead of build time."""
 
     id: uuid.UUID
     slug: str
@@ -56,6 +57,7 @@ class BlogPostOut(BaseModel):
     og_image_url: str | None
     reading_time_minutes: int | None
     published_at: datetime | None
+    updated_at: datetime | None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -66,7 +68,6 @@ class BlogPostAdminOut(BlogPostOut):
 
     status: str
     site_id: uuid.UUID | None
-    updated_at: datetime | None
     scheduled_for: datetime | None
     # Author-only — kept out of the public BlogPostOut, surfaced to the editor.
     focus_keyword: str | None
