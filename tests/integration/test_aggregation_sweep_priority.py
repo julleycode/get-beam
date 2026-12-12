@@ -21,6 +21,7 @@ The four-part protocol asserted here:
 """
 
 import asyncio
+from datetime import datetime, timezone
 
 import pytest
 
@@ -57,6 +58,10 @@ class _FakeResult:
     def all(self):
         return self._rows
 
+    def scalar(self):
+        # Stands in for `SELECT now()` on the watermark-bootstrap path.
+        return datetime.now(timezone.utc)
+
 
 class _FakeSession:
     def __init__(self, rows=()):
@@ -84,6 +89,9 @@ def sweep_env(monkeypatch):
     async def _fake_watermark(db, site_id):
         return None
 
+    async def _fake_advance(db, site_id, stamp):
+        return None
+
     monkeypatch.setattr(
         "apps.api.services.visitor_aggregator.aggregate_visitors_for_site",
         _fake_aggregate,
@@ -91,6 +99,10 @@ def sweep_env(monkeypatch):
     monkeypatch.setattr(
         "apps.api.services.visitor_aggregator.get_aggregation_watermark",
         _fake_watermark,
+    )
+    monkeypatch.setattr(
+        "apps.api.services.visitor_aggregator.advance_watermark",
+        _fake_advance,
     )
     monkeypatch.setattr(
         "apps.api.config.settings.aggregation_min_interval_seconds", TTL
