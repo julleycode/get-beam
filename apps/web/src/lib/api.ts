@@ -34,7 +34,6 @@ import type {
   AgentListResponse,
   AgentStatsResponse,
   AgentAnalytics,
-  AgentTimelineEntry,
   AgentTimelineOut,
   SegmentListResponse,
   Campaign,
