@@ -18,6 +18,7 @@ from apps.api.services.resolution_runner import run_resolution_sweep
 from apps.api.services.retention import (
     purge_events_older_than,
     purge_agent_fetch_events_older_than,
+    purge_paid_request_bodies_older_than,
     purge_request_logs_older_than,
     purge_identity_feedback_older_than,
     purge_social_context_older_than,
@@ -97,6 +98,12 @@ async def _retention_purge_job() -> None:
             logger.info("social_context_retention_purge_job_complete", **sc_result)
     except Exception:
         logger.exception("social_context_retention_purge_crashed")
+    try:
+        paid_result = await purge_paid_request_bodies_older_than()
+        if paid_result.get("purged"):
+            logger.info("paid_body_purge_job_complete", **paid_result)
+    except Exception:
+        logger.exception("paid_body_purge_crashed")
 
 
 async def _publish_scheduled_blog_job() -> None:
