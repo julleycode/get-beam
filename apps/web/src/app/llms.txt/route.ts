@@ -1,8 +1,9 @@
-import { SITE_URL, fetchPublishedPosts } from "@/lib/blog-fetch";
+import { REVALIDATE_SECONDS, SITE_URL, fetchAllPublishedPosts } from "@/lib/blog-fetch";
+import { blogPostDescription } from "@/lib/blog-seo";
 
 // Serves /llms.txt (https://llmstxt.org/) — a curated, LLM-readable map of the
-// public site. Dynamic like sitemap.ts: reflects the current published post set
-// (no-store fetch) so a freshly published post shows up without a redeploy.
+// public site. Same cached fetch as /blog. Not prerendered: a build during an
+// API outage would otherwise publish this file with no posts.
 export const dynamic = "force-dynamic";
 
 // llms.txt link descriptions must be single-line. Collapse whitespace and cap
@@ -14,9 +15,12 @@ function oneLine(text: string | null, max = 160): string {
 }
 
 export async function GET(): Promise<Response> {
-  // 100 is the blog API's max page size (?limit is capped at 100) — matches
-  // sitemap.ts. Revisit with pagination if published-post count nears 100.
-  const posts = await fetchPublishedPosts(100);
+  let posts: Awaited<ReturnType<typeof fetchAllPublishedPosts>> = [];
+  try {
+    posts = await fetchAllPublishedPosts(undefined, { revalidate: REVALIDATE_SECONDS });
+  } catch {
+    // The pages section below is still useful if the post list can't be read.
+  }
 
   const lines: string[] = [
     "# Beam",
@@ -39,7 +43,7 @@ export async function GET(): Promise<Response> {
   if (posts.length > 0) {
     lines.push("", "## Blog posts", "");
     for (const post of posts) {
-      const desc = oneLine(post.excerpt || post.meta_description);
+      const desc = oneLine(blogPostDescription(post) || null);
       const suffix = desc ? `: ${desc}` : "";
       lines.push(`- [${post.title}](${SITE_URL}/blog/${post.slug})${suffix}`);
     }
