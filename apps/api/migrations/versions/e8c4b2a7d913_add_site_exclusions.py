@@ -8,7 +8,7 @@ Chained on d3f8a2c61b47, observed via ``alembic heads`` (pinned local DSN)
 immediately before this file was written.
 
 Revision ID: e8c4b2a7d913
-Revises: d3f8a2c61b47
+Revises: e8c4a1b67d02
 Create Date: 2026-11-27
 
 """
@@ -17,7 +17,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "e8c4b2a7d913"
-down_revision = "d3f8a2c61b47"
+down_revision = "e8c4a1b67d02"
 branch_labels = None
 depends_on = None
 
