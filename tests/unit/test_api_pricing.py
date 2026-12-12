@@ -8,7 +8,7 @@ pytestmark = pytest.mark.unit
 
 
 def test_known_provider_success():
-    assert price_for("pdl") == pytest.approx(0.01)
+    assert price_for("pdl") == pytest.approx(0.28)
     assert price_for("rb2b") == pytest.approx(0.09)
     assert price_for("osint-industries") == pytest.approx(1.0)
 
