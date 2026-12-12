@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { ClerkAppShell } from "@/components/clerk-app-shell";
 
 // Same as sign-in: keep the auth screen out of the index. The page is a client
 // component (Clerk <SignUp>), so noindex lives on this server layout.
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function SignUpLayout({ children }: { children: ReactNode }) {
-  return <>{children}</>;
+  return <ClerkAppShell>{children}</ClerkAppShell>;
 }

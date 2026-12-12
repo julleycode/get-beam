@@ -26,6 +26,7 @@ import {
   Building2,
 } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { ClerkAppShell } from "@/components/clerk-app-shell";
 import { api } from "@/lib/api";
 import { useBillingStatus } from "@/lib/use-billing";
 import { planLabel } from "@/lib/plans";
@@ -470,6 +471,18 @@ function SidebarBody({
 }
 
 export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <ClerkAppShell>
+      <DashboardLayoutInner>{children}</DashboardLayoutInner>
+    </ClerkAppShell>
+  );
+}
+
+function DashboardLayoutInner({
   children,
 }: {
   children: React.ReactNode;
