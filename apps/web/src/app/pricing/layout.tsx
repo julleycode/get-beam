@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { ClerkAppShell } from "@/components/clerk-app-shell";
 import { OG_IMAGE, OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH, SITE_URL } from "@/lib/blog-fetch";
 
 // pricing/page.tsx is a client component, so it cannot export metadata itself.
-// This pass-through layout exists only to carry it. Without it /pricing shares
-// as the root layout's generic "Beam" card with no page-specific title.
+// This layout carries the page title. Without it /pricing shares as the root
+// layout's generic "Beam" card with no page-specific title.
 //
 // openGraph is repeated in full (not just the overriding fields) because Next
 // merges metadata shallowly — this object REPLACES the root layout's.
@@ -32,5 +33,8 @@ export const metadata: Metadata = {
 };
 
 export default function PricingLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  // Paid plan buttons call api.createCheckout with the Clerk session. The
+  // shell stays on this segment only — the root layout must not mount Clerk,
+  // or /blog stops being static.
+  return <ClerkAppShell>{children}</ClerkAppShell>;
 }
