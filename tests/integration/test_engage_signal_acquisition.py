@@ -696,6 +696,13 @@ class TestRoiThroughIngest:
         both halves — the ROI counter AND the `attributed_visit` outcome row that
         Phase 3a's positive-rate depends on.
         """
+        # The ingest-side producer is gated on the feature flag (default OFF).
+        monkeypatch.setattr(settings, "engage_outcome_capture_enabled", True)
+        # The per-visitor dedupe marker lives in Redis and fails closed. The shared
+        # client is a module singleton that an earlier test may have bound to a now
+        # closed event loop ("Event loop is closed"), which would silently suppress
+        # the count. Start this test with a fresh client on the current loop.
+        monkeypatch.setattr("apps.api.services.redis_client._client", None)
         bundle = await _seed(
             test_db,
             email_tag="engage-roi",
