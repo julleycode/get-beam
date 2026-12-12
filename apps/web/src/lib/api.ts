@@ -55,12 +55,20 @@ import type {
   SiteKpis,
   SiteTimeseries,
   SiteStats,
+  CtaClickCounts,
+  AccountListResponse,
+  AccountDetail,
+  AccountSort,
   CostSummary,
   ApiKeyInfo,
   CrmConnection,
   CrmPushResult,
   AdConnection,
   AdPushResult,
+  ClosedWonSeedSummary,
+  ClosedWonCsvResult,
+  ClosedWonLookalikeRequest,
+  ClosedWonLookalikeResult,
   Platform,
   DraftStatus,
   SocialAccount,
@@ -787,6 +795,31 @@ class ApiClient {
     );
   }
 
+  /** Per-CTA-type click counts (click-level, not conversions). */
+  async getCtaClickCounts(siteId: string) {
+    return this.request<CtaClickCounts>(`/api/v1/campaigns/${siteId}/cta-clicks`);
+  }
+
+  // ── Account rollup (flag-gated; 404 when off) ──
+  async listAccounts(
+    siteId: string,
+    opts: { days?: number; sort?: AccountSort; page?: number; pageSize?: number } = {}
+  ) {
+    const q = new URLSearchParams({
+      days: String(opts.days ?? 30),
+      sort: opts.sort ?? "last_seen",
+      page: String(opts.page ?? 1),
+      page_size: String(opts.pageSize ?? 25),
+    });
+    return this.request<AccountListResponse>(`/api/v1/accounts/${siteId}?${q}`);
+  }
+
+  async getAccount(siteId: string, domain: string, days = 30) {
+    return this.request<AccountDetail>(
+      `/api/v1/accounts/${siteId}/${encodeURIComponent(domain)}?days=${days}`
+    );
+  }
+
   // ── Conversion outcomes ──
   async getConversionGoals(siteId: string) {
     return this.request<GoalListResponse>(`/api/v1/outcomes/${siteId}/goals`);
@@ -1075,6 +1108,25 @@ class ApiClient {
         body: JSON.stringify({ segment_id: segmentId }),
       }
     );
+  }
+
+  // Closed-won lookalikes (404 when the feature flag is off)
+  async getClosedWonSeed(siteId: string) {
+    return this.request<ClosedWonSeedSummary>(`/api/v1/ads/${siteId}/closed-won/seed`);
+  }
+
+  async uploadClosedWonCsv(siteId: string, csv: string) {
+    return this.request<ClosedWonCsvResult>(`/api/v1/ads/${siteId}/closed-won/csv`, {
+      method: "POST",
+      body: JSON.stringify({ csv }),
+    });
+  }
+
+  async createClosedWonLookalike(siteId: string, body: ClosedWonLookalikeRequest) {
+    return this.request<ClosedWonLookalikeResult>(`/api/v1/ads/${siteId}/closed-won/lookalike`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
   }
 
   async disconnectAdProvider(siteId: string, provider: string) {
@@ -1958,6 +2010,10 @@ export type {
   AdProvider,
   AdConnection,
   AdPushResult,
+  ClosedWonSeedSummary,
+  ClosedWonCsvResult,
+  ClosedWonLookalikeRequest,
+  ClosedWonLookalikeResult,
   Platform,
   DraftStatus,
   SocialAccount,

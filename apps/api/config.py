@@ -1147,6 +1147,22 @@ class Settings(BaseSettings):
     ads_async_push: bool = False
     ads_async_push_threshold: int = 200  # segment member count above which async kicks in
 
+    # ─── Conversion APIs (conversion-apis_27-11-26) ───
+    # Server-side conversions to Meta CAPI + Google Data Manager events:ingest.
+    # OFF by default: while false the sweep job is NOT registered, the runtime
+    # wrapper returns immediately, and enqueue writes zero rows. Flipping it on
+    # is an explicit operator action after the migration is live-applied.
+    ad_conversions_enabled: bool = False
+    ad_conversions_sweep_interval_s: int = 300
+    ad_conversions_max_attempts: int = 5
+
+    # closed-won-lookalikes: CRM closed-won read-back + seed + lookalike.
+    # OFF by default: routes 404, poll job NOT registered, webhook 404.
+    closed_won_lookalikes_enabled: bool = False
+    closed_won_poll_interval_hours: int = 6
+    meta_lookalike_min_seed: int = 100
+    google_lookalike_min_seed: int = 1000
+
     # Per-site cap on CRM push operations per clock hour (abuse / runaway guard).
     max_crm_pushes_per_hour_per_site: int = 20
     # Offload large pushes to Celery. OFF by default — only safe when a Celery
@@ -1565,6 +1581,23 @@ class Settings(BaseSettings):
     # `sites.benchmark_contribution_enabled` — a SEPARATE consent basis from
     # the identity co-op's `contribution_enabled` (purpose limitation).
     campaign_benchmark_enabled: bool = False
+
+    # ─── Signal-aware creative + structured CTA types (signal-creative-cta) ───
+    # signal_creative_enabled: the campaign planner picks ONE deterministic
+    # creative angle per segment (job change / pricing intent / AI referral /
+    # ICP fit / repeat visit / general) and tells the model to write for it.
+    # cta_types_enabled: the planner may pick a per-touchpoint cta_type from the
+    # site's configured CTA set; the send path renders {{cta_link}} as a /c/
+    # click link carrying ct=, and /c/ records one cta_click_events row per hit.
+    # Both default OFF — flag-off planner prompt, send body and /c/ behavior are
+    # byte-identical to before. MUST be declared here (`extra: ignore`).
+    signal_creative_enabled: bool = False
+    cta_types_enabled: bool = False
+
+    # ─── Account rollup (account-measurement, gap #14) ───
+    # Read-only per-company-domain rollup API + Accounts dashboard. Default OFF:
+    # both /api/v1/accounts routes return 404. MUST be declared (`extra: ignore`).
+    account_rollup_enabled: bool = False
 
     # ─── Engage outcome capture (Phase 1) ───
     # Master flag for the two new outcome-capture jobs (reply-back correlation
