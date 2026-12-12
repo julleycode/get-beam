@@ -1,0 +1,495 @@
+{
+  "config": {
+    "argv": [
+      "/opt/homebrew/Cellar/node/26.0.0/bin/node",
+      "/Users/apple/getbeam/apps/web/node_modules/@playwright/test/cli.js",
+      "test",
+      "blog.spec.ts",
+      "--reporter=list,json",
+      "--output=/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-blog"
+    ],
+    "configFile": "/Users/apple/getbeam/apps/web/playwright.config.ts",
+    "rootDir": "/Users/apple/getbeam/apps/web/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-blog",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "setup",
+        "name": "setup",
+        "testDir": "/Users/apple/getbeam/apps/web/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/auth\\.setup\\.ts/"
+        ],
+        "timeout": 60000
+      },
+      {
+        "outputDir": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-blog",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/Users/apple/getbeam/apps/web/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 60000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.62.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "auth.setup.ts",
+      "file": "auth.setup.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "authenticate",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "setup",
+              "projectName": "setup",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2350,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-02T00:17:37.034Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "17e3fe6f4d9d8bd79c6b-60f085b113a677673906",
+          "file": "auth.setup.ts",
+          "line": 11,
+          "column": 6
+        }
+      ]
+    },
+    {
+      "title": "blog.spec.ts",
+      "file": "blog.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Blog — public pages",
+          "file": "blog.spec.ts",
+          "line": 43,
+          "column": 6,
+          "specs": [
+            {
+              "title": "index lists published posts",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 16755,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('link', { name: 'E2E Public Post 1788308260691' })\nExpected: visible\nTimeout: 15000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 15000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('link', { name: 'E2E Public Post 1788308260691' })\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('link', { name: 'E2E Public Post 1788308260691' })\nExpected: visible\nTimeout: 15000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 15000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('link', { name: 'E2E Public Post 1788308260691' })\u001b[22m\n\n    at /Users/apple/getbeam/apps/web/e2e/blog.spec.ts:59:59",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/blog.spec.ts",
+                          "column": 59,
+                          "line": 59
+                        },
+                        "snippet": "  57 |       page.getByRole(\"heading\", { name: \"Blog\", level: 1 })\n  58 |     ).toBeVisible({ timeout: 15_000 });\n> 59 |     await expect(page.getByRole(\"link\", { name: title })).toBeVisible({\n     |                                                           ^\n  60 |       timeout: 15_000,\n  61 |     });\n  62 |   });"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/blog.spec.ts",
+                            "column": 59,
+                            "line": 59
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('link', { name: 'E2E Public Post 1788308260691' })\nExpected: visible\nTimeout: 15000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 15000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('link', { name: 'E2E Public Post 1788308260691' })\u001b[22m\n\n\n  57 |       page.getByRole(\"heading\", { name: \"Blog\", level: 1 })\n  58 |     ).toBeVisible({ timeout: 15_000 });\n> 59 |     await expect(page.getByRole(\"link\", { name: title })).toBeVisible({\n     |                                                           ^\n  60 |       timeout: 15_000,\n  61 |     });\n  62 |   });\n    at /Users/apple/getbeam/apps/web/e2e/blog.spec.ts:59:59"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:17:40.042Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-blog/blog-Blog-—-public-pages-index-lists-published-posts-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-blog/blog-Blog-—-public-pages-index-lists-published-posts-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-blog/blog-Blog-—-public-pages-index-lists-published-posts-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/blog.spec.ts",
+                        "column": 59,
+                        "line": 59
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-f65a5aef05bef5c878be",
+              "file": "blog.spec.ts",
+              "line": 54,
+              "column": 7
+            },
+            {
+              "title": "post page renders title and body",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 777,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:17:58.493Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-0e02874dbf6334d8b8fe",
+              "file": "blog.spec.ts",
+              "line": 64,
+              "column": 7
+            },
+            {
+              "title": "unknown slug 404s",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 526,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:18:00.679Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-3a2d6accb6815bb47f5e",
+              "file": "blog.spec.ts",
+              "line": 72,
+              "column": 7
+            },
+            {
+              "title": "tag hub page filters posts by tag",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1889,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:18:01.211Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-4543e701f0a56a68aad3",
+              "file": "blog.spec.ts",
+              "line": 77,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Blog — admin editor",
+          "file": "blog.spec.ts",
+          "line": 102,
+          "column": 6,
+          "specs": [
+            {
+              "title": "create draft, publish, appears on public blog",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/blog.spec.ts",
+                        "line": 111,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 22733,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('link', { name: 'E2E Admin Post 1788308283469' })\nExpected: visible\nTimeout: 15000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 15000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('link', { name: 'E2E Admin Post 1788308283469' })\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('link', { name: 'E2E Admin Post 1788308283469' })\nExpected: visible\nTimeout: 15000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 15000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('link', { name: 'E2E Admin Post 1788308283469' })\u001b[22m\n\n    at /Users/apple/getbeam/apps/web/e2e/blog.spec.ts:142:59",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/blog.spec.ts",
+                          "column": 59,
+                          "line": 142
+                        },
+                        "snippet": "  140 |     // Now visible on the public blog (dev mode → no ISR cache lag).\n  141 |     await page.goto(\"/blog\");\n> 142 |     await expect(page.getByRole(\"link\", { name: title })).toBeVisible({\n      |                                                           ^\n  143 |       timeout: 15_000,\n  144 |     });\n  145 |   });"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/blog.spec.ts",
+                            "column": 59,
+                            "line": 142
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('link', { name: 'E2E Admin Post 1788308283469' })\nExpected: visible\nTimeout: 15000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 15000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('link', { name: 'E2E Admin Post 1788308283469' })\u001b[22m\n\n\n  140 |     // Now visible on the public blog (dev mode → no ISR cache lag).\n  141 |     await page.goto(\"/blog\");\n> 142 |     await expect(page.getByRole(\"link\", { name: title })).toBeVisible({\n      |                                                           ^\n  143 |       timeout: 15_000,\n  144 |     });\n  145 |   });\n    at /Users/apple/getbeam/apps/web/e2e/blog.spec.ts:142:59"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:18:03.107Z",
+                      "annotations": [
+                        {
+                          "type": "slow",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/blog.spec.ts",
+                            "line": 111,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-blog/blog-Blog-—-admin-editor-c-0f06a-lish-appears-on-public-blog-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-blog/blog-Blog-—-admin-editor-c-0f06a-lish-appears-on-public-blog-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-blog/blog-Blog-—-admin-editor-c-0f06a-lish-appears-on-public-blog-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/blog.spec.ts",
+                        "column": 59,
+                        "line": 142
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-334fcd95b0736e7032a6",
+              "file": "blog.spec.ts",
+              "line": 107,
+              "column": 7
+            },
+            {
+              "title": "SEO assistant scores the post as you write",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2375,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:18:26.212Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-9397792671f75a941843",
+              "file": "blog.spec.ts",
+              "line": 147,
+              "column": 7
+            },
+            {
+              "title": "markdown toolbar inserts formatting into the body",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1832,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:18:28.867Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-7ac43b152c58284590e2",
+              "file": "blog.spec.ts",
+              "line": 175,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-09-02T00:17:36.720Z",
+    "duration": 54013.441,
+    "expected": 6,
+    "skipped": 0,
+    "unexpected": 2,
+    "flaky": 0
+  }
+}

@@ -116,7 +116,7 @@ async def list_imported_contacts(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ImportedContactList:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     rows = (
         await db.execute(
             select(Visitor, IdentifiedVisitor)
@@ -156,7 +156,7 @@ async def get_imported_contact(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ImportedContactDetail:
-    site = await verify_site_access(db, site_id, user)
+    site = await verify_site_access(db, site_id, user, min_role="viewer")
     row = (
         await db.execute(
             select(Visitor, IdentifiedVisitor)
@@ -194,7 +194,7 @@ async def imported_contacts_count(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     return {
         "count": await count_imported_contacts(db, site_id),
         "limit": MAX_IMPORTED_CONTACTS_PER_SITE,

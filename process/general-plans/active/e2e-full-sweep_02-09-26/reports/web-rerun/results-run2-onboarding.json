@@ -1,0 +1,1113 @@
+{
+  "config": {
+    "argv": [
+      "/opt/homebrew/Cellar/node/26.0.0/bin/node",
+      "/Users/apple/getbeam/apps/web/node_modules/@playwright/test/cli.js",
+      "test",
+      "onboarding.spec.ts",
+      "--reporter=list,json",
+      "--output=/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding"
+    ],
+    "configFile": "/Users/apple/getbeam/apps/web/playwright.config.ts",
+    "rootDir": "/Users/apple/getbeam/apps/web/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "setup",
+        "name": "setup",
+        "testDir": "/Users/apple/getbeam/apps/web/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/auth\\.setup\\.ts/"
+        ],
+        "timeout": 60000
+      },
+      {
+        "outputDir": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/Users/apple/getbeam/apps/web/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 60000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.62.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "auth.setup.ts",
+      "file": "auth.setup.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "authenticate",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "setup",
+              "projectName": "setup",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1705,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-02T00:26:48.584Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "17e3fe6f4d9d8bd79c6b-60f085b113a677673906",
+          "file": "auth.setup.ts",
+          "line": 11,
+          "column": 6
+        }
+      ]
+    },
+    {
+      "title": "onboarding.spec.ts",
+      "file": "onboarding.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Onboarding — Platform Detection",
+          "file": "onboarding.spec.ts",
+          "line": 94,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Step 1: Create form is visible with all fields",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 604,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:26:50.761Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-319418530d71b79ff882",
+              "file": "onboarding.spec.ts",
+              "line": 101,
+              "column": 7
+            },
+            {
+              "title": "Step 1: Progress bar shows 2 steps",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 480,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:26:51.517Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-1d0aaba8b95eda4c3917",
+              "file": "onboarding.spec.ts",
+              "line": 109,
+              "column": 7
+            },
+            {
+              "title": "Shopify detection — shows Connect Shopify Store",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 10843,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:127:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:127:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:26:52.004Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-3d609-shows-Connect-Shopify-Store-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-3d609-shows-Connect-Shopify-Store-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-3d609-shows-Connect-Shopify-Store-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-733c351fd12dc2a53af4",
+              "file": "onboarding.spec.ts",
+              "line": 114,
+              "column": 7
+            },
+            {
+              "title": "WordPress detection — shows Download Plugin + GTM badge",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 11057,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:160:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:160:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:27:03.174Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-90269-s-Download-Plugin-GTM-badge-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-90269-s-Download-Plugin-GTM-badge-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-90269-s-Download-Plugin-GTM-badge-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-82432fabcdcc4838e94b",
+              "file": "onboarding.spec.ts",
+              "line": 149,
+              "column": 7
+            },
+            {
+              "title": "Wix detection — shows guided steps",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 11265,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:189:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:189:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:27:14.685Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-a4c1c-ection-—-shows-guided-steps-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-a4c1c-ection-—-shows-guided-steps-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-a4c1c-ection-—-shows-guided-steps-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-88a3308bd53b09345250",
+              "file": "onboarding.spec.ts",
+              "line": 180,
+              "column": 7
+            },
+            {
+              "title": "Unknown platform — shows manual install guide",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "line": 212,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 4,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 11347,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:215:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:215:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:27:27.149Z",
+                      "annotations": [
+                        {
+                          "type": "slow",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "line": 212,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-6c070--shows-manual-install-guide-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-6c070--shows-manual-install-guide-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-6c070--shows-manual-install-guide-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-d223479dad9c55d135a9",
+              "file": "onboarding.spec.ts",
+              "line": 211,
+              "column": 7
+            },
+            {
+              "title": "Platform detection shows spinner while detecting",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 10998,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Detecting your platform').or(locator('.animate-spin')).first()\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Detecting your platform').or(locator('.animate-spin')).first()\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Detecting your platform').or(locator('.animate-spin')).first()\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Detecting your platform').or(locator('.animate-spin')).first()\u001b[22m\n\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:247:7",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 7,
+                          "line": 247
+                        },
+                        "snippet": "  245 |         .or(page.locator(\".animate-spin\"))\n  246 |         .first()\n> 247 |     ).toBeVisible({ timeout: 10_000 });\n      |       ^\n  248 |\n  249 |     // Wait for it to finish\n  250 |     await expect(page.locator(\".animate-spin\")).toBeHidden({ timeout: 30_000 });"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 7,
+                            "line": 247
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Detecting your platform').or(locator('.animate-spin')).first()\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Detecting your platform').or(locator('.animate-spin')).first()\u001b[22m\n\n\n  245 |         .or(page.locator(\".animate-spin\"))\n  246 |         .first()\n> 247 |     ).toBeVisible({ timeout: 10_000 });\n      |       ^\n  248 |\n  249 |     // Wait for it to finish\n  250 |     await expect(page.locator(\".animate-spin\")).toBeHidden({ timeout: 30_000 });\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:247:7"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:27:39.355Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-ac231-ows-spinner-while-detecting-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-ac231-ows-spinner-while-detecting-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-ac231-ows-spinner-while-detecting-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 7,
+                        "line": 247
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-9d7216d2e3fd105f2534",
+              "file": "onboarding.spec.ts",
+              "line": 233,
+              "column": 7
+            },
+            {
+              "title": "AC-9: cross-tenant disclosure is visible on the pixel-install step",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "line": 256,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 6,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 11138,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:261:63",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 63,
+                          "line": 261
+                        },
+                        "snippet": "  259 |     // Present from the moment the install step renders — deliberately outside\n  260 |     // the detection branch, so it shows before AND during pixel install.\n> 261 |     await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n      |                                                               ^\n  262 |       timeout: 10_000,\n  263 |     });\n  264 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 63,
+                            "line": 261
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  259 |     // Present from the moment the install step renders — deliberately outside\n  260 |     // the detection branch, so it shows before AND during pixel install.\n> 261 |     await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n      |                                                               ^\n  262 |       timeout: 10_000,\n  263 |     });\n  264 |\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:261:63"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:27:50.966Z",
+                      "annotations": [
+                        {
+                          "type": "slow",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "line": 256,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-61810-e-on-the-pixel-install-step-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-61810-e-on-the-pixel-install-step-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-61810-e-on-the-pixel-install-step-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 63,
+                        "line": 261
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-15922eea8ca8d842c45f",
+              "file": "onboarding.spec.ts",
+              "line": 253,
+              "column": 7
+            },
+            {
+              "title": "Snippet contains site ID and tracker.js URL",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "line": 271,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 7,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 11332,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:274:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:274:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:28:02.815Z",
+                      "annotations": [
+                        {
+                          "type": "slow",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "line": 271,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-4ef5c--site-ID-and-tracker-js-URL-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-4ef5c--site-ID-and-tracker-js-URL-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-4ef5c--site-ID-and-tracker-js-URL-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-4df18cbbe6625fbcdb34",
+              "file": "onboarding.spec.ts",
+              "line": 270,
+              "column": 7
+            },
+            {
+              "title": "Copy button copies snippet to clipboard",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "line": 286,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 8,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 10992,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:292:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:292:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:28:14.998Z",
+                      "annotations": [
+                        {
+                          "type": "slow",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "line": 286,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-132b5-copies-snippet-to-clipboard-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-132b5-copies-snippet-to-clipboard-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Pl-132b5-copies-snippet-to-clipboard-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-4892313e8059e62acd8a",
+              "file": "onboarding.spec.ts",
+              "line": 285,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Onboarding — Verify Flow",
+          "file": "onboarding.spec.ts",
+          "line": 306,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Verify button shows checking state",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "line": 308,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 11078,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:312:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:312:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:28:26.548Z",
+                      "annotations": [
+                        {
+                          "type": "slow",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "line": 308,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Ve-96d96-button-shows-checking-state-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Ve-96d96-button-shows-checking-state-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-onboarding/onboarding-Onboarding-—-Ve-96d96-button-shows-checking-state-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-be210bf36e017cfa160d",
+              "file": "onboarding.spec.ts",
+              "line": 307,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Per-site management — Site settings dialog + Settings redirect",
+          "file": "onboarding.spec.ts",
+          "line": 330,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Old /dashboard/settings redirects to Billing",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 10,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4907,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:28:38.259Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-edcbb0218120abdd4122",
+              "file": "onboarding.spec.ts",
+              "line": 361,
+              "column": 7
+            },
+            {
+              "title": "Site settings dialog shows pixel snippet + cookie consent",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Could not create test site",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "line": 367,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 10,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 250,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:28:46.051Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Could not create test site",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "line": 367,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "fe534f0825407f213faa-348f48db1266778ca583",
+              "file": "onboarding.spec.ts",
+              "line": 366,
+              "column": 7
+            },
+            {
+              "title": "BYOK API keys live on Billing",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 10,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 685,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:28:46.309Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-0bb69931b56e8c3465f2",
+              "file": "onboarding.spec.ts",
+              "line": 380,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-09-02T00:26:48.255Z",
+    "duration": 118804.61899999999,
+    "expected": 5,
+    "skipped": 1,
+    "unexpected": 9,
+    "flaky": 0
+  }
+}

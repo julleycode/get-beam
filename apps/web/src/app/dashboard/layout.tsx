@@ -23,6 +23,7 @@ import {
   Gift,
   Bot,
   Target,
+  UserPlus,
 } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { api } from "@/lib/api";
@@ -74,6 +75,7 @@ const EASYENGAGE_ITEMS: NavItem[] = [
 const GENERAL_ITEMS: NavItem[] = [
   { href: "/dashboard/feature-board", label: "Feature Board", icon: Lightbulb },
   { href: "/dashboard/referrals", label: "Referrals", icon: Gift },
+  { href: "/dashboard/team", label: "Team", icon: UserPlus },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
 ];
 

@@ -6,6 +6,11 @@ compatibility_date = "2024-11-01"
 #   npx wrangler pages secret put BEAM_FETCH_BEACON_SECRET --project-name beam-lab
 # It must equal BEAM_FETCH_BEACON_SECRET in the API's .env, or every beacon 401s
 # and nothing on the dashboard explains why.
+#
+# The key is DECLARED as an empty placeholder in the repo-root .env.example
+# (handover block) even though its value lives here — a secret that exists only
+# in `wrangler pages secret` is invisible to anyone new. Full map of every place
+# it must be set (local / Railway / Vercel / Worker / Pages): docs/ENV_KEYS.md
 [vars]
 # Must be the FULL API host. beam-dev.nhantown.com exposes only the three pixel
 # paths and would 404 the beacon endpoint.

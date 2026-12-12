@@ -1,0 +1,37 @@
+........................................................................ [ 83%]
+..............                                                           [100%]
+=============================== warnings summary ===============================
+tests/integration/test_aggregation_debounce.py::TestDebounce::test_two_concurrent_triggers_produce_exactly_one_run
+  /Users/apple/getbeam/.venv/lib/python3.11/site-packages/_pytest/unraisableexception.py:85: PytestUnraisableExceptionWarning: Exception ignored in: <function AbstractConnection.__del__ at 0x10b465080>
+  
+  Traceback (most recent call last):
+    File "/Users/apple/getbeam/.venv/lib/python3.11/site-packages/redis/asyncio/connection.py", line 217, in __del__
+      self._close()
+    File "/Users/apple/getbeam/.venv/lib/python3.11/site-packages/redis/asyncio/connection.py", line 224, in _close
+      self._writer.close()
+    File "/Users/apple/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/asyncio/streams.py", line 358, in close
+      return self._transport.close()
+             ^^^^^^^^^^^^^^^^^^^^^^^
+    File "/Users/apple/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/asyncio/selector_events.py", line 864, in close
+      self._loop.call_soon(self._call_connection_lost, None)
+    File "/Users/apple/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/asyncio/base_events.py", line 762, in call_soon
+      self._check_closed()
+    File "/Users/apple/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/asyncio/base_events.py", line 520, in _check_closed
+      raise RuntimeError('Event loop is closed')
+  RuntimeError: Event loop is closed
+  
+    warnings.warn(pytest.PytestUnraisableExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================= slowest 10 durations =============================
+199.60s setup    tests/integration/test_ads_flag.py::test_ads_flag_off_connect_and_push_return_501
+184.81s setup    tests/integration/test_ads_google_live.py::test_google_push_excludes_eea_rows_end_to_end
+139.40s setup    tests/integration/test_ads_flag.py::test_ads_flag_on_mock_mode_connect_is_deterministic
+134.66s setup    tests/integration/test_ads_flag.py::test_ads_flag_off_csv_export_baseline_unchanged
+113.75s setup    tests/integration/test_ads_meta_live.py::test_meta_connect_then_push_then_repeat_push_reuses_audience
+112.38s setup    tests/integration/test_ads_meta_live.py::test_meta_oauth_callback_creates_a_connected_connection
+107.07s setup    tests/integration/test_ads_flag.py::test_ads_flag_on_mock_mode_push_is_deterministic
+105.70s setup    tests/integration/test_agents_api.py::TestAgentsApi::test_agent_verification_method_in_response
+98.12s setup    tests/integration/test_ai_ask.py::TestAiAsk::test_answer_returned
+90.53s setup    tests/integration/test_ads_google_live.py::test_google_push_then_repeat_push_reuses_the_user_list
+86 passed, 1 warning in 3026.23s (0:50:26)

@@ -1,0 +1,550 @@
+{
+ "_about": "icp_fit v2 calibration mini-set. derivation half derives the (lo,hi) rescale constants; assertion half proves the AC-5 margin. The halves are DISJOINT by construction.",
+ "model_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+ "model_sha256": "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88",
+ "tokenizer_sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+ "prefix": "query: ",
+ "margin_bar": 0.05,
+ "pairs": [
+  {
+   "id": "role-EN-EN-d-0",
+   "dimension": "role",
+   "slice": "EN-EN",
+   "split": "derivation",
+   "label": "match",
+   "text_a": "Head of Marketing, director",
+   "text_b": "Marketing director",
+   "cosine": 0.94294
+  },
+  {
+   "id": "role-EN-EN-d-1",
+   "dimension": "role",
+   "slice": "EN-EN",
+   "split": "derivation",
+   "label": "match",
+   "text_a": "Chief Financial Officer, executive",
+   "text_b": "Finance executive",
+   "cosine": 0.932912
+  },
+  {
+   "id": "role-EN-EN-d-2",
+   "dimension": "role",
+   "slice": "EN-EN",
+   "split": "derivation",
+   "label": "near",
+   "text_a": "Product Manager, mid",
+   "text_b": "Product owner",
+   "cosine": 0.889845
+  },
+  {
+   "id": "role-EN-EN-d-3",
+   "dimension": "role",
+   "slice": "EN-EN",
+   "split": "derivation",
+   "label": "unrelated",
+   "text_a": "Warehouse forklift operator, entry",
+   "text_b": "Chief Technology Officer",
+   "cosine": 0.820729
+  },
+  {
+   "id": "role-EN-EN-a-4",
+   "dimension": "role",
+   "slice": "EN-EN",
+   "split": "assertion",
+   "label": "match",
+   "text_a": "VP of Engineering, executive",
+   "text_b": "Engineering leader",
+   "cosine": 0.892292
+  },
+  {
+   "id": "role-EN-EN-a-5",
+   "dimension": "role",
+   "slice": "EN-EN",
+   "split": "assertion",
+   "label": "match",
+   "text_a": "Accounting manager, manager",
+   "text_b": "Finance manager",
+   "cosine": 0.917111
+  },
+  {
+   "id": "role-EN-EN-a-6",
+   "dimension": "role",
+   "slice": "EN-EN",
+   "split": "assertion",
+   "label": "near",
+   "text_a": "Growth marketer, mid",
+   "text_b": "Demand generation lead",
+   "cosine": 0.842051
+  },
+  {
+   "id": "role-EN-EN-a-7",
+   "dimension": "role",
+   "slice": "EN-EN",
+   "split": "assertion",
+   "label": "unrelated",
+   "text_a": "Pastry chef, entry",
+   "text_b": "Head of Data Science",
+   "cosine": 0.817687
+  },
+  {
+   "id": "role-VI-EN-d-8",
+   "dimension": "role",
+   "slice": "VI-EN",
+   "split": "derivation",
+   "label": "match",
+   "text_a": "Giám đốc tài chính, cấp điều hành",
+   "text_b": "Chief Financial Officer",
+   "cosine": 0.843532
+  },
+  {
+   "id": "role-VI-EN-d-9",
+   "dimension": "role",
+   "slice": "VI-EN",
+   "split": "derivation",
+   "label": "match",
+   "text_a": "Trưởng phòng marketing",
+   "text_b": "Marketing manager",
+   "cosine": 0.865319
+  },
+  {
+   "id": "role-VI-EN-d-10",
+   "dimension": "role",
+   "slice": "VI-EN",
+   "split": "derivation",
+   "label": "near",
+   "text_a": "Chuyên viên phân tích dữ liệu",
+   "text_b": "Business intelligence analyst",
+   "cosine": 0.839095
+  },
+  {
+   "id": "role-VI-EN-d-11",
+   "dimension": "role",
+   "slice": "VI-EN",
+   "split": "derivation",
+   "label": "unrelated",
+   "text_a": "Đầu bếp bánh ngọt",
+   "text_b": "Head of Engineering",
+   "cosine": 0.784953
+  },
+  {
+   "id": "role-VI-EN-a-12",
+   "dimension": "role",
+   "slice": "VI-EN",
+   "split": "assertion",
+   "label": "match",
+   "text_a": "Kế toán trưởng",
+   "text_b": "Chief accountant",
+   "cosine": 0.851681
+  },
+  {
+   "id": "role-VI-EN-a-13",
+   "dimension": "role",
+   "slice": "VI-EN",
+   "split": "assertion",
+   "label": "match",
+   "text_a": "Giám đốc công nghệ",
+   "text_b": "Chief Technology Officer",
+   "cosine": 0.86475
+  },
+  {
+   "id": "role-VI-EN-a-14",
+   "dimension": "role",
+   "slice": "VI-EN",
+   "split": "assertion",
+   "label": "near",
+   "text_a": "Nhân viên kinh doanh",
+   "text_b": "Account executive",
+   "cosine": 0.834851
+  },
+  {
+   "id": "role-VI-EN-a-15",
+   "dimension": "role",
+   "slice": "VI-EN",
+   "split": "assertion",
+   "label": "unrelated",
+   "text_a": "Thợ sửa xe máy",
+   "text_b": "VP of Product",
+   "cosine": 0.81758
+  },
+  {
+   "id": "role-VI-VI-d-16",
+   "dimension": "role",
+   "slice": "VI-VI",
+   "split": "derivation",
+   "label": "match",
+   "text_a": "Giám đốc điều hành",
+   "text_b": "Tổng giám đốc",
+   "cosine": 0.923774
+  },
+  {
+   "id": "role-VI-VI-d-17",
+   "dimension": "role",
+   "slice": "VI-VI",
+   "split": "derivation",
+   "label": "match",
+   "text_a": "Trưởng phòng nhân sự",
+   "text_b": "Quản lý nhân sự",
+   "cosine": 0.910522
+  },
+  {
+   "id": "role-VI-VI-d-18",
+   "dimension": "role",
+   "slice": "VI-VI",
+   "split": "derivation",
+   "label": "near",
+   "text_a": "Chuyên viên tuyển dụng",
+   "text_b": "Trưởng phòng nhân sự",
+   "cosine": 0.863178
+  },
+  {
+   "id": "role-VI-VI-d-19",
+   "dimension": "role",
+   "slice": "VI-VI",
+   "split": "derivation",
+   "label": "unrelated",
+   "text_a": "Lái xe tải",
+   "text_b": "Giám đốc công nghệ",
+   "cosine": 0.817458
+  },
+  {
+   "id": "role-VI-VI-a-20",
+   "dimension": "role",
+   "slice": "VI-VI",
+   "split": "assertion",
+   "label": "match",
+   "text_a": "Giám đốc tài chính",
+   "text_b": "Trưởng bộ phận tài chính",
+   "cosine": 0.926712
+  },
+  {
+   "id": "role-VI-VI-a-21",
+   "dimension": "role",
+   "slice": "VI-VI",
+   "split": "assertion",
+   "label": "match",
+   "text_a": "Kỹ sư phần mềm",
+   "text_b": "Lập trình viên",
+   "cosine": 0.917509
+  },
+  {
+   "id": "role-VI-VI-a-22",
+   "dimension": "role",
+   "slice": "VI-VI",
+   "split": "assertion",
+   "label": "near",
+   "text_a": "Nhân viên marketing",
+   "text_b": "Chuyên viên truyền thông",
+   "cosine": 0.883656
+  },
+  {
+   "id": "role-VI-VI-a-23",
+   "dimension": "role",
+   "slice": "VI-VI",
+   "split": "assertion",
+   "label": "unrelated",
+   "text_a": "Nông dân trồng lúa",
+   "text_b": "Giám đốc marketing",
+   "cosine": 0.805683
+  },
+  {
+   "id": "firm-EN-EN-d-24",
+   "dimension": "firmographics",
+   "slice": "EN-EN",
+   "split": "derivation",
+   "label": "match",
+   "text_a": "accounting software, 11-50 employees",
+   "text_b": "accounting SaaS, small business",
+   "cosine": 0.884672
+  },
+  {
+   "id": "firm-EN-EN-d-25",
+   "dimension": "firmographics",
+   "slice": "EN-EN",
+   "split": "derivation",
+   "label": "match",
+   "text_a": "e-commerce retail, 51-200 employees",
+   "text_b": "online retail, mid-market",
+   "cosine": 0.871271
+  },
+  {
+   "id": "firm-EN-EN-d-26",
+   "dimension": "firmographics",
+   "slice": "EN-EN",
+   "split": "derivation",
+   "label": "near",
+   "text_a": "fintech payments, 11-50 employees",
+   "text_b": "financial software, small business",
+   "cosine": 0.859401
+  },
+  {
+   "id": "firm-EN-EN-d-27",
+   "dimension": "firmographics",
+   "slice": "EN-EN",
+   "split": "derivation",
+   "label": "unrelated",
+   "text_a": "commercial bakery, 1-10 employees",
+   "text_b": "enterprise cybersecurity, 1000+ employees",
+   "cosine": 0.864287
+  },
+  {
+   "id": "firm-EN-EN-a-28",
+   "dimension": "firmographics",
+   "slice": "EN-EN",
+   "split": "assertion",
+   "label": "match",
+   "text_a": "healthcare software, 51-200 employees",
+   "text_b": "health tech SaaS, mid-market",
+   "cosine": 0.863464
+  },
+  {
+   "id": "firm-EN-EN-a-29",
+   "dimension": "firmographics",
+   "slice": "EN-EN",
+   "split": "assertion",
+   "label": "match",
+   "text_a": "logistics technology, 201-500 employees",
+   "text_b": "supply chain software, mid-market",
+   "cosine": 0.825487
+  },
+  {
+   "id": "firm-EN-EN-a-30",
+   "dimension": "firmographics",
+   "slice": "EN-EN",
+   "split": "assertion",
+   "label": "near",
+   "text_a": "marketing agency, 11-50 employees",
+   "text_b": "digital advertising services, small business",
+   "cosine": 0.83638
+  },
+  {
+   "id": "firm-EN-EN-a-31",
+   "dimension": "firmographics",
+   "slice": "EN-EN",
+   "split": "assertion",
+   "label": "unrelated",
+   "text_a": "dairy farming, 1-10 employees",
+   "text_b": "semiconductor manufacturing, 1000+ employees",
+   "cosine": 0.874241
+  },
+  {
+   "id": "firm-VI-EN-d-32",
+   "dimension": "firmographics",
+   "slice": "VI-EN",
+   "split": "derivation",
+   "label": "match",
+   "text_a": "phần mềm kế toán, 11-50 nhân viên",
+   "text_b": "accounting SaaS, small business",
+   "cosine": 0.831625
+  },
+  {
+   "id": "firm-VI-EN-d-33",
+   "dimension": "firmographics",
+   "slice": "VI-EN",
+   "split": "derivation",
+   "label": "match",
+   "text_a": "thương mại điện tử, 51-200 nhân viên",
+   "text_b": "e-commerce retail, mid-market",
+   "cosine": 0.841493
+  },
+  {
+   "id": "firm-VI-EN-d-34",
+   "dimension": "firmographics",
+   "slice": "VI-EN",
+   "split": "derivation",
+   "label": "near",
+   "text_a": "công nghệ tài chính, 11-50 nhân viên",
+   "text_b": "financial software, small business",
+   "cosine": 0.826011
+  },
+  {
+   "id": "firm-VI-EN-d-35",
+   "dimension": "firmographics",
+   "slice": "VI-EN",
+   "split": "derivation",
+   "label": "unrelated",
+   "text_a": "tiệm bánh mì, 1-10 nhân viên",
+   "text_b": "enterprise cybersecurity, 1000+ employees",
+   "cosine": 0.835061
+  },
+  {
+   "id": "firm-VI-EN-a-36",
+   "dimension": "firmographics",
+   "slice": "VI-EN",
+   "split": "assertion",
+   "label": "match",
+   "text_a": "phần mềm y tế, 51-200 nhân viên",
+   "text_b": "healthcare software, mid-market",
+   "cosine": 0.836739
+  },
+  {
+   "id": "firm-VI-EN-a-37",
+   "dimension": "firmographics",
+   "slice": "VI-EN",
+   "split": "assertion",
+   "label": "match",
+   "text_a": "giáo dục trực tuyến, 11-50 nhân viên",
+   "text_b": "online education platform, small business",
+   "cosine": 0.849677
+  },
+  {
+   "id": "firm-VI-EN-a-38",
+   "dimension": "firmographics",
+   "slice": "VI-EN",
+   "split": "assertion",
+   "label": "near",
+   "text_a": "dịch vụ logistics, 201-500 nhân viên",
+   "text_b": "supply chain software, mid-market",
+   "cosine": 0.803292
+  },
+  {
+   "id": "firm-VI-EN-a-39",
+   "dimension": "firmographics",
+   "slice": "VI-EN",
+   "split": "assertion",
+   "label": "unrelated",
+   "text_a": "trang trại nuôi cá, 1-10 nhân viên",
+   "text_b": "semiconductor manufacturing, 1000+ employees",
+   "cosine": 0.82245
+  },
+  {
+   "id": "firm-VI-VI-d-40",
+   "dimension": "firmographics",
+   "slice": "VI-VI",
+   "split": "derivation",
+   "label": "match",
+   "text_a": "phần mềm kế toán, 11-50 nhân viên",
+   "text_b": "phần mềm quản lý tài chính, doanh nghiệp nhỏ",
+   "cosine": 0.905811
+  },
+  {
+   "id": "firm-VI-VI-d-41",
+   "dimension": "firmographics",
+   "slice": "VI-VI",
+   "split": "derivation",
+   "label": "match",
+   "text_a": "thương mại điện tử, 51-200 nhân viên",
+   "text_b": "bán lẻ trực tuyến, quy mô vừa",
+   "cosine": 0.872719
+  },
+  {
+   "id": "firm-VI-VI-d-42",
+   "dimension": "firmographics",
+   "slice": "VI-VI",
+   "split": "derivation",
+   "label": "near",
+   "text_a": "công nghệ tài chính, 11-50 nhân viên",
+   "text_b": "ngân hàng số, doanh nghiệp nhỏ",
+   "cosine": 0.884675
+  },
+  {
+   "id": "firm-VI-VI-d-43",
+   "dimension": "firmographics",
+   "slice": "VI-VI",
+   "split": "derivation",
+   "label": "unrelated",
+   "text_a": "tiệm bánh mì, 1-10 nhân viên",
+   "text_b": "sản xuất chất bán dẫn, hơn 1000 nhân viên",
+   "cosine": 0.901877
+  },
+  {
+   "id": "firm-VI-VI-a-44",
+   "dimension": "firmographics",
+   "slice": "VI-VI",
+   "split": "assertion",
+   "label": "match",
+   "text_a": "phần mềm nhân sự, 51-200 nhân viên",
+   "text_b": "giải pháp quản lý nhân sự, quy mô vừa",
+   "cosine": 0.90163
+  },
+  {
+   "id": "firm-VI-VI-a-45",
+   "dimension": "firmographics",
+   "slice": "VI-VI",
+   "split": "assertion",
+   "label": "match",
+   "text_a": "giáo dục trực tuyến, 11-50 nhân viên",
+   "text_b": "nền tảng học trực tuyến, doanh nghiệp nhỏ",
+   "cosine": 0.904034
+  },
+  {
+   "id": "firm-VI-VI-a-46",
+   "dimension": "firmographics",
+   "slice": "VI-VI",
+   "split": "assertion",
+   "label": "near",
+   "text_a": "dịch vụ vận tải, 201-500 nhân viên",
+   "text_b": "phần mềm quản lý chuỗi cung ứng, quy mô vừa",
+   "cosine": 0.844492
+  },
+  {
+   "id": "firm-VI-VI-a-47",
+   "dimension": "firmographics",
+   "slice": "VI-VI",
+   "split": "assertion",
+   "label": "unrelated",
+   "text_a": "trồng cà phê, 1-10 nhân viên",
+   "text_b": "an ninh mạng doanh nghiệp, hơn 1000 nhân viên",
+   "cosine": 0.874403
+  }
+ ],
+ "recorded_cosines": {
+  "role-EN-EN-d-0": 0.94294,
+  "role-EN-EN-d-1": 0.932912,
+  "role-EN-EN-d-2": 0.889845,
+  "role-EN-EN-d-3": 0.820729,
+  "role-EN-EN-a-4": 0.892292,
+  "role-EN-EN-a-5": 0.917111,
+  "role-EN-EN-a-6": 0.842051,
+  "role-EN-EN-a-7": 0.817687,
+  "role-VI-EN-d-8": 0.843532,
+  "role-VI-EN-d-9": 0.865319,
+  "role-VI-EN-d-10": 0.839095,
+  "role-VI-EN-d-11": 0.784953,
+  "role-VI-EN-a-12": 0.851681,
+  "role-VI-EN-a-13": 0.86475,
+  "role-VI-EN-a-14": 0.834851,
+  "role-VI-EN-a-15": 0.81758,
+  "role-VI-VI-d-16": 0.923774,
+  "role-VI-VI-d-17": 0.910522,
+  "role-VI-VI-d-18": 0.863178,
+  "role-VI-VI-d-19": 0.817458,
+  "role-VI-VI-a-20": 0.926712,
+  "role-VI-VI-a-21": 0.917509,
+  "role-VI-VI-a-22": 0.883656,
+  "role-VI-VI-a-23": 0.805683,
+  "firm-EN-EN-d-24": 0.884672,
+  "firm-EN-EN-d-25": 0.871271,
+  "firm-EN-EN-d-26": 0.859401,
+  "firm-EN-EN-d-27": 0.864287,
+  "firm-EN-EN-a-28": 0.863464,
+  "firm-EN-EN-a-29": 0.825487,
+  "firm-EN-EN-a-30": 0.83638,
+  "firm-EN-EN-a-31": 0.874241,
+  "firm-VI-EN-d-32": 0.831625,
+  "firm-VI-EN-d-33": 0.841493,
+  "firm-VI-EN-d-34": 0.826011,
+  "firm-VI-EN-d-35": 0.835061,
+  "firm-VI-EN-a-36": 0.836739,
+  "firm-VI-EN-a-37": 0.849677,
+  "firm-VI-EN-a-38": 0.803292,
+  "firm-VI-EN-a-39": 0.82245,
+  "firm-VI-VI-d-40": 0.905811,
+  "firm-VI-VI-d-41": 0.872719,
+  "firm-VI-VI-d-42": 0.884675,
+  "firm-VI-VI-d-43": 0.901877,
+  "firm-VI-VI-a-44": 0.90163,
+  "firm-VI-VI-a-45": 0.904034,
+  "firm-VI-VI-a-46": 0.844492,
+  "firm-VI-VI-a-47": 0.874403
+ },
+ "rescale": {
+  "role": [
+   0.815,
+   0.8492
+  ],
+  "firmographics": [
+   0.9194,
+   0.8141
+  ]
+ }
+}

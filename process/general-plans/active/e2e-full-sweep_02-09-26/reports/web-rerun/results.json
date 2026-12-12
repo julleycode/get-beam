@@ -1,0 +1,3721 @@
+{
+  "config": {
+    "argv": [
+      "/opt/homebrew/Cellar/node/26.0.0/bin/node",
+      "/Users/apple/getbeam/apps/web/node_modules/@playwright/test/cli.js",
+      "test",
+      "--reporter=list,json,html"
+    ],
+    "configFile": "/Users/apple/getbeam/apps/web/playwright.config.ts",
+    "rootDir": "/Users/apple/getbeam/apps/web/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/apple/getbeam/apps/web/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "setup",
+        "name": "setup",
+        "testDir": "/Users/apple/getbeam/apps/web/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/auth\\.setup\\.ts/"
+        ],
+        "timeout": 60000
+      },
+      {
+        "outputDir": "/Users/apple/getbeam/apps/web/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/Users/apple/getbeam/apps/web/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 60000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ],
+      [
+        "html"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.62.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "auth.setup.ts",
+      "file": "auth.setup.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "authenticate",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "setup",
+              "projectName": "setup",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2599,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-01T23:37:55.727Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "17e3fe6f4d9d8bd79c6b-60f085b113a677673906",
+          "file": "auth.setup.ts",
+          "line": 11,
+          "column": 6
+        }
+      ]
+    },
+    {
+      "title": "agents.spec.ts",
+      "file": "agents.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Agents Page",
+          "file": "agents.spec.ts",
+          "line": 3,
+          "column": 6,
+          "specs": [
+            {
+              "title": "loads agents page",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2630,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:37:59.430Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fcd05be8fc742383364a-084ef7a8190c875cb0ec",
+              "file": "agents.spec.ts",
+              "line": 8,
+              "column": 7
+            },
+            {
+              "title": "renders an Agents heading",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 838,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:38:02.215Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fcd05be8fc742383364a-efd9ae54f0e848e6ecbe",
+              "file": "agents.spec.ts",
+              "line": 13,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Tab separation (Agents vs Visitors)",
+          "file": "agents.spec.ts",
+          "line": 26,
+          "column": 6,
+          "specs": [
+            {
+              "title": "visitors page still renders its own heading, unaffected by Agents tab",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3359,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:38:03.063Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fcd05be8fc742383364a-c003e1977b699cfa2bea",
+              "file": "agents.spec.ts",
+              "line": 27,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Agent Detail Page",
+          "file": "agents.spec.ts",
+          "line": 42,
+          "column": 6,
+          "specs": [
+            {
+              "title": "renders something for an invalid agent ID (no crash)",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3498,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:38:06.432Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fcd05be8fc742383364a-09c339e8f78f018bfbd7",
+              "file": "agents.spec.ts",
+              "line": 43,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "blog.spec.ts",
+      "file": "blog.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Blog — public pages",
+          "file": "blog.spec.ts",
+          "line": 43,
+          "column": 6,
+          "specs": [
+            {
+              "title": "index lists published posts",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1591,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:38:09.983Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-f65a5aef05bef5c878be",
+              "file": "blog.spec.ts",
+              "line": 54,
+              "column": 7
+            },
+            {
+              "title": "post page renders title and body",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 36715,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:38:12.746Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-0e02874dbf6334d8b8fe",
+              "file": "blog.spec.ts",
+              "line": 64,
+              "column": 7
+            },
+            {
+              "title": "unknown slug 404s",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 12366,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:38:49.516Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-3a2d6accb6815bb47f5e",
+              "file": "blog.spec.ts",
+              "line": 72,
+              "column": 7
+            },
+            {
+              "title": "tag hub page filters posts by tag",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 22429,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:39:01.964Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-4543e701f0a56a68aad3",
+              "file": "blog.spec.ts",
+              "line": 77,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Blog — admin editor",
+          "file": "blog.spec.ts",
+          "line": 102,
+          "column": 6,
+          "specs": [
+            {
+              "title": "create draft, publish, appears on public blog",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/blog.spec.ts",
+                        "line": 111,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 360951,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 180000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 180000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 180000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "message": "\u001b[31mTearing down \"context\" exceeded the test timeout of 180000ms.\u001b[39m"
+                        },
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/blog.spec.ts",
+                            "column": 16,
+                            "line": 125
+                          },
+                          "message": "Error: page.goto: net::ERR_ABORTED at http://localhost:3000/dashboard/blog/new\nCall log:\n\u001b[2m  - navigating to \"http://localhost:3000/dashboard/blog/new\", waiting until \"load\"\u001b[22m\n\n\n  123 |\n  124 |     // Create a draft through the editor UI.\n> 125 |     await page.goto(\"/dashboard/blog/new\");\n      |                ^\n  126 |     await page.fill(\"input#title\", title);\n  127 |     await page.fill(\"textarea#body\", `Admin-created body for ${title}.`);\n  128 |     await page.getByRole(\"button\", { name: \"Create draft\" }).click();\n    at /Users/apple/getbeam/apps/web/e2e/blog.spec.ts:125:16"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:39:24.546Z",
+                      "annotations": [
+                        {
+                          "type": "slow",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/blog.spec.ts",
+                            "line": 111,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/blog-Blog-—-admin-editor-c-0f06a-lish-appears-on-public-blog-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-334fcd95b0736e7032a6",
+              "file": "blog.spec.ts",
+              "line": 107,
+              "column": 7
+            },
+            {
+              "title": "SEO assistant scores the post as you write",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 119083,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/blog.spec.ts",
+                            "column": 16,
+                            "line": 155
+                          },
+                          "message": "Error: page.goto: net::ERR_ABORTED; maybe frame was detached?\nCall log:\n\u001b[2m  - navigating to \"http://localhost:3000/dashboard/blog/new\", waiting until \"load\"\u001b[22m\n\n\n  153 |       localStorage.setItem(\"beam_tour_done_v1\", \"1\");\n  154 |     }, token);\n> 155 |     await page.goto(\"/dashboard/blog/new\");\n      |                ^\n  156 |\n  157 |     // Empty editor → poor score.\n  158 |     await expect(page.getByText(\"SEO score\")).toBeVisible({ timeout: 15_000 });\n    at /Users/apple/getbeam/apps/web/e2e/blog.spec.ts:155:16"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:45:48.838Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/blog-Blog-—-admin-editor-S-6af89-cores-the-post-as-you-write-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/blog-Blog-—-admin-editor-S-6af89-cores-the-post-as-you-write-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-9397792671f75a941843",
+              "file": "blog.spec.ts",
+              "line": 147,
+              "column": 7
+            },
+            {
+              "title": "markdown toolbar inserts formatting into the body",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 54455,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:47:53.700Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a378e5ce917615b4b643-7ac43b152c58284590e2",
+              "file": "blog.spec.ts",
+              "line": 175,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "companies.spec.ts",
+      "file": "companies.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Companies Page (IP-to-Company Resolution)",
+          "file": "companies.spec.ts",
+          "line": 3,
+          "column": 6,
+          "specs": [
+            {
+              "title": "companies API returns valid response",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 28736,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:48:49.270Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "5afbfde91094ebcd6708-fb642481a46ac72b57e9",
+              "file": "companies.spec.ts",
+              "line": 4,
+              "column": 7
+            },
+            {
+              "title": "companies list shows domain and intent score",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 70104,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:49:18.032Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "5afbfde91094ebcd6708-041e6d722c7e74bb8922",
+              "file": "companies.spec.ts",
+              "line": 33,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "connectors-ads-push-warning.spec.ts",
+      "file": "connectors-ads-push-warning.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Connectors — Ad Audiences small-audience warning (AC7)",
+          "file": "connectors-ads-push-warning.spec.ts",
+          "line": 39,
+          "column": 6,
+          "specs": [
+            {
+              "title": "small segment shows an approximate warning before the push is confirmed",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Connectors page did not render (auth harness gap G2)",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/connectors-ads-push-warning.spec.ts",
+                        "line": 82,
+                        "column": 12
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 70353,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:50:28.326Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Connectors page did not render (auth harness gap G2)",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/connectors-ads-push-warning.spec.ts",
+                            "line": 82,
+                            "column": 12
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "ddd62c4ae328b561584d-d236bb49457a8ea6745e",
+              "file": "connectors-ads-push-warning.spec.ts",
+              "line": 77,
+              "column": 7
+            },
+            {
+              "title": "post-push message uses the backend's minimum_threshold, not a hardcoded number",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Connectors page did not render (auth harness gap G2)",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/connectors-ads-push-warning.spec.ts",
+                        "line": 106,
+                        "column": 12
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 4159,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:51:38.718Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Connectors page did not render (auth harness gap G2)",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/connectors-ads-push-warning.spec.ts",
+                            "line": 106,
+                            "column": 12
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "ddd62c4ae328b561584d-8f63c9725a0806558d15",
+              "file": "connectors-ads-push-warning.spec.ts",
+              "line": 101,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "connectors-ads.spec.ts",
+      "file": "connectors-ads.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Connectors — Ad Audiences",
+          "file": "connectors-ads.spec.ts",
+          "line": 10,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Ad Audiences tab renders and CSV download fires unchanged query params",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 11888,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:51:42.944Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "df7b0d26c6454b25623f-21118c72e3de26d7ceb8",
+              "file": "connectors-ads.spec.ts",
+              "line": 32,
+              "column": 7
+            },
+            {
+              "title": "Ad Audiences tab mounts the ad connect panel",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 7205,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:51:54.870Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "df7b0d26c6454b25623f-cfe368e8c3836a65c046",
+              "file": "connectors-ads.spec.ts",
+              "line": 60,
+              "column": 7
+            },
+            {
+              "title": "LinkedIn card is disabled; LinkedIn CSV export still returns 200",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 22593,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:52:02.104Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "df7b0d26c6454b25623f-5d5d612edb3a807c0927",
+              "file": "connectors-ads.spec.ts",
+              "line": 67,
+              "column": 7
+            },
+            {
+              "title": "Exclude List tab label + upload/clear behavior unchanged",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 60247,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/connectors-ads.spec.ts",
+                            "column": 15,
+                            "line": 98
+                          },
+                          "message": "Error: locator.click: Test timeout of 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('tab', { name: 'Exclude List' })\u001b[22m\n\u001b[2m    - locator resolved to <button role=\"tab\" type=\"button\" tabindex=\"-1\" aria-selected=\"false\" data-state=\"inactive\" data-orientation=\"horizontal\" data-radix-collection-item=\"\" id=\"radix-:R2jtv97qj6:-trigger-import\" aria-controls=\"radix-:R2jtv97qj6:-content-import\" class=\"inline-flex items-center justify-center whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-e…>Exclude List</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m    - element is visible, enabled and stable\u001b[22m\n\u001b[2m    - scrolling into view if needed\u001b[22m\n\u001b[2m    - done scrolling\u001b[22m\n\u001b[2m    - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m  - retrying click action\u001b[22m\n\u001b[2m    - waiting 500ms\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m    - element is not stable\u001b[22m\n\u001b[2m  89 × retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n\u001b[2m       - waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is visible, enabled and stable\u001b[22m\n\u001b[2m       - scrolling into view if needed\u001b[22m\n\u001b[2m       - done scrolling\u001b[22m\n\u001b[2m       - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m  - retrying click action\u001b[22m\n\u001b[2m    - waiting 500ms\u001b[22m\n\n\n   96 |     const tab = page.getByRole(\"tab\", { name: \"Exclude List\" });\n   97 |     await expect(tab).toBeVisible({ timeout: 15_000 });\n>  98 |     await tab.click();\n      |               ^\n   99 |\n  100 |     await expect(\n  101 |       page.locator(\"h3:has-text('Known contacts')\").first()\n    at /Users/apple/getbeam/apps/web/e2e/connectors-ads.spec.ts:98:15"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:52:24.780Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/connectors-ads-Connectors--2dbf8-ad-clear-behavior-unchanged-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/connectors-ads-Connectors--2dbf8-ad-clear-behavior-unchanged-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/connectors-ads-Connectors--2dbf8-ad-clear-behavior-unchanged-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "df7b0d26c6454b25623f-bd6fe5063f5d35310b87",
+              "file": "connectors-ads.spec.ts",
+              "line": 93,
+              "column": 7
+            },
+            {
+              "title": "Connect CRM tab is untouched by the Ad Audiences work",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 4,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 60206,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/connectors-ads.spec.ts",
+                            "column": 15,
+                            "line": 113
+                          },
+                          "message": "Error: locator.click: Test timeout of 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('tab', { name: 'Connect CRM' })\u001b[22m\n\u001b[2m    - locator resolved to <button role=\"tab\" type=\"button\" tabindex=\"-1\" aria-selected=\"false\" data-state=\"inactive\" data-orientation=\"horizontal\" data-radix-collection-item=\"\" id=\"radix-:R2jtv97qj6:-trigger-connect\" aria-controls=\"radix-:R2jtv97qj6:-content-connect\" class=\"inline-flex items-center justify-center whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer…>Connect CRM</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    89 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is visible, enabled and stable\u001b[22m\n\u001b[2m       - scrolling into view if needed\u001b[22m\n\u001b[2m       - done scrolling\u001b[22m\n\u001b[2m       - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n\n\n  111 |     const tab = page.getByRole(\"tab\", { name: \"Connect CRM\" });\n  112 |     await expect(tab).toBeVisible({ timeout: 15_000 });\n> 113 |     await tab.click();\n      |               ^\n  114 |     await expect(\n  115 |       page.locator(\"h3:has-text('Connect a CRM')\").first()\n  116 |     ).toBeVisible({ timeout: 15_000 });\n    at /Users/apple/getbeam/apps/web/e2e/connectors-ads.spec.ts:113:15"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:53:25.538Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/connectors-ads-Connectors--2bd73-ed-by-the-Ad-Audiences-work-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/connectors-ads-Connectors--2bd73-ed-by-the-Ad-Audiences-work-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/connectors-ads-Connectors--2bd73-ed-by-the-Ad-Audiences-work-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "df7b0d26c6454b25623f-13e26efa91e7e74150b6",
+              "file": "connectors-ads.spec.ts",
+              "line": 108,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "dashboard.spec.ts",
+      "file": "dashboard.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Dashboard — Main Page",
+          "file": "dashboard.spec.ts",
+          "line": 3,
+          "column": 6,
+          "specs": [
+            {
+              "title": "loads dashboard page",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 803,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:54:26.688Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "90cda532ab82d274b30b-70cf99cb43477d027087",
+              "file": "dashboard.spec.ts",
+              "line": 8,
+              "column": 7
+            },
+            {
+              "title": "shows site selector or onboarding prompt",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 678,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:54:27.656Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "90cda532ab82d274b30b-5575c409f66335547281",
+              "file": "dashboard.spec.ts",
+              "line": 15,
+              "column": 7
+            },
+            {
+              "title": "navigation sidebar is visible",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 763,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:54:28.345Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "90cda532ab82d274b30b-14391d200e5b237f29a5",
+              "file": "dashboard.spec.ts",
+              "line": 30,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Dashboard — Stats Cards",
+          "file": "dashboard.spec.ts",
+          "line": 38,
+          "column": 6,
+          "specs": [
+            {
+              "title": "displays visitor/pageview/session metrics when site has data",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 912,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:54:29.120Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "90cda532ab82d274b30b-2830a7f7ac2b9a38bbc3",
+              "file": "dashboard.spec.ts",
+              "line": 39,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "linkedin-connect-wizard.spec.ts",
+      "file": "linkedin-connect-wizard.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "LinkedIn connect wizard",
+          "file": "linkedin-connect-wizard.spec.ts",
+          "line": 102,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC1 + AC13: Step 1 auto-passes on Chrome; install step shows permission copy before the CTA",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4577,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:54:30.068Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-91b1be7bb2b3ce360ddc",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 103,
+              "column": 7
+            },
+            {
+              "title": "AC2: install signal auto-advances to the sign-in step with no click",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1848,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:54:34.664Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-780e47c8e69df7c0a08a",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 134,
+              "column": 7
+            },
+            {
+              "title": "AC3: signed-in probe response auto-advances to the connect step with no click",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 40262,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-signin')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-signin')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-signin')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-signin')\u001b[22m\n\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:154:58",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                          "column": 58,
+                          "line": 154
+                        },
+                        "snippet": "  152 |     await stubExtension(page, { installed: true, signedIn: false });\n  153 |     await openWizard(page);\n> 154 |     await expect(page.getByTestId(\"wizard-step-signin\")).toBeVisible();\n      |                                                          ^\n  155 |\n  156 |     // No click, no reload, no synthetic event — the capped backstop poll picks\n  157 |     // the new probe answer up on its own within 2s."
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                            "column": 58,
+                            "line": 154
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-signin')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-signin')\u001b[22m\n\n\n  152 |     await stubExtension(page, { installed: true, signedIn: false });\n  153 |     await openWizard(page);\n> 154 |     await expect(page.getByTestId(\"wizard-step-signin\")).toBeVisible();\n      |                                                          ^\n  155 |\n  156 |     // No click, no reload, no synthetic event — the capped backstop poll picks\n  157 |     // the new probe answer up on its own within 2s.\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:154:58"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:54:36.528Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/linkedin-connect-wizard-Li-5e026--connect-step-with-no-click-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/linkedin-connect-wizard-Li-5e026--connect-step-with-no-click-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/linkedin-connect-wizard-Li-5e026--connect-step-with-no-click-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                        "column": 58,
+                        "line": 154
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-cec61037f3192a1d5152",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 148,
+              "column": 7
+            },
+            {
+              "title": "AC4: returning to the tab re-triggers detection and advances, no reload",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 6,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 16009,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:55:18.447Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-b2ddbbcb6b480eb98d41",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 165,
+              "column": 7
+            },
+            {
+              "title": "AC7 + AC8: full guided flow reaches Connected with no manual paste; ToS always shown",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 6,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 60085,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:55:35.376Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-a0401973409c630835bc",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 198,
+              "column": 7
+            },
+            {
+              "title": "AC10 + AC8: already set up short-circuits to the connect step, ToS still shown",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 6,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 35024,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-connect')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-connect')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-connect')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-connect')\u001b[22m\n\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:233:59",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                          "column": 59,
+                          "line": 233
+                        },
+                        "snippet": "  231 |     await openWizard(page);\n  232 |\n> 233 |     await expect(page.getByTestId(\"wizard-step-connect\")).toBeVisible();\n      |                                                           ^\n  234 |     await expect(page.getByTestId(\"wizard-step-install\")).toHaveCount(0);\n  235 |     await expect(page.getByTestId(\"wizard-step-signin\")).toHaveCount(0);\n  236 |     await expect("
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                            "column": 59,
+                            "line": 233
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-connect')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-connect')\u001b[22m\n\n\n  231 |     await openWizard(page);\n  232 |\n> 233 |     await expect(page.getByTestId(\"wizard-step-connect\")).toBeVisible();\n      |                                                           ^\n  234 |     await expect(page.getByTestId(\"wizard-step-install\")).toHaveCount(0);\n  235 |     await expect(page.getByTestId(\"wizard-step-signin\")).toHaveCount(0);\n  236 |     await expect(\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:233:59"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:56:35.738Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/linkedin-connect-wizard-Li-56677-onnect-step-ToS-still-shown-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/linkedin-connect-wizard-Li-56677-onnect-step-ToS-still-shown-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/linkedin-connect-wizard-Li-56677-onnect-step-ToS-still-shown-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                        "column": 59,
+                        "line": 233
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-4805e41b098df27cc0b2",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 226,
+              "column": 7
+            },
+            {
+              "title": "AC11: reconnect uses the identical Step 4 flow as a first connect",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 7,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 46830,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-connect')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-connect')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-connect')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-connect')\u001b[22m\n\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:250:59",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                          "column": 59,
+                          "line": 250
+                        },
+                        "snippet": "  248 |     await openWizard(page);\n  249 |\n> 250 |     await expect(page.getByTestId(\"wizard-step-connect\")).toBeVisible();\n      |                                                           ^\n  251 |     await page.getByRole(\"button\", { name: \"Refresh connection\" }).click();\n  252 |     await expect(page.getByTestId(\"wizard-connected\")).toContainText(\n  253 |       \"Connected as Mock LinkedIn User\""
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                            "column": 59,
+                            "line": 250
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-connect')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-connect')\u001b[22m\n\n\n  248 |     await openWizard(page);\n  249 |\n> 250 |     await expect(page.getByTestId(\"wizard-step-connect\")).toBeVisible();\n      |                                                           ^\n  251 |     await page.getByRole(\"button\", { name: \"Refresh connection\" }).click();\n  252 |     await expect(page.getByTestId(\"wizard-connected\")).toContainText(\n  253 |       \"Connected as Mock LinkedIn User\"\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:250:59"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:57:15.096Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/linkedin-connect-wizard-Li-4f9fd-p-4-flow-as-a-first-connect-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/linkedin-connect-wizard-Li-4f9fd-p-4-flow-as-a-first-connect-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/linkedin-connect-wizard-Li-4f9fd-p-4-flow-as-a-first-connect-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                        "column": 59,
+                        "line": 250
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-ce0b4eada2d4e4459510",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 243,
+              "column": 7
+            },
+            {
+              "title": "AC12: manual form stays reachable from inside the wizard",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 8,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 78069,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                            "column": 80,
+                            "line": 262
+                          },
+                          "message": "Error: locator.click: Test timeout of 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Use the manual option instead/i })\u001b[22m\n\n\n  260 |     await openWizard(page);\n  261 |\n> 262 |     await page.getByRole(\"button\", { name: /Use the manual option instead/i }).click();\n      |                                                                                ^\n  263 |\n  264 |     // Wizard closes and the advanced manual form is revealed on the page.\n  265 |     await expect(page.getByTestId(\"wizard-progress\")).toHaveCount(0);\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:262:80"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:58:12.049Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/linkedin-connect-wizard-Li-ad683-able-from-inside-the-wizard-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/linkedin-connect-wizard-Li-ad683-able-from-inside-the-wizard-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/linkedin-connect-wizard-Li-ad683-able-from-inside-the-wizard-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-46c4dd11997b15dcdc40",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 257,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "LinkedIn connect wizard — unsupported browser",
+          "file": "linkedin-connect-wizard.spec.ts",
+          "line": 270,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC9: Safari dead-ends to the manual form with no install CTA anywhere",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 34718,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-01T23:59:38.767Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-fa0976f4d7b62f956078",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 276,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "linkedin-outreach-extension.spec.ts",
+      "file": "linkedin-outreach-extension.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "LinkedIn outreach — extension integration (dashboard side)",
+          "file": "linkedin-outreach-extension.spec.ts",
+          "line": 8,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC7 + AC9: ToS warning always shown; no extension → manual form only",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 27784,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:00:19.276Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "81c013f8954d1795eb8a-0f1637496c0b7a3cca83",
+              "file": "linkedin-outreach-extension.spec.ts",
+              "line": 9,
+              "column": 7
+            },
+            {
+              "title": "AC6: forged postMessage with wrong nonce does not trigger outreach-connect",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 54550,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:00:47.247Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "81c013f8954d1795eb8a-ce7202b8ab8f8984fd64",
+              "file": "linkedin-outreach-extension.spec.ts",
+              "line": 25,
+              "column": 7
+            },
+            {
+              "title": "D8: guided wizard launcher is present on the card",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 11347,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:01:42.081Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "81c013f8954d1795eb8a-76db0eb95793f5195410",
+              "file": "linkedin-outreach-extension.spec.ts",
+              "line": 66,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "onboarding-canary.spec.ts",
+      "file": "onboarding-canary.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Onboarding canary",
+          "file": "onboarding-canary.spec.ts",
+          "line": 170,
+          "column": 6,
+          "specs": [
+            {
+              "title": "canary_go opens getbeam.fyi with ?beam=canary in a new tab",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 120225,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "message": "\u001b[31mTearing down \"context\" exceeded the test timeout of 60000ms.\u001b[39m"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:01:53.536Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-canary-Onboardi-ddb7f-th-beam-canary-in-a-new-tab-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-canary-Onboardi-ddb7f-th-beam-canary-in-a-new-tab-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "66dd874f6575d1e85599-bbca3a687f65e02271f1",
+              "file": "onboarding-canary.spec.ts",
+              "line": 177,
+              "column": 7
+            },
+            {
+              "title": "landing on the second poll reveals the map, city and network",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 10,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 120156,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding-canary.spec.ts",
+                            "column": 26,
+                            "line": 204
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('canary-reveal')\nExpected: visible\nTimeout: 30000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 30000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('canary-reveal')\u001b[22m\n\n\n  202 |\n  203 |     const reveal = page.getByTestId(\"canary-reveal\");\n> 204 |     await expect(reveal).toBeVisible({ timeout: 30_000 });\n      |                          ^\n  205 |\n  206 |     await expect(page.getByTestId(\"canary-place\")).toContainText(\"Hanoi\");\n  207 |     await expect(page.getByTestId(\"canary-place\")).toContainText(\"VN\");\n    at /Users/apple/getbeam/apps/web/e2e/onboarding-canary.spec.ts:204:26"
+                        },
+                        {
+                          "message": "\u001b[31mTearing down \"context\" exceeded the test timeout of 60000ms.\u001b[39m"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:04:13.203Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-canary-Onboardi-dcd89-ls-the-map-city-and-network-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-canary-Onboardi-dcd89-ls-the-map-city-and-network-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "66dd874f6575d1e85599-482f5b250415a36e1f9b",
+              "file": "onboarding-canary.spec.ts",
+              "line": 195,
+              "column": 7
+            },
+            {
+              "title": "a visit that never lands still reveals the map, and never claims a catch",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 189554,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:06:36.757Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "66dd874f6575d1e85599-8550ef7e37c7ac0b36b7",
+              "file": "onboarding-canary.spec.ts",
+              "line": 220,
+              "column": 7
+            },
+            {
+              "title": "timing out with no geo says so honestly and renders no map",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 120872,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:09:53.195Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "66dd874f6575d1e85599-92ebc2cc1ecae12faeee",
+              "file": "onboarding-canary.spec.ts",
+              "line": 240,
+              "column": 7
+            },
+            {
+              "title": "\"not quite\" POSTs the checked reasons",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 22237,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:11:54.356Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "66dd874f6575d1e85599-6f5941f412e1bb557964",
+              "file": "onboarding-canary.spec.ts",
+              "line": 257,
+              "column": 7
+            },
+            {
+              "title": "skipping the canary lands straight on the site step",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 17056,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:12:16.824Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "66dd874f6575d1e85599-8c6f4eb123eeb8fac1df",
+              "file": "onboarding-canary.spec.ts",
+              "line": 289,
+              "column": 7
+            },
+            {
+              "title": "reduced motion reveals every line immediately",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4057,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:12:33.951Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "66dd874f6575d1e85599-426784e4da65c16f5bb2",
+              "file": "onboarding-canary.spec.ts",
+              "line": 299,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "onboarding.spec.ts",
+      "file": "onboarding.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Onboarding — Platform Detection",
+          "file": "onboarding.spec.ts",
+          "line": 94,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Step 1: Create form is visible with all fields",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2999,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:12:38.182Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-319418530d71b79ff882",
+              "file": "onboarding.spec.ts",
+              "line": 101,
+              "column": 7
+            },
+            {
+              "title": "Step 1: Progress bar shows 2 steps",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3641,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:12:41.294Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-1d0aaba8b95eda4c3917",
+              "file": "onboarding.spec.ts",
+              "line": 109,
+              "column": 7
+            },
+            {
+              "title": "Shopify detection — shows Connect Shopify Store",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 13365,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:127:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:127:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:12:45.040Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-3d609-shows-Connect-Shopify-Store-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-3d609-shows-Connect-Shopify-Store-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-3d609-shows-Connect-Shopify-Store-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-733c351fd12dc2a53af4",
+              "file": "onboarding.spec.ts",
+              "line": 114,
+              "column": 7
+            },
+            {
+              "title": "WordPress detection — shows Download Plugin + GTM badge",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 12,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 12625,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:160:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:160:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:12:59.729Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-90269-s-Download-Plugin-GTM-badge-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-90269-s-Download-Plugin-GTM-badge-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-90269-s-Download-Plugin-GTM-badge-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-82432fabcdcc4838e94b",
+              "file": "onboarding.spec.ts",
+              "line": 149,
+              "column": 7
+            },
+            {
+              "title": "Wix detection — shows guided steps",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 13,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 11158,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:189:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:189:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:13:13.932Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-a4c1c-ection-—-shows-guided-steps-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-a4c1c-ection-—-shows-guided-steps-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-a4c1c-ection-—-shows-guided-steps-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-88a3308bd53b09345250",
+              "file": "onboarding.spec.ts",
+              "line": 180,
+              "column": 7
+            },
+            {
+              "title": "Unknown platform — shows manual install guide",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "line": 212,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 14,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 10939,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:215:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:215:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:13:25.646Z",
+                      "annotations": [
+                        {
+                          "type": "slow",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "line": 212,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-6c070--shows-manual-install-guide-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-6c070--shows-manual-install-guide-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-6c070--shows-manual-install-guide-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-d223479dad9c55d135a9",
+              "file": "onboarding.spec.ts",
+              "line": 211,
+              "column": 7
+            },
+            {
+              "title": "Platform detection shows spinner while detecting",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 15,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 10803,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Detecting your platform').or(locator('.animate-spin')).first()\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Detecting your platform').or(locator('.animate-spin')).first()\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Detecting your platform').or(locator('.animate-spin')).first()\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Detecting your platform').or(locator('.animate-spin')).first()\u001b[22m\n\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:247:7",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 7,
+                          "line": 247
+                        },
+                        "snippet": "  245 |         .or(page.locator(\".animate-spin\"))\n  246 |         .first()\n> 247 |     ).toBeVisible({ timeout: 10_000 });\n      |       ^\n  248 |\n  249 |     // Wait for it to finish\n  250 |     await expect(page.locator(\".animate-spin\")).toBeHidden({ timeout: 30_000 });"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 7,
+                            "line": 247
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Detecting your platform').or(locator('.animate-spin')).first()\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Detecting your platform').or(locator('.animate-spin')).first()\u001b[22m\n\n\n  245 |         .or(page.locator(\".animate-spin\"))\n  246 |         .first()\n> 247 |     ).toBeVisible({ timeout: 10_000 });\n      |       ^\n  248 |\n  249 |     // Wait for it to finish\n  250 |     await expect(page.locator(\".animate-spin\")).toBeHidden({ timeout: 30_000 });\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:247:7"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:13:37.084Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-ac231-ows-spinner-while-detecting-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-ac231-ows-spinner-while-detecting-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-ac231-ows-spinner-while-detecting-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 7,
+                        "line": 247
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-9d7216d2e3fd105f2534",
+              "file": "onboarding.spec.ts",
+              "line": 233,
+              "column": 7
+            },
+            {
+              "title": "AC-9: cross-tenant disclosure is visible on the pixel-install step",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "line": 256,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 16,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 10822,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:261:63",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 63,
+                          "line": 261
+                        },
+                        "snippet": "  259 |     // Present from the moment the install step renders — deliberately outside\n  260 |     // the detection branch, so it shows before AND during pixel install.\n> 261 |     await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n      |                                                               ^\n  262 |       timeout: 10_000,\n  263 |     });\n  264 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 63,
+                            "line": 261
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  259 |     // Present from the moment the install step renders — deliberately outside\n  260 |     // the detection branch, so it shows before AND during pixel install.\n> 261 |     await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n      |                                                               ^\n  262 |       timeout: 10_000,\n  263 |     });\n  264 |\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:261:63"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:13:48.333Z",
+                      "annotations": [
+                        {
+                          "type": "slow",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "line": 256,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-61810-e-on-the-pixel-install-step-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-61810-e-on-the-pixel-install-step-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-61810-e-on-the-pixel-install-step-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 63,
+                        "line": 261
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-15922eea8ca8d842c45f",
+              "file": "onboarding.spec.ts",
+              "line": 253,
+              "column": 7
+            },
+            {
+              "title": "Snippet contains site ID and tracker.js URL",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "line": 271,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 17,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 10823,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:274:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:274:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:13:59.615Z",
+                      "annotations": [
+                        {
+                          "type": "slow",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "line": 271,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-4ef5c--site-ID-and-tracker-js-URL-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-4ef5c--site-ID-and-tracker-js-URL-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-4ef5c--site-ID-and-tracker-js-URL-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-4df18cbbe6625fbcdb34",
+              "file": "onboarding.spec.ts",
+              "line": 270,
+              "column": 7
+            },
+            {
+              "title": "Copy button copies snippet to clipboard",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "line": 286,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 18,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 11002,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:292:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:292:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:10.889Z",
+                      "annotations": [
+                        {
+                          "type": "slow",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "line": 286,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-132b5-copies-snippet-to-clipboard-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-132b5-copies-snippet-to-clipboard-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Pl-132b5-copies-snippet-to-clipboard-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-4892313e8059e62acd8a",
+              "file": "onboarding.spec.ts",
+              "line": 285,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Onboarding — Verify Flow",
+          "file": "onboarding.spec.ts",
+          "line": 306,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Verify button shows checking state",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "line": 308,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 19,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 10878,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:312:11",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                          "column": 61,
+                          "line": 83
+                        },
+                        "snippet": "  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "column": 61,
+                            "line": 83
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: locator('text=Install tracking pixel')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('text=Install tracking pixel')\u001b[22m\n\n\n  81 | async function waitForDetection(page: Page) {\n  82 |   // First wait for the \"install\" step to appear\n> 83 |   await expect(page.locator(\"text=Install tracking pixel\")).toBeVisible({\n     |                                                             ^\n  84 |     timeout: 10_000,\n  85 |   });\n  86 |\n    at waitForDetection (/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:83:61)\n    at /Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts:312:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:22.339Z",
+                      "annotations": [
+                        {
+                          "type": "slow",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "line": 308,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Ve-96d96-button-shows-checking-state-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Ve-96d96-button-shows-checking-state-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/apps/web/test-results/onboarding-Onboarding-—-Ve-96d96-button-shows-checking-state-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "column": 61,
+                        "line": 83
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-be210bf36e017cfa160d",
+              "file": "onboarding.spec.ts",
+              "line": 307,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Per-site management — Site settings dialog + Settings redirect",
+          "file": "onboarding.spec.ts",
+          "line": 330,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Old /dashboard/settings redirects to Billing",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3769,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:33.667Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-edcbb0218120abdd4122",
+              "file": "onboarding.spec.ts",
+              "line": 361,
+              "column": 7
+            },
+            {
+              "title": "Site settings dialog shows pixel snippet + cookie consent",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Could not create test site",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                        "line": 367,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 177,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:40.044Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Could not create test site",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/onboarding.spec.ts",
+                            "line": 367,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "fe534f0825407f213faa-348f48db1266778ca583",
+              "file": "onboarding.spec.ts",
+              "line": 366,
+              "column": 7
+            },
+            {
+              "title": "BYOK API keys live on Billing",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 591,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:40.233Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fe534f0825407f213faa-0bb69931b56e8c3465f2",
+              "file": "onboarding.spec.ts",
+              "line": 380,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "social.spec.ts",
+      "file": "social.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "EasyEngage — Social Accounts",
+          "file": "social.spec.ts",
+          "line": 3,
+          "column": 6,
+          "specs": [
+            {
+              "title": "social accounts page loads",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 593,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:40.840Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3bd26b923e159664f17e-18903d46f88c8bf7ef59",
+              "file": "social.spec.ts",
+              "line": 4,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "EasyEngage — Drafts",
+          "file": "social.spec.ts",
+          "line": 20,
+          "column": 6,
+          "specs": [
+            {
+              "title": "drafts page loads",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1016,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:41.442Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3bd26b923e159664f17e-d925c82b6fde9051da77",
+              "file": "social.spec.ts",
+              "line": 21,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "EasyEngage — Feed",
+          "file": "social.spec.ts",
+          "line": 36,
+          "column": 6,
+          "specs": [
+            {
+              "title": "feed page loads",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2791,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:42.472Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3bd26b923e159664f17e-cfe98c29b8033f561cd0",
+              "file": "social.spec.ts",
+              "line": 37,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "visitors.spec.ts",
+      "file": "visitors.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Visitors Page",
+          "file": "visitors.spec.ts",
+          "line": 5,
+          "column": 6,
+          "specs": [
+            {
+              "title": "loads visitors page",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1630,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:45.280Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "aad7abede7f079b56397-8fda7eeb852b654eb4dd",
+              "file": "visitors.spec.ts",
+              "line": 10,
+              "column": 7
+            },
+            {
+              "title": "shows visitor list or empty state",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 798,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:46.922Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "aad7abede7f079b56397-709bf229bbb28b9f0df7",
+              "file": "visitors.spec.ts",
+              "line": 16,
+              "column": 7
+            },
+            {
+              "title": "has search or filter controls",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2919,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:47.729Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "aad7abede7f079b56397-6ed56139a7703535e1e0",
+              "file": "visitors.spec.ts",
+              "line": 28,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Visitor Detail Page",
+          "file": "visitors.spec.ts",
+          "line": 37,
+          "column": 6,
+          "specs": [
+            {
+              "title": "shows 404 or redirect for invalid visitor ID",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2793,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:50.656Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "aad7abede7f079b56397-a4a7a1deb0e201e5e365",
+              "file": "visitors.spec.ts",
+              "line": 38,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Visitors — privacy hold clear",
+          "file": "visitors.spec.ts",
+          "line": 62,
+          "column": 6,
+          "specs": [
+            {
+              "title": "held row shows a Privacy hold state, not a usage limit",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Requires Clerk auth-harness + a seeded do_not_resolve visitor (known gap — backlog stub)",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/visitors.spec.ts",
+                        "line": 66,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 170,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:53.454Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Requires Clerk auth-harness + a seeded do_not_resolve visitor (known gap — backlog stub)",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/visitors.spec.ts",
+                            "line": 66,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "aad7abede7f079b56397-ba20983e4df92b0dc94b",
+              "file": "visitors.spec.ts",
+              "line": 75,
+              "column": 7
+            },
+            {
+              "title": "held row exposes a Clear privacy hold button",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Requires Clerk auth-harness + a seeded do_not_resolve visitor (known gap — backlog stub)",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/visitors.spec.ts",
+                        "line": 66,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 169,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:53.631Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Requires Clerk auth-harness + a seeded do_not_resolve visitor (known gap — backlog stub)",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/visitors.spec.ts",
+                            "line": 66,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "aad7abede7f079b56397-fbab82d7bce0b1f75db3",
+              "file": "visitors.spec.ts",
+              "line": 85,
+              "column": 7
+            },
+            {
+              "title": "clicking Clear opens a confirm dialog; Cancel makes no write",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Requires Clerk auth-harness + a seeded do_not_resolve visitor (known gap — backlog stub)",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/visitors.spec.ts",
+                        "line": 66,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 171,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:53.805Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Requires Clerk auth-harness + a seeded do_not_resolve visitor (known gap — backlog stub)",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/visitors.spec.ts",
+                            "line": 66,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "aad7abede7f079b56397-861974c27900d8573993",
+              "file": "visitors.spec.ts",
+              "line": 92,
+              "column": 7
+            },
+            {
+              "title": "confirm dialog copy states deliberate, site-only, non-un-suppressing",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Requires Clerk auth-harness + a seeded do_not_resolve visitor (known gap — backlog stub)",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/visitors.spec.ts",
+                        "line": 66,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 171,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:53.982Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Requires Clerk auth-harness + a seeded do_not_resolve visitor (known gap — backlog stub)",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/visitors.spec.ts",
+                            "line": 66,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "aad7abede7f079b56397-b5f5bc6af29e4440cc36",
+              "file": "visitors.spec.ts",
+              "line": 107,
+              "column": 7
+            },
+            {
+              "title": "after confirming, the hold clears and Identify returns",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Requires Clerk auth-harness + a seeded do_not_resolve visitor (known gap — backlog stub)",
+                      "location": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/visitors.spec.ts",
+                        "line": 66,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 20,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 163,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:14:54.160Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Requires Clerk auth-harness + a seeded do_not_resolve visitor (known gap — backlog stub)",
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/visitors.spec.ts",
+                            "line": 66,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "aad7abede7f079b56397-ee2b1f633b0db2394f98",
+              "file": "visitors.spec.ts",
+              "line": 118,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-09-01T23:37:55.345Z",
+    "duration": 2219134.6689999998,
+    "expected": 43,
+    "skipped": 8,
+    "unexpected": 19,
+    "flaky": 0
+  }
+}

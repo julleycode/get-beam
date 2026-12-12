@@ -26,7 +26,15 @@ from apps.api.services.resolution_eligibility import (
     resolution_candidate_filter,
     site_resolves_all_us,
 )
+from apps.api.services.team import accessible_sites
 from apps.api.services.usage_limits import _today_start, is_full_byok
+
+
+def _site_out(site: Site, role: str) -> SiteOut:
+    """SiteOut with the caller's advisory role stamped on (see SiteOut.role)."""
+    out = SiteOut.model_validate(site)
+    out.role = role
+    return out
 
 router = APIRouter()
 
@@ -62,11 +70,11 @@ async def get_overview(
     Per-site numbers MUST stay identical to GET /visitors/{site_id}/stats — the
     filters below mirror ``_compute_visitor_stat_counts`` + ``check_identify_budget``.
     """
-    sites = (
-        (await db.execute(select(Site).where(Site.user_id == user.id)))
-        .scalars()
-        .all()
-    )
+    # Own sites first, then any shared with the caller — without this a team
+    # member's dashboard is empty even though every per-site endpoint works.
+    accessible = await accessible_sites(db, user)
+    site_roles = {s.site_id: role for s, role in accessible}
+    sites = [s for s, _ in accessible]
     if not sites:
         return DashboardOverview(sites=[], stats={})
 
@@ -76,9 +84,12 @@ async def get_overview(
     # identified visitors ever waive the intent floor entirely.
     boost_ids = await first_win_boost_site_ids(db, site_ids)
 
-    # BYOK status is user-level, not per-site — compute once (the old loop
-    # re-ran this query for every site).
-    byok = await is_full_byok(db, user.id)
+    # BYOK is an OWNER-level entitlement, and this list can now span several
+    # owners (own sites + shared ones), so resolve it once per DISTINCT owner
+    # instead of once for the caller. Almost always 1 query, as before.
+    byok_by_owner: dict = {}
+    for owner_id in {s.user_id for s in sites}:
+        byok_by_owner[owner_id] = await is_full_byok(db, owner_id)
     today = await _today_start()
 
     # Visitor conditional aggregates, all five collapsed into one grouped scan.
@@ -194,6 +205,7 @@ async def get_overview(
     stats: dict[str, VisitorStatsResponse] = {}
     for site in sites:
         counts = visitor_map.get(site.site_id)
+        byok = byok_by_owner.get(site.user_id, False)
         budget = (
             site.daily_resolution_budget
             if site.daily_resolution_budget is not None
@@ -214,7 +226,7 @@ async def get_overview(
         )
 
     return DashboardOverview(
-        sites=[SiteOut.model_validate(s) for s in sites],
+        sites=[_site_out(s, site_roles.get(s.site_id, "owner")) for s in sites],
         stats=stats,
         outcomes=outcomes,
     )

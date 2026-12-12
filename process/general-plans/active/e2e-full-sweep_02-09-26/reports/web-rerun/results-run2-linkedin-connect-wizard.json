@@ -1,0 +1,617 @@
+{
+  "config": {
+    "argv": [
+      "/opt/homebrew/Cellar/node/26.0.0/bin/node",
+      "/Users/apple/getbeam/apps/web/node_modules/@playwright/test/cli.js",
+      "test",
+      "linkedin-connect-wizard.spec.ts",
+      "--reporter=list,json",
+      "--output=/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard"
+    ],
+    "configFile": "/Users/apple/getbeam/apps/web/playwright.config.ts",
+    "rootDir": "/Users/apple/getbeam/apps/web/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "setup",
+        "name": "setup",
+        "testDir": "/Users/apple/getbeam/apps/web/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/auth\\.setup\\.ts/"
+        ],
+        "timeout": 60000
+      },
+      {
+        "outputDir": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/Users/apple/getbeam/apps/web/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 60000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.62.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "auth.setup.ts",
+      "file": "auth.setup.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "authenticate",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "setup",
+              "projectName": "setup",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1999,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-02T00:20:44.743Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "17e3fe6f4d9d8bd79c6b-60f085b113a677673906",
+          "file": "auth.setup.ts",
+          "line": 11,
+          "column": 6
+        }
+      ]
+    },
+    {
+      "title": "linkedin-connect-wizard.spec.ts",
+      "file": "linkedin-connect-wizard.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "LinkedIn connect wizard",
+          "file": "linkedin-connect-wizard.spec.ts",
+          "line": 102,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC1 + AC13: Step 1 auto-passes on Chrome; install step shows permission copy before the CTA",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1200,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:20:47.448Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-91b1be7bb2b3ce360ddc",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 103,
+              "column": 7
+            },
+            {
+              "title": "AC2: install signal auto-advances to the sign-in step with no click",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1242,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:20:48.769Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-780e47c8e69df7c0a08a",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 134,
+              "column": 7
+            },
+            {
+              "title": "AC3: signed-in probe response auto-advances to the connect step with no click",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 6518,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-signin')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-signin')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-signin')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-signin')\u001b[22m\n\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:154:58",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                          "column": 58,
+                          "line": 154
+                        },
+                        "snippet": "  152 |     await stubExtension(page, { installed: true, signedIn: false });\n  153 |     await openWizard(page);\n> 154 |     await expect(page.getByTestId(\"wizard-step-signin\")).toBeVisible();\n      |                                                          ^\n  155 |\n  156 |     // No click, no reload, no synthetic event — the capped backstop poll picks\n  157 |     // the new probe answer up on its own within 2s."
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                            "column": 58,
+                            "line": 154
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-signin')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-signin')\u001b[22m\n\n\n  152 |     await stubExtension(page, { installed: true, signedIn: false });\n  153 |     await openWizard(page);\n> 154 |     await expect(page.getByTestId(\"wizard-step-signin\")).toBeVisible();\n      |                                                          ^\n  155 |\n  156 |     // No click, no reload, no synthetic event — the capped backstop poll picks\n  157 |     // the new probe answer up on its own within 2s.\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:154:58"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:20:50.021Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard/linkedin-connect-wizard-Li-5e026--connect-step-with-no-click-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard/linkedin-connect-wizard-Li-5e026--connect-step-with-no-click-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard/linkedin-connect-wizard-Li-5e026--connect-step-with-no-click-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                        "column": 58,
+                        "line": 154
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-cec61037f3192a1d5152",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 148,
+              "column": 7
+            },
+            {
+              "title": "AC4: returning to the tab re-triggers detection and advances, no reload",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4352,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:20:56.996Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-b2ddbbcb6b480eb98d41",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 165,
+              "column": 7
+            },
+            {
+              "title": "AC7 + AC8: full guided flow reaches Connected with no manual paste; ToS always shown",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5376,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:21:01.519Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-a0401973409c630835bc",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 198,
+              "column": 7
+            },
+            {
+              "title": "AC10 + AC8: already set up short-circuits to the connect step, ToS still shown",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 7510,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-connect')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-connect')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-connect')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-connect')\u001b[22m\n\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:233:59",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                          "column": 59,
+                          "line": 233
+                        },
+                        "snippet": "  231 |     await openWizard(page);\n  232 |\n> 233 |     await expect(page.getByTestId(\"wizard-step-connect\")).toBeVisible();\n      |                                                           ^\n  234 |     await expect(page.getByTestId(\"wizard-step-install\")).toHaveCount(0);\n  235 |     await expect(page.getByTestId(\"wizard-step-signin\")).toHaveCount(0);\n  236 |     await expect("
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                            "column": 59,
+                            "line": 233
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-connect')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-connect')\u001b[22m\n\n\n  231 |     await openWizard(page);\n  232 |\n> 233 |     await expect(page.getByTestId(\"wizard-step-connect\")).toBeVisible();\n      |                                                           ^\n  234 |     await expect(page.getByTestId(\"wizard-step-install\")).toHaveCount(0);\n  235 |     await expect(page.getByTestId(\"wizard-step-signin\")).toHaveCount(0);\n  236 |     await expect(\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:233:59"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:21:06.908Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard/linkedin-connect-wizard-Li-56677-onnect-step-ToS-still-shown-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard/linkedin-connect-wizard-Li-56677-onnect-step-ToS-still-shown-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard/linkedin-connect-wizard-Li-56677-onnect-step-ToS-still-shown-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                        "column": 59,
+                        "line": 233
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-4805e41b098df27cc0b2",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 226,
+              "column": 7
+            },
+            {
+              "title": "AC11: reconnect uses the identical Step 4 flow as a first connect",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 6804,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-connect')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-connect')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-connect')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-connect')\u001b[22m\n\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:250:59",
+                        "location": {
+                          "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                          "column": 59,
+                          "line": 250
+                        },
+                        "snippet": "  248 |     await openWizard(page);\n  249 |\n> 250 |     await expect(page.getByTestId(\"wizard-step-connect\")).toBeVisible();\n      |                                                           ^\n  251 |     await page.getByRole(\"button\", { name: \"Refresh connection\" }).click();\n  252 |     await expect(page.getByTestId(\"wizard-connected\")).toContainText(\n  253 |       \"Connected as Mock LinkedIn User\""
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                            "column": 59,
+                            "line": 250
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('wizard-step-connect')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('wizard-step-connect')\u001b[22m\n\n\n  248 |     await openWizard(page);\n  249 |\n> 250 |     await expect(page.getByTestId(\"wizard-step-connect\")).toBeVisible();\n      |                                                           ^\n  251 |     await page.getByRole(\"button\", { name: \"Refresh connection\" }).click();\n  252 |     await expect(page.getByTestId(\"wizard-connected\")).toContainText(\n  253 |       \"Connected as Mock LinkedIn User\"\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:250:59"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:21:15.062Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard/linkedin-connect-wizard-Li-4f9fd-p-4-flow-as-a-first-connect-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard/linkedin-connect-wizard-Li-4f9fd-p-4-flow-as-a-first-connect-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard/linkedin-connect-wizard-Li-4f9fd-p-4-flow-as-a-first-connect-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                        "column": 59,
+                        "line": 250
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-ce0b4eada2d4e4459510",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 243,
+              "column": 7
+            },
+            {
+              "title": "AC12: manual form stays reachable from inside the wizard",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 4,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 61636,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts",
+                            "column": 80,
+                            "line": 262
+                          },
+                          "message": "Error: locator.click: Test timeout of 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Use the manual option instead/i })\u001b[22m\n\n\n  260 |     await openWizard(page);\n  261 |\n> 262 |     await page.getByRole(\"button\", { name: /Use the manual option instead/i }).click();\n      |                                                                                ^\n  263 |\n  264 |     // Wizard closes and the advanced manual form is revealed on the page.\n  265 |     await expect(page.getByTestId(\"wizard-progress\")).toHaveCount(0);\n    at /Users/apple/getbeam/apps/web/e2e/linkedin-connect-wizard.spec.ts:262:80"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:21:22.357Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard/linkedin-connect-wizard-Li-ad683-able-from-inside-the-wizard-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard/linkedin-connect-wizard-Li-ad683-able-from-inside-the-wizard-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-linkedin-connect-wizard/linkedin-connect-wizard-Li-ad683-able-from-inside-the-wizard-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-46c4dd11997b15dcdc40",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 257,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "LinkedIn connect wizard — unsupported browser",
+          "file": "linkedin-connect-wizard.spec.ts",
+          "line": 270,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC9: Safari dead-ends to the manual form with no install CTA anywhere",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 741,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:22:24.521Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2935d9b8e329c656e141-fa0976f4d7b62f956078",
+              "file": "linkedin-connect-wizard.spec.ts",
+              "line": 276,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-09-02T00:20:44.413Z",
+    "duration": 101045.76,
+    "expected": 6,
+    "skipped": 0,
+    "unexpected": 4,
+    "flaky": 0
+  }
+}

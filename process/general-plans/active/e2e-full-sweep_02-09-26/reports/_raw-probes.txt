@@ -1,0 +1,14 @@
+xx                                                                       [100%]
+=========================== short test summary info ============================
+XFAIL tests/integration/test_sweep_probes_02_09_26.py::test_start_archived_campaign_must_not_send - DEFECT: routers/campaigns.py:579 only rejects status=='completed'. An 'archived' campaign falls through to send_campaign_emails() and mails its whole audience while its status stays 'archived'.
+XFAIL tests/integration/test_sweep_probes_02_09_26.py::test_manual_identify_must_respect_privacy_hold - DEFECT: routers/visitors.py manual_identify_visitor never checks visitor.do_not_resolve, so a site owner can write full PII for a visitor who sent GPC/DNT — the exact state /resolve refuses at visitors.py:949.
+2 xfailed in 90.83s (0:01:30)
+Exception ignored in: <function AbstractConnection.__del__ at 0x10cabe5c0>
+Traceback (most recent call last):
+  File "/Users/apple/getbeam/.venv/lib/python3.11/site-packages/redis/asyncio/connection.py", line 217, in __del__
+  File "/Users/apple/getbeam/.venv/lib/python3.11/site-packages/redis/asyncio/connection.py", line 224, in _close
+  File "/Users/apple/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/asyncio/streams.py", line 358, in close
+  File "/Users/apple/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/asyncio/selector_events.py", line 864, in close
+  File "/Users/apple/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/asyncio/base_events.py", line 762, in call_soon
+  File "/Users/apple/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/asyncio/base_events.py", line 520, in _check_closed
+RuntimeError: Event loop is closed

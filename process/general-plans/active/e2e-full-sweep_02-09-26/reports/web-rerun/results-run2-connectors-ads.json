@@ -1,0 +1,385 @@
+{
+  "config": {
+    "argv": [
+      "/opt/homebrew/Cellar/node/26.0.0/bin/node",
+      "/Users/apple/getbeam/apps/web/node_modules/@playwright/test/cli.js",
+      "test",
+      "connectors-ads.spec.ts",
+      "--reporter=list,json",
+      "--output=/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-connectors-ads"
+    ],
+    "configFile": "/Users/apple/getbeam/apps/web/playwright.config.ts",
+    "rootDir": "/Users/apple/getbeam/apps/web/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-connectors-ads",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "setup",
+        "name": "setup",
+        "testDir": "/Users/apple/getbeam/apps/web/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/auth\\.setup\\.ts/"
+        ],
+        "timeout": 60000
+      },
+      {
+        "outputDir": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-connectors-ads",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/Users/apple/getbeam/apps/web/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 60000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.62.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "auth.setup.ts",
+      "file": "auth.setup.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "authenticate",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "setup",
+              "projectName": "setup",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1637,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-02T00:18:31.866Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "17e3fe6f4d9d8bd79c6b-60f085b113a677673906",
+          "file": "auth.setup.ts",
+          "line": 11,
+          "column": 6
+        }
+      ]
+    },
+    {
+      "title": "connectors-ads.spec.ts",
+      "file": "connectors-ads.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Connectors — Ad Audiences",
+          "file": "connectors-ads.spec.ts",
+          "line": 10,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Ad Audiences tab renders and CSV download fires unchanged query params",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3270,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:18:33.946Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "df7b0d26c6454b25623f-21118c72e3de26d7ceb8",
+              "file": "connectors-ads.spec.ts",
+              "line": 32,
+              "column": 7
+            },
+            {
+              "title": "Ad Audiences tab mounts the ad connect panel",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2410,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:18:37.328Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "df7b0d26c6454b25623f-cfe368e8c3836a65c046",
+              "file": "connectors-ads.spec.ts",
+              "line": 60,
+              "column": 7
+            },
+            {
+              "title": "LinkedIn card is disabled; LinkedIn CSV export still returns 200",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2530,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:18:39.758Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "df7b0d26c6454b25623f-5d5d612edb3a807c0927",
+              "file": "connectors-ads.spec.ts",
+              "line": 67,
+              "column": 7
+            },
+            {
+              "title": "Exclude List tab label + upload/clear behavior unchanged",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 60198,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/connectors-ads.spec.ts",
+                            "column": 15,
+                            "line": 98
+                          },
+                          "message": "Error: locator.click: Test timeout of 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('tab', { name: 'Exclude List' })\u001b[22m\n\u001b[2m    - locator resolved to <button role=\"tab\" type=\"button\" tabindex=\"-1\" aria-selected=\"false\" data-state=\"inactive\" data-orientation=\"horizontal\" data-radix-collection-item=\"\" id=\"radix-:R2jtv97qj6:-trigger-import\" aria-controls=\"radix-:R2jtv97qj6:-content-import\" class=\"inline-flex items-center justify-center whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-e…>Exclude List</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    109 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m        - element is visible, enabled and stable\u001b[22m\n\u001b[2m        - scrolling into view if needed\u001b[22m\n\u001b[2m        - done scrolling\u001b[22m\n\u001b[2m        - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m      - retrying click action\u001b[22m\n\u001b[2m        - waiting 500ms\u001b[22m\n\n\n   96 |     const tab = page.getByRole(\"tab\", { name: \"Exclude List\" });\n   97 |     await expect(tab).toBeVisible({ timeout: 15_000 });\n>  98 |     await tab.click();\n      |               ^\n   99 |\n  100 |     await expect(\n  101 |       page.locator(\"h3:has-text('Known contacts')\").first()\n    at /Users/apple/getbeam/apps/web/e2e/connectors-ads.spec.ts:98:15"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:18:42.296Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-connectors-ads/connectors-ads-Connectors--2dbf8-ad-clear-behavior-unchanged-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-connectors-ads/connectors-ads-Connectors--2dbf8-ad-clear-behavior-unchanged-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-connectors-ads/connectors-ads-Connectors--2dbf8-ad-clear-behavior-unchanged-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "df7b0d26c6454b25623f-bd6fe5063f5d35310b87",
+              "file": "connectors-ads.spec.ts",
+              "line": 93,
+              "column": 7
+            },
+            {
+              "title": "Connect CRM tab is untouched by the Ad Audiences work",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 60335,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "location": {
+                            "file": "/Users/apple/getbeam/apps/web/e2e/connectors-ads.spec.ts",
+                            "column": 15,
+                            "line": 113
+                          },
+                          "message": "Error: locator.click: Test timeout of 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('tab', { name: 'Connect CRM' })\u001b[22m\n\u001b[2m    - locator resolved to <button role=\"tab\" type=\"button\" tabindex=\"-1\" aria-selected=\"false\" data-state=\"inactive\" data-orientation=\"horizontal\" data-radix-collection-item=\"\" id=\"radix-:R2jtv97qj6:-trigger-connect\" aria-controls=\"radix-:R2jtv97qj6:-content-connect\" class=\"inline-flex items-center justify-center whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer…>Connect CRM</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    108 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m        - element is visible, enabled and stable\u001b[22m\n\u001b[2m        - scrolling into view if needed\u001b[22m\n\u001b[2m        - done scrolling\u001b[22m\n\u001b[2m        - <div class=\"absolute inset-0 bg-foreground/60 backdrop-blur-sm\"></div> from <div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"tab-intro-title\" class=\"fixed inset-0 z-[60] flex items-center justify-center p-4\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m      - retrying click action\u001b[22m\n\u001b[2m        - waiting 500ms\u001b[22m\n\n\n  111 |     const tab = page.getByRole(\"tab\", { name: \"Connect CRM\" });\n  112 |     await expect(tab).toBeVisible({ timeout: 15_000 });\n> 113 |     await tab.click();\n      |               ^\n  114 |     await expect(\n  115 |       page.locator(\"h3:has-text('Connect a CRM')\").first()\n  116 |     ).toBeVisible({ timeout: 15_000 });\n    at /Users/apple/getbeam/apps/web/e2e/connectors-ads.spec.ts:113:15"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-02T00:19:42.843Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-connectors-ads/connectors-ads-Connectors--2bd73-ed-by-the-Ad-Audiences-work-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "video",
+                          "contentType": "video/webm",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-connectors-ads/connectors-ads-Connectors--2bd73-ed-by-the-Ad-Audiences-work-chromium/video.webm"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/apple/getbeam/process/general-plans/active/e2e-full-sweep_02-09-26/reports/web-rerun/test-results-run-2-connectors-ads/connectors-ads-Connectors--2bd73-ed-by-the-Ad-Audiences-work-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "df7b0d26c6454b25623f-13e26efa91e7e74150b6",
+              "file": "connectors-ads.spec.ts",
+              "line": 108,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-09-02T00:18:31.556Z",
+    "duration": 131816.762,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 2,
+    "flaky": 0
+  }
+}

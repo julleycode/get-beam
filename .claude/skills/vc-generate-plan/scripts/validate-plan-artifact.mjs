@@ -41,8 +41,19 @@ function isDirectPlanArtifact(name) {
   return /_PLAN_/.test(name);
 }
 
+// Canonical phase-program plan filename (see plan-lifecycle.md §Phase-Program Folder
+// Layout): `phase-NN[a]-{slug}_PLAN_{dd-mm-yy}.md`. These are NOT legacy — they are the
+// current convention and must not be forced to carry legacy execute-anchor notes.
+function isCanonicalPhasePlanName(name) {
+  return /^phase-\d+[a-z]?-.+_PLAN_\d{2}-\d{2}-\d{2}\.md$/.test(name);
+}
+
+// True legacy shapes: bare `PLAN.md` / `plan.md`, or bare `phase-*.md` siblings WITHOUT
+// the `_PLAN_` token.
 function isLegacyPlanShape(name) {
-  return name === "PLAN.md" || name === "plan.md" || /^phase-.*\.md$/.test(name);
+  if (name === "PLAN.md" || name === "plan.md") return true;
+  if (isCanonicalPhasePlanName(name)) return false;
+  return /^phase-.*\.md$/.test(name);
 }
 
 function hasSection(text, name) {
@@ -84,13 +95,14 @@ function validatePlan(relPath) {
     fail(`${relPath} declares 'phase: umbrella' but filename is missing the 'umbrella' token — name it {program-slug}-umbrella_PLAN_{date}.md`);
   }
   if (!/^#\s+/m.test(text)) fail(`${relPath} missing top-level title`);
-  if (!/\*\*Date\*\*|^Date:/m.test(text)) fail(`${relPath} missing Date metadata`);
-  if (!/\*\*Status\*\*|^Status:/m.test(text)) fail(`${relPath} missing Status metadata`);
+  // Both bold-label forms are canonical: `**Date**: value` and `**Date:** value`.
+  if (!/\*\*Date:?\*\*|^Date:/m.test(text)) fail(`${relPath} missing Date metadata`);
+  if (!/\*\*Status:?\*\*|^Status:/m.test(text)) fail(`${relPath} missing Status metadata`);
   if (!/##\s+Overview|##\s+1\.\s+Context and Goals|##\s+Context/i.test(text)) {
     fail(`${relPath} missing overview/context section`);
   }
   if (!isUmbrellaShape) {
-    if (!/\*\*Complexity\*\*|^Complexity:/m.test(text)) fail(`${relPath} missing Complexity metadata`);
+    if (!/\*\*Complexity:?\*\*|^Complexity:/m.test(text)) fail(`${relPath} missing Complexity metadata`);
     if (!/Phase Completion Rules/i.test(text)) fail(`${relPath} missing Phase Completion Rules`);
     if (!/Acceptance Criteria/i.test(text)) fail(`${relPath} missing Acceptance Criteria`);
   }

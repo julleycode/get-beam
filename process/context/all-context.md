@@ -8,7 +8,7 @@ date: 10-08-26
 
 # Beam - All Context
 
-Last updated: 2026-08-11
+Last updated: 2026-08-18
 
 This file is the root context entrypoint for the repo.
 
@@ -270,6 +270,21 @@ Feature-scoped plan folders under `process/features/` (each has `active/`, `comp
   EMPTY DB. Flags `icp_fit_enabled` + `campaign_benchmark_enabled` still OFF (operator step;
   Phase 1's `Site.booking_url` is data, not a flag). Open: marketing copy pass
   (`backlog/marketing-copy-reconciliation_NOTE_17-08-26.md`).
+  **engage-learning-agent (17-08-26):** SPEC + umbrella + 4 phase plans (1 → 3a → 2 → 3b; 3a/2
+  parallel-safe), 7 PVL cycles closed. **Phase 1 (signal acquisition) SHIPPED** — committed
+  `45b6da0` by user; EVL 8/9 gates independently green (G4 stronger: unit lane 2049/0 no-ignore);
+  G5 uncontended integration-lane baseline OWED after two environmental kills, zero phase-1 code
+  failures (`backlog/engage-p1-g5-rerun-owed_NOTE_18-08-26.md` — dual-disposable PG+Redis
+  workaround). Flag `engage_outcome_capture_enabled` default OFF; migration `c5a91f3e07d4` =
+  current LOCAL head. **Prod DDL warning (measured 18-08-26): prod alembic head is
+  `b7e3c9a4f215` — the engage chain through `c5a91f3e07d4` is NOT deployed.** Railway auto-applies
+  `alembic upgrade head` on every deploy boot, so the next push of `main` to origin applies the
+  `engage_outcomes` DDL (and everything between `b7e3c9a4f215` and `c5a91f3e07d4`) to production.
+  Behavior-safe — schema-applied ≠ feature-enabled, the flag stays OFF — but it is prod DDL and
+  must be a deliberate operator step. 3+1 backlog stubs (live-x-metrics-tier,
+  reply-site-link-offer, playbook-accrual-rate-cap, g5-rerun-owed); accepted residuals: OQ-1 live X
+  tier, AC-4 real-path ROI, AC-4 multi-site NULL sub-case. Next phase: 3a (entry gate met — imports
+  phase-1 deliverables, now live).
 - `outbound-prospecting` — acquiring people Beam does not yet have via licensed third-party APIs (ICP search, email find + verify, provenance, jurisdiction gating, outbound credits), handing off to campaigns-outreach for draft/approve/send. RESEARCH complete 02-09-26 (4 legs: repo map, explee/competitors, Apollo + provider licensing, legal + sending infra) — see `process/features/outbound-prospecting/active/outbound-prospecting_02-09-26/outbound-prospecting_RESEARCH-INDEX_02-09-26.md`. Key verdicts: Apollo ToS bans BYOK-in-product (except OAuth partner flow) and Beam-owned multi-tenant keys; PDL is the only provider licensing display-to-customers; SendGrid AUP bans cold email (customer-owned Gmail/M365 OAuth only); outbound does NOT reduce inbound CIPA/data-broker exposure. Awaiting founder decisions before SPEC; no code changed.
 - `billing` — Gumroad MoR billing, plans/quotas, BYOK keys
 - `marketing-site` — public site: landing, blog, changelog, SEO (content sources in `marketing/`)

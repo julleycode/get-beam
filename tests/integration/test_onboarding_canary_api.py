@@ -136,9 +136,13 @@ async def test_authed_returns_full_shape(authed, flag_on, geo_ok, test_engine):
     assert body["landed"] is True
     assert body["pages"][0]["path"] == "/pricing"
     assert body["pages"][0]["seconds"] == 42
-    assert body["geo"]["city"] == "Hanoi"
+    # The fixture is Viettel — a MOBILE carrier — so the display policy
+    # correctly refuses the pin and sends a country card instead. The city and
+    # the coordinates are absent from the wire, not merely hidden.
+    assert body["display_mode"] == "country"
+    assert body["geo"]["city"] == ""
     assert body["geo"]["country_code"] == "VN"
-    assert body["geo"]["lat"] == 21.03 and body["geo"]["lng"] == 105.85
+    assert "lat" not in body["geo"] and "lng" not in body["geo"]
     assert body["network"]["label"] == "Viettel Group"
     assert body["network"]["kind"] in ("isp", "company")
 
@@ -457,6 +461,21 @@ async def test_city_accuracy_radius_reaches_the_response(
         "apps.api.services.geoip_city.lookup_city",
         lambda _ip: CityResult("VN", "Hanoi", "Hanoi", 21.03, 105.85, 3),
     )
+    # A measured radius is only SENT on the map path, so this test has to land
+    # there: a fixed-line label (not the module's mobile Viettel fixture) and an
+    # agreeing second opinion.
+    monkeypatch.setattr(
+        "apps.api.services.onboarding_canary.classify_org_kind", lambda *_a, **_k: "eyeball"
+    )
+
+    async def _agree(_ip, _primary):
+        from apps.api.services.geoip_crosscheck import CrossCheck
+
+        return CrossCheck(checked=True, agreed=True, distance_km=1.0,
+                          second_city="Hanoi", second_country="VN",
+                          country_agreed=True)
+
+    monkeypatch.setattr("apps.api.routers.onboarding.crosscheck_geo", _agree)
     monkeypatch.setattr(
         "apps.api.routers.onboarding.resolve_client_ip", lambda _r: "203.0.113.77"
     )
@@ -467,6 +486,7 @@ async def test_city_accuracy_radius_reaches_the_response(
     r = await authed.post("/api/v1/onboarding/canary", json={})
     assert r.status_code == 200
     body = r.json()
+    assert body["display_mode"] == "map"
     assert body["geo"]["accuracy_km"] == 3
     assert body["geo"]["city"] == "Hanoi"
     # City DB carries no org/isp and the ASN rung is dead here, so the network
@@ -509,14 +529,45 @@ def _second_provider(monkeypatch, point):
 async def test_agreeing_providers_keep_the_city(
     authed, flag_on, geo_ok, crosscheck_on, monkeypatch, test_engine
 ):
-    _second_provider(monkeypatch, (21.05, 105.90, "Hanoi"))
+    _second_provider(monkeypatch, (21.05, 105.90, "Hanoi", "VN"))
 
     r = await authed.post("/api/v1/onboarding/canary", json={})
     assert r.status_code == 200
     geo = r.json()["geo"]
     assert geo["confidence"] == "high"
-    assert geo["city"] == "Hanoi"
-    assert geo["accuracy_km"] == 25
+    # Agreement is necessary but NOT sufficient. The fixture is Viettel, a
+    # mobile carrier, and two providers agreeing on a carrier's registration
+    # centroid is the exact failure the display policy exists to catch — so the
+    # city is still withheld. The fixed-line half is proven below.
+    assert r.json()["display_mode"] == "country"
+    assert geo["city"] == ""
+
+
+@pytest.mark.asyncio
+async def test_agreeing_providers_keep_the_city_on_a_fixed_line(
+    authed, flag_on, crosscheck_on, monkeypatch, test_engine
+):
+    """The other half: agreement DOES keep the city when it is not a phone."""
+    async def _fixed(_ip):
+        return GeoResult(
+            country_code="VN", region="Hanoi", city="Hanoi", lat=21.03, lon=105.85,
+            isp="FPT Telecom", org="FPT Telecom", as_str="AS18403 FPT Telecom",
+        )
+
+    monkeypatch.setattr("apps.api.routers.onboarding.resolve_geoip_full", _fixed)
+    monkeypatch.setattr("apps.api.services.asn_lookup.lookup_asn", lambda _ip: (None, None))
+    monkeypatch.setattr(
+        "apps.api.services.onboarding_canary.classify_org_kind", lambda *_a, **_k: "eyeball"
+    )
+    _second_provider(monkeypatch, (21.05, 105.90, "Hanoi", "VN"))
+
+    r = await authed.post("/api/v1/onboarding/canary", json={})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["display_mode"] == "map"
+    assert body["geo"]["confidence"] == "high"
+    assert body["geo"]["city"] == "Hanoi"
+    assert body["geo"]["accuracy_km"] == 25
 
 
 @pytest.mark.asyncio
@@ -524,7 +575,7 @@ async def test_disagreeing_providers_never_send_the_city(
     authed, flag_on, geo_ok, crosscheck_on, monkeypatch, test_engine
 ):
     """The real incident: ip-api Hanoi vs ipinfo Haiphong, ~90km apart."""
-    _second_provider(monkeypatch, (20.8648, 106.6834, "Haiphong"))
+    _second_provider(monkeypatch, (20.8648, 106.6834, "Haiphong", "VN"))
 
     r = await authed.post("/api/v1/onboarding/canary", json={})
     assert r.status_code == 200
@@ -537,7 +588,11 @@ async def test_disagreeing_providers_never_send_the_city(
     assert geo["country_code"] == "VN"
     # The circle now genuinely contains both candidate answers.
     assert 80 <= geo["disagree_km"] <= 100
-    assert geo["accuracy_km"] == geo["disagree_km"]
+    # `accuracy_km` is no longer sent at all: a disagreement routes to the
+    # country card, and a country is not a circle. The server still widens the
+    # radius internally — correct if the policy ever loosens — but nothing on
+    # this path serialises it.
+    assert "accuracy_km" not in geo
     # Neither rejected city name leaks through any other field.
     assert "Haiphong" not in r.text and "Hanoi" not in r.text
 
@@ -552,9 +607,15 @@ async def test_dead_second_provider_is_unverified_not_degraded(
 
     r = await authed.post("/api/v1/onboarding/canary", json={})
     assert r.status_code == 200
-    geo = r.json()["geo"]
+    body = r.json()
+    geo = body["geo"]
     assert geo["confidence"] == "unverified"
-    assert geo["city"] == "Hanoi"
+    # NOT a manufactured disagreement — that is what this test has always
+    # guarded. But D2 is STRICT: with no second opinion we decline the pin and
+    # show the country, rather than claiming a city we cannot corroborate.
+    assert body["display_mode"] == "country"
+    assert geo["city"] == ""
+    assert geo["country_code"] == "VN"
     assert "disagree_km" not in geo
 
 
@@ -748,14 +809,22 @@ async def test_stats_breaks_corrections_down_by_family(admin, flag_on, test_engi
 
 _ROUTES = ["/api/v1/onboarding/canary", "/api/v1/demo/canary"]
 
+# `_GEO` above is Viettel — a mobile carrier — so it can never reach `map`.
+_FIXED_LINE_GEO = GeoResult(
+    country_code="VN", region="Hanoi", city="Hanoi", lat=21.03, lon=105.85,
+    isp="FPT Telecom", org="FPT Telecom", as_str="AS18403 FPT Telecom",
+)
+
 
 def _patch_geo(monkeypatch, geo, *, cross=None):
     """Patch both routers identically — D7 means there is no divergence to test."""
     async def _fake(_ip):
         return geo
 
-    for mod in ("onboarding", "demo"):
-        monkeypatch.setattr(f"apps.api.routers.{mod}.resolve_geoip_full", _fake)
+    # onboarding.py imports both at module level; demo.py imports them INSIDE
+    # the handler, so patching the source module covers it.
+    monkeypatch.setattr("apps.api.services.geoip.resolve_geoip_full", _fake)
+    monkeypatch.setattr("apps.api.routers.onboarding.resolve_geoip_full", _fake)
     monkeypatch.setattr("apps.api.services.asn_lookup.lookup_asn", lambda _ip: (None, None))
     if cross is not None:
         async def _cross(_ip, _primary):
@@ -777,7 +846,10 @@ def _cc(**kw):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("route", _ROUTES)
 async def test_map_mode_carries_the_full_payload(authed, flag_on, monkeypatch, route):
-    _patch_geo(monkeypatch, _GEO, cross=_cc())
+    # NOT the module's `_GEO`: that fixture is "Viettel Group", which the mobile
+    # detector correctly downgrades to a country card. A map needs a fixed-line
+    # network.
+    _patch_geo(monkeypatch, _FIXED_LINE_GEO, cross=_cc())
     r = await authed.post(route, json={"fingerprint": FP})
     assert r.status_code == 200
     body = r.json()

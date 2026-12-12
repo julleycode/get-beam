@@ -8,7 +8,7 @@ date: 21-07-26
 
 # Beam - All Tests
 
-Last updated: 10-08-26
+Last updated: 18-08-26
 
 Attach this file first when the task involves testing, verification, or test debugging.
 
@@ -100,6 +100,30 @@ pytest config: `pyproject.toml` — `asyncio_mode=auto`, markers `unit` / `integ
   Several backlog notes under `process/features/*/backlog/*deferred-gates*` and
   `*docker-verification*` still defer gates on the false premise — treat their environment claims as
   stale and re-check the ports before believing them.
+  **Distinct failure mode — the daemon itself can be DOWN** (not just CLI-off-PATH): on 16-08-26
+  `~/.docker/run/docker.sock` was missing and both listeners were genuinely absent all session;
+  **second occurrence 18-08-26** — the socket vanished MID-RUN, killing `:5433`/`:6379` and all
+  running containers simultaneously (took out an in-flight integration lane at ~10%). Restart is a
+  user/GUI action, not something agents perform. The lsof port check distinguishes the two modes:
+  ports listening = CLI-off-PATH only; ports absent = daemon actually down.
+- **All pytest runs on this machine share ONE test DB** — `retarget_agent_test`, hardcoded at
+  `tests/conftest.py:26`. Two CONCURRENT pytest processes race on SQLAlchemy `checkfirst`
+  `CREATE TYPE`: both see the enum type absent, one creates it, the other raises
+  `UniqueViolationError` on `pg_type_typname_nsp_index` (typically the `platform` enum from
+  `apps/api/models/draft.py:41`). This is **NOT stale DB state** — read-only pg_type/pg_depend
+  inspection at a quiet moment (18-08-26) verified the type absent with no dependents, and the
+  conftest metadata-driven drop/create is correct and self-heals single-process. Sanctioned
+  isolation for a peer-proof run = disposable Postgres **AND** disposable Redis, BOTH URLs pinned
+  inline (PG-only is insufficient — the integration lane also needs `:6379`). Example command set:
+  `process/features/campaigns-outreach/backlog/engage-p1-g5-rerun-owed_NOTE_18-08-26.md`.
+- **A partial unique index consumed by `ON CONFLICT` must be declared in BOTH the migration AND the
+  model's `__table_args__`, with a textually identical predicate** — because `create_all`-based test
+  lanes (this repo's conftest) never run alembic. Migration-only index → the test DB lacks it →
+  asyncpg `InvalidColumnReferenceError` (no arbiter inferable); when that insert sits behind a
+  swallowing `except`, the result is a sweep that reports success while writing NOTHING (same silent
+  no-op class as coop F-B and the icp_fit bulk write). engage-learning-agent Phase 1 shipped a shared
+  `_DEDUP_PREDICATE` constant imported by both the model and the migration so the two predicate
+  declarations cannot drift — reuse that pattern.
 - Alembic offline `--sql` dry-run needs an EXPLICIT `<from-rev>:<to-rev>` range in this repo — the `upgrade head --sql` / `downgrade -1 --sql` shorthand fails partway through the chain because `b7d3e9f1a4c2_add_ad_connections.py` calls `sa.inspect(bind)`, unsupported against alembic's offline `MockConnection`; use e.g. `alembic upgrade d5b1f7c3a908:head --sql` scoped past that migration (confirmed at cadence-bot-flag EXECUTE, 26-07-26)
 
 **Playwright rules (canonical — from repeated CI failures):**

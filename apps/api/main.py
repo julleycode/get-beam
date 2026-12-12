@@ -56,6 +56,7 @@ from apps.api.routers import billing, engagement, waitlist, unsubscribe, webhook
 from apps.api.routers import known_contacts, costs, ai, dashboard, crm, changelog, click, open_pixel
 from apps.api.routers import email_sender_oauth, outcomes, referrals, agents, ads
 from apps.api.routers import ingest_health
+from apps.api.routers import team
 from apps.api.routers import contacts
 from apps.api.routers import hot_contacts
 from apps.api.routers import request_logs
@@ -557,6 +558,7 @@ app.include_router(demo.router, prefix="/api/v1/demo", tags=["demo"])
 app.include_router(onboarding.router, prefix="/api/v1/onboarding", tags=["onboarding"])
 app.include_router(billing.router, prefix="/api/v1/billing", tags=["billing"])
 app.include_router(referrals.router, prefix="/api/v1/referrals", tags=["referrals"])
+app.include_router(team.router, prefix="/api/v1/team", tags=["team"])
 app.include_router(engagement.router, prefix="/api/v1/engagement", tags=["engagement"])
 app.include_router(waitlist.router, prefix="/api/v1/waitlist", tags=["waitlist"])
 app.include_router(blog.router, prefix="/api/v1/blog", tags=["blog"])

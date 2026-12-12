@@ -1,0 +1,8 @@
+iteration	date	plan	fails	concerns	gate	loop_status
+0	2026-08-18	icp-fit-semantic	10	17	BLOCKED	baseline
+1	2026-08-18	icp-fit-semantic	0	2	pending-revalidate	supplement-applied
+1r	2026-08-18	icp-fit-semantic	0	10	CONDITIONAL	revalidated-post-supplement
+2	2026-08-18	icp-fit-semantic	2	0	BLOCKED	execute-halted-item-0b
+3	2026-08-18	icp-fit-semantic	0	3	pending-revalidate	pivot-b-supplement
+3r	2026-08-18	icp-fit-semantic	2	7	BLOCKED	revalidated-post-pivot
+4	2026-08-18	icp-fit-semantic	0	2	pending-revalidate	supplement-3-applied

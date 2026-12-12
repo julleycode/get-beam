@@ -172,7 +172,69 @@ export interface Site {
   consent_mode: ConsentMode;
   /** Optional — backend SiteOut may not return it; callers fall back to "unknown". */
   detected_platform?: string | null;
+  /**
+   * Caller's access level on this site. Absent (older backend / constructions
+   * that don't set it) means "owner". Advisory only for the UI — the backend is
+   * the enforcement point; hiding a control here never grants access.
+   */
+  role?: TeamRole;
   created_at: string;
+}
+
+// ── Team seats (account-level sharing) ────────────────────
+
+/** Owner is implicit (never a team_members row) — it only ever appears on Site.role. */
+export type TeamRole = "owner" | "member" | "viewer";
+
+/** One person the current user has invited to their own workspace. */
+export interface TeamMemberEntry {
+  id: string;
+  email: string;
+  role: Exclude<TeamRole, "owner">;
+  status: "pending" | "active" | "revoked";
+  invited_at: string;
+  accepted_at: string | null;
+  /** Populated only once the invite is accepted (member_user_id resolved). */
+  member_name: string | null;
+  member_avatar_url: string | null;
+  /** Server-derived: pending invite past the 14-day TTL. Still occupies a seat. */
+  expired: boolean;
+  /** Copyable accept link; non-null only while the invite is pending and live. */
+  accept_url: string | null;
+}
+
+/** Another owner's workspace that the current user has been given access to. */
+export interface TeamMembership {
+  id: string;
+  owner_name: string;
+  owner_email: string;
+  role: Exclude<TeamRole, "owner">;
+  accepted_at: string | null;
+}
+
+/** GET /team — both directions of sharing plus the seat meter. */
+export interface TeamOverview {
+  members: TeamMemberEntry[];
+  memberships: TeamMembership[];
+  seats_used: number;
+  /** 0 on plans without team seats (free, pro) — render the upsell instead of the form. */
+  seat_limit: number;
+  plan: string;
+}
+
+/** Public pre-auth view of an invite token. Never returns the full email. */
+export interface TeamInvitePreview {
+  valid: boolean;
+  expired: boolean;
+  owner_name: string | null;
+  role: Exclude<TeamRole, "owner"> | null;
+  invited_email_masked: string | null;
+}
+
+export interface TeamAcceptResponse {
+  status: string;
+  role: Exclude<TeamRole, "owner">;
+  owner_name: string;
 }
 
 export type ConsentMode = "off" | "eu" | "all" | "cmp";

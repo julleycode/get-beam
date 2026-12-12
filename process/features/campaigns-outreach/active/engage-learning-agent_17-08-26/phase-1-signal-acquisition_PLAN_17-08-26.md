@@ -14,7 +14,7 @@ metadata:
 
 **Date**: 17-08-26
 **Complexity**: COMPLEX
-**Status**: ⏳ PLANNED
+**Status**: ✅ EXECUTED — EVL-confirmed 8/9, G5 owed (18-08-26). Keep in active — program continues (phases 3a, 2, 3b pending).
 **Program:** engage-learning-agent
 **Umbrella plan:** `process/features/campaigns-outreach/active/engage-learning-agent_17-08-26/engage-learning-agent-umbrella_PLAN_17-08-26.md`
 **Report destination:** `process/features/campaigns-outreach/active/engage-learning-agent_17-08-26/phase-1-signal-acquisition_REPORT_17-08-26.md`
@@ -617,8 +617,8 @@ grep -rn "trackEngagement" apps/web/src
 - [x] 3. PLAN-SUPPLEMENT — three supplements applied 17-08-26: cycle 1 (G1–G7, C1–C12, V3, V7), cycle 2 (N1–N6, K1–K8), cycle 3 (P1, P3, Q1–Q7); Inner Loop Refresh Note current
 - [x] 4. PVL — satisfied by outer PVL, 7 cycles, accepted CONDITIONAL (0 FAILs; R1–R4 documentation-only; OQ-1 + AC-4 real-path residuals accepted by explicit user command 17-08-26)
 - [x] 5. EXECUTE — all checklist items applied 17-08-26; per-section gates green (unit 1970 passed / 2 skipped; integration flag-OFF 11 passed / 5 skipped; integration flag-ON 16/16; scheduler 28/24 re-derived; migration up→down→up clean on a disposable container)
-- [ ] 6. EVL — independent vc-tester re-run of contract gates; follow-up stubs registered
-- [ ] 7. UPDATE PROCESS — phase report written; umbrella state updated; commit done
+- [x] 6. EVL — independent vc-tester, 8/9 confirmed, G5 owed environmental — see evl-iteration-001 report (`phase-1-signal-acquisition-evl-iteration-001_REPORT_18-08-26.md`); follow-up stubs registered incl. `backlog/engage-p1-g5-rerun-owed_NOTE_18-08-26.md`
+- [x] 7. UPDATE PROCESS — phase report written; umbrella Current Execution State updated; context docs updated; phase-1 work committed by user as `45b6da0`; plan kept in active/ (18-08-26)
 
 **Validate-contract required before execute.** A placeholder or partial contract blocks EXECUTE.
 

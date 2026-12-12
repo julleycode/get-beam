@@ -41,3 +41,4 @@ iteration	date	plan	fails	concerns	gate	loop_status
 11	2026-08-17	phase-3b-autonomy	0	0	CONDITIONAL	cycle7-microsupplement-c6-c7-closed
 11	2026-08-17	program	0	0	PVL-CLOSED	HALTED_SUCCESS
 12	2026-08-17	program	0	0	ACCEPTED	kg1-user-accepted-all-conditionals-recorded
+13	2026-08-18	phase-1-signal-acquisition	0	0	EVL-CONFIRMED-8of9	evl-cycle-1-g5-owed

@@ -1,0 +1,6 @@
+{
+  "riskClass": "deploy/runtime (new dependency stack + 113 MB model binary in image + process RSS); schema/data migration (additive nullable column, NOT reached)",
+  "workDescription": "icp_fit v2 semantic shadow scorer — EXECUTE halted at Item 0b fail-fast gate. No integration code, no migration, no config or model change was written.",
+  "approver": "vc-execute-agent (measurement only) — pending user decision",
+  "mustStopBeforeFinalize": true
+}

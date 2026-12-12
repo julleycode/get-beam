@@ -1,0 +1,33 @@
+{
+  "steps": [
+    {"step": "Item 0a — linux/amd64 dependency closure vs 300 MB cap (E5 additive platform tags)",
+     "command": "pip download --only-binary=:all: --platform manylinux_2_28_x86_64 --platform manylinux_2_17_x86_64 --platform manylinux2014_x86_64 --python-version 311 --implementation cp --abi cp311 onnxruntime 'numpy<2.5' tokenizers==0.21.4 -d wheels/ ; du -sm unpacked/",
+     "result": "PASS",
+     "notes": "deps 151 MB + model 112.86 MB + tokenizer.json 16.29 MB = 280.15 MB vs 300 MB cap (~19.9 MB headroom). Resolved: onnxruntime==1.29.0, numpy==2.4.6, tokenizers==0.21.4. DEVIATION D-1: huggingface_hub CANNOT be dropped from the runtime closure — tokenizers hard-depends on it. tokenizers>=0.22 pulls hub<2.0 (resolves to 1.28.0, which requires httpx>=0.28 and conflicts with the repo's httpx==0.27.2). tokenizers==0.21.4 pins huggingface-hub>=0.16.4,<1.0 -> hub 0.36.2, which uses requests and does NOT conflict. Measured closure with tokenizers 0.23.1 (conflicting) was 153 MB; with 0.21.4 it is 151 MB."},
+
+    {"step": "Item 0b — fetch pinned artifact",
+     "command": "urllib fetch at HF commit revision 614241f622f53c4eeff9890bdc4f31cfecc418b3",
+     "result": "PASS",
+     "notes": "model_qint8_avx512_vnni.onnx 118346824 B sha256=dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88 ; tokenizer.json 17082730 B sha256=0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"},
+
+    {"step": "Item 0b — e5 prefix convention confirmed from the model card of the pinned revision",
+     "command": "grep README.md (line 18452)",
+     "result": "PASS",
+     "notes": "Verbatim: 'Use \"query: \" prefix for symmetric tasks such as semantic similarity, bitext mining, paraphrase retrieval.' Both visitor-side and ICP-side prefix = 'query: ' (trailing space included). Confirmed BEFORE any constant was derived, as the plan requires."},
+
+    {"step": "Item 0b — AC-5 per-slice semantic margin vs the PRE-COMMITTED 0.05 bar (assertion half only)",
+     "command": "48-pair calibration probe, arm64 CPUExecutionProvider",
+     "result": "FAIL",
+     "notes": "EN-EN margin = -0.0488 (min_match 0.8255, max_unrelated 0.8742) FAIL. VI-EN margin = +0.0143 FAIL. VI-VI margin = +0.0272 FAIL. All three slices below the bar; EN-EN is INVERTED. Bar was written before the probe and was NOT adjusted after seeing numbers."},
+
+    {"step": "Item 0b (E2) — rescaled-band check: match -> strong (>=70), unrelated -> weak (<40)",
+     "command": "affine rescale over derivation-derived (lo,hi), evaluated on the assertion half",
+     "result": "FAIL",
+     "notes": "role dimension: 6/6 correct (lo=0.815, hi=0.8492 — clean separation). firmographics dimension: DEGENERATE — derivation half gives min_match=0.8316 < max_unrelated=0.9019, so the derived interval inverts (lo=0.9194 > hi=0.8141) and the affine rescale is meaningless. 7 of 18 assertion band assignments wrong overall, all in firmographics."},
+
+    {"step": "Item 0b (E4) — RSS spot-measure vs the 300 MB cap",
+     "command": "steady-state RSS via ps after session load + one encode, arm64",
+     "result": "FAIL",
+     "notes": "post-import baseline 46.7 MB -> after Tokenizer.from_file 334.5 MB -> after ORT session 475.5 MB -> steady after one encode 464.9 MB. DELTA = 418.2 MB vs the 300 MB cap (peak maxrss 480.8 MB). The dominant cost is the TOKENIZER, not the model: a 17 MB tokenizer.json inflates to ~288 MB resident. ORT adds a further ~141 MB. This is a HARD STOP per execute-agent instruction E4 — the D-1 fallback ladder is quality-only and cannot reduce RSS."}
+  ]
+}

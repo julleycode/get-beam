@@ -43,7 +43,7 @@ async def get_agent_profile(
 ) -> AgentProfile:
     """Read this site's agent profile. 404 if the site isn't yours, and 404 if
     no profile has been saved yet (see module docstring, E7)."""
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     profile = await _load_profile(db, site_id)
     if profile is None:

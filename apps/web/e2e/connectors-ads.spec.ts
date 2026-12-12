@@ -22,6 +22,12 @@ test.describe("Connectors — Ad Audiences", () => {
       await page.addInitScript((token) => {
         localStorage.setItem("auth_token", token as string);
         localStorage.setItem("beam_tour_done_v1", "1");
+        // The full-tour flag above does NOT suppress the per-tab just-in-time
+        // intro (src/components/tab-intro.tsx), which is gated on its own
+        // `beam_tab_intro_v1_<step>` key. On /dashboard/connectors that dialog's
+        // backdrop intercepts pointer events and hangs every tab .click() until
+        // the test timeout.
+        localStorage.setItem("beam_tab_intro_v1_connectors", "1");
       }, access_token);
     }
     await page.goto("/dashboard/connectors");

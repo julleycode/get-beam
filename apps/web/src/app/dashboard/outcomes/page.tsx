@@ -18,6 +18,7 @@ import { TableSkeleton } from "@/components/skeletons";
 import { SiteSelector } from "@/components/site-selector";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
+import { ErrorBanner } from "@/components/error-banner";
 import { StatTile } from "@/components/stat-tile";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -42,6 +43,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useSiteRole } from "@/lib/use-site-role";
 
 const MATCH_TYPE_HELP: Record<string, string> = {
   contains: "URL path contains this text",
@@ -66,6 +68,11 @@ async function copyText(text: string, flag: (v: boolean) => void) {
 export default function OutcomesPage() {
   const searchParams = useSearchParams();
   const [siteId, setSiteId] = useState(searchParams.get("site") || "");
+  // Goals are a normal write (members allowed); rotating the webhook secret is
+  // owner-only on the backend, so members don't get the button either.
+  const siteRole = useSiteRole(siteId);
+  const isViewer = siteRole === "viewer";
+  const isOwner = siteRole === "owner";
   const [period, setPeriod] = useState<Period>("30d");
   // The report endpoint caps `days` at 365, so "lifetime" = the last year.
   const days = period === "lifetime" ? 365 : 30;
@@ -89,12 +96,12 @@ export default function OutcomesPage() {
   const [copiedSecret, setCopiedSecret] = useState(false);
   const [copiedCurl, setCopiedCurl] = useState(false);
 
-  const { data: report, isLoading: reportLoading } = useQuery({
+  const { data: report, isLoading: reportLoading, isError: reportError, refetch: retryReport } = useQuery({
     queryKey: ["outcomes-report", siteId, days],
     queryFn: () => api.getOutcomesReport(siteId, days),
     enabled: !!siteId,
   });
-  const { data: goalsData, isLoading: goalsLoading } = useQuery({
+  const { data: goalsData, isLoading: goalsLoading, isError: goalsError, refetch: retryGoals } = useQuery({
     queryKey: ["conversion-goals", siteId],
     queryFn: () => api.getConversionGoals(siteId),
     enabled: !!siteId,
@@ -237,6 +244,14 @@ export default function OutcomesPage() {
         />
       ) : goalsLoading || reportLoading ? (
         <TableSkeleton cols={5} />
+      ) : goalsError || reportError ? (
+        <ErrorBanner
+          message="Couldn't load outcomes."
+          onRetry={() => {
+            if (goalsError) void retryGoals();
+            if (reportError) void retryReport();
+          }}
+        />
       ) : !hasGoals ? (
         <EmptyState
           icon={Target}
@@ -247,10 +262,12 @@ export default function OutcomesPage() {
             "pixel does the tracking; nothing new to add to your site."
           }
           action={
-            <Button onClick={() => setShowNewGoal(true)}>
-              <Plus className="mr-1.5 h-4 w-4" />
-              Create your first goal
-            </Button>
+            isViewer ? undefined : (
+              <Button onClick={() => setShowNewGoal(true)}>
+                <Plus className="mr-1.5 h-4 w-4" />
+                Create your first goal
+              </Button>
+            )
           }
         />
       ) : (
@@ -401,10 +418,12 @@ export default function OutcomesPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
               <CardTitle className="text-sm">Goals</CardTitle>
-              <Button size="sm" variant="outline" onClick={() => setShowNewGoal(true)}>
-                <Plus className="mr-1.5 h-4 w-4" />
-                New goal
-              </Button>
+              {!isViewer && (
+                <Button size="sm" variant="outline" onClick={() => setShowNewGoal(true)}>
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  New goal
+                </Button>
+              )}
             </CardHeader>
             <CardContent>
               <Table>
@@ -523,17 +542,21 @@ export default function OutcomesPage() {
                       Secret: <span className="font-mono">{webhookConfig.hint}</span>{" "}
                       (shown once at creation)
                     </p>
-                    <Button size="sm" variant="outline" disabled={rotating} onClick={handleRotate}>
-                      {rotating ? "Rotating…" : "Rotate secret"}
-                    </Button>
+                    {isOwner && (
+                      <Button size="sm" variant="outline" disabled={rotating} onClick={handleRotate}>
+                        {rotating ? "Rotating…" : "Rotate secret"}
+                      </Button>
+                    )}
                     <p className="text-muted-foreground">
                       Rotating invalidates the current secret immediately.
                     </p>
                   </div>
                 ) : (
-                  <Button size="sm" disabled={rotating} onClick={handleRotate}>
-                    {rotating ? "Generating…" : "Generate webhook secret"}
-                  </Button>
+                  isOwner && (
+                    <Button size="sm" disabled={rotating} onClick={handleRotate}>
+                      {rotating ? "Generating…" : "Generate webhook secret"}
+                    </Button>
+                  )
                 )}
               </CardContent>
             </Card>

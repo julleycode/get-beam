@@ -76,6 +76,12 @@ class SiteOut(BaseModel):
     booking_url: str | None = None
     consent_mode: str
     created_at: datetime
+    # Caller's role on this site: "owner" | "member" | "viewer". ADVISORY only —
+    # the frontend uses it for badges and to hide write CTAs; enforcement always
+    # happens in verify_site_access. Defaults to "owner" so every existing
+    # construction site (create, update, dedup returns) keeps working unchanged;
+    # only list_sites / get_site set the real value.
+    role: str = "owner"
 
     @field_validator(
         "internal_damping_enabled",

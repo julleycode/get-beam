@@ -529,7 +529,7 @@ Status promotion rule: a phase reaches ✅ VERIFIED only when its gates are gree
 | Phase | Status |
 |---|---|
 | 0 — Pre-program (plan creation) | ✅ COMPLETE |
-| 1 — Signal acquisition | ⏳ PLANNED |
+| 1 — Signal acquisition | 🧪 TESTING — executed + EVL 8/9 confirmed, committed `45b6da0`; G5 lane baseline owed (environmental) |
 | 2 — Memory + privacy | ⏳ PLANNED |
 | 3a — Learning (pure functions) | ⏳ PLANNED |
 | 3b — Autonomy surface | ⏳ PLANNED |
@@ -641,11 +641,16 @@ node .claude/skills/vc-generate-phase-program/scripts/validate-umbrella-artifact
 
 ## Current Execution State
 
-Last updated: 17-08-26 (PVL cycle 7 — **PVL CLOSED**)
-Completed phases: Phase 0 (Planning) + full PVL loop across all 4 phase plans
-Current phase: Phase 1 — Signal acquisition
-Current loop step: EXECUTE (awaiting user gate)
-Program Net Gate: **PVL CLOSED — cleared to EXECUTE**
+Last updated: 18-08-26 (Phase 1 UPDATE PROCESS closeout)
+Current phase: 1 of 4 (phases: 1 → 3a → 2 → 3b; 3a and 2 parallel-safe, both gated on Phase 1 exit)
+Phase 1 name: Signal acquisition (AC-1..AC-4)
+Phase 1 status: DONE — executed 17/18-08-26, all checklist items A1–F10; committed by user as `45b6da0` (HEAD since moved to `db1a713`, no migrations added — live head remains `c5a91f3e07d4`); flag `engage_outcome_capture_enabled` default OFF
+Phase 1 EVL: EVL-confirmed-with-owed-G5 — independent vc-tester, 8/9 gate rows CONFIRMED green (G4 stronger: 2049/0 no-ignore); G5 uncontended full-integration-lane baseline OWED after two environmental kills (peer contention, then Docker daemon death), zero phase-1 code failures; re-run stub: `backlog/engage-p1-g5-rerun-owed_NOTE_18-08-26.md`
+Phase 1 report: `phase-1-signal-acquisition_REPORT_17-08-26.md` + EVL: `phase-1-signal-acquisition-evl-iteration-001_REPORT_18-08-26.md` (this task folder)
+Next phase: **Phase 3a — Learning** (`phase-3a-learning_PLAN_17-08-26.md`) — entry gate (Phase 1 exit: AC-1..AC-4 green incl. flag-ON legs; migration round-tripped on disposable container; sweep + poller registered, advisory-locked, idempotent) is MET; Phase 2 also unblocked and parallel-safe with 3a; start at Phase 3a Step 0 (RESEARCH)
+Validate-contract status: Phase 3a contract written 17-08-26 (outer PVL, verdict PASS) — orchestrator must run the Step 4b generated-by / Inner Loop Refresh Note check before EXECUTE
+
+Known-gaps carried out of Phase 1 (accepted): OQ-1 live X tier · AC-4 real-path ROI residual · AC-4 multi-site manual-draft NULL sub-case · `attributed_visit` no run-twice dedupe gate · G5 uncontended lane re-run owed (dual-disposable PG+Redis workaround) · shared-test-DB enum race (pre-existing harness limitation, attribution closed).
 
 Per-plan PVL verdicts (cycle 7, final):
 
@@ -656,9 +661,9 @@ Per-plan PVL verdicts (cycle 7, final):
 | Phase 3a — Learning | **PASS** | No residuals |
 | Phase 3b — Autonomy surface | CONDITIONAL, 0 FAIL | Residuals: crisis-lexicon quality (Agent-Probe), live X delete (needs-live-provider), rendered-web e2e (Clerk harness) |
 
-**Next action: EXECUTE Phase 1 — awaiting the user gate.** No further PVL cycle is scheduled.
-Route with `phase-1-signal-acquisition_PLAN_17-08-26.md` as the single execute anchor.
-The orchestrator must emit the `/goal` block before spawning vc-execute-agent.
+**Next action: Phase 3a Step 0 (RESEARCH).** Phase 1 is closed (executed, EVL-confirmed 8/9,
+committed `45b6da0`, UPDATE PROCESS done 18-08-26). Route with `phase-3a-learning_PLAN_17-08-26.md`
+as the next phase anchor; its outer-PVL contract is PASS — run the Step 4b generated-by check first.
 
 PVL cycle log (7 cycles, closed):
 - cycle 1 — 19 FAILs + 8 adversarial defects → 47-gap supplement.

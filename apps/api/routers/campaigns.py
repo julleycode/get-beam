@@ -70,7 +70,7 @@ async def list_campaigns(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CampaignListResponse:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     query = select(Campaign).where(Campaign.site_id == site_id)
     if not include_archived:
@@ -171,7 +171,7 @@ async def get_campaign(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CampaignOut:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     result = await db.execute(
         select(Campaign).where(Campaign.id == campaign_id, Campaign.site_id == site_id)
@@ -198,7 +198,7 @@ async def get_campaign_stats(
     their email's sent_at (same-device attribution; a click from a brand-new
     device still stamps clicked_at via _tp but may not appear as returned).
     """
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     result = await db.execute(
         select(Campaign).where(Campaign.id == campaign_id, Campaign.site_id == site_id)
@@ -922,7 +922,7 @@ async def get_linkedin_outreach_job(
     db: AsyncSession = Depends(get_db),
 ) -> LinkedInOutreachJobResponse:
     """Proxy a phantommm outreach job's status for the campaign owner."""
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     await _get_campaign_or_404(db, site_id, campaign_id)
 
     try:
@@ -1051,7 +1051,7 @@ async def get_linkedin_campaign_detail(
     db: AsyncSession = Depends(get_db),
 ) -> LinkedInCampaignDetailResponse:
     """Proxy a durable phantommm campaign's status for the campaign owner."""
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     await _get_campaign_or_404(db, site_id, campaign_id)
 
     connection_id = await _linkedin_connection_id(db, user)

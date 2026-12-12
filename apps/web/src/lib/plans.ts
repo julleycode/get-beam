@@ -47,7 +47,7 @@ export const PLANS: Plan[] = [
     limit: "Unlimited identified visitors",
     features: [
       "Everything in Pro",
-      "Team seats",
+      "5 team seats",
       "API access",
     ],
     highlight: false,

@@ -58,6 +58,11 @@ function SiteCard({
   site: Site;
   onDeleted: (siteId: string) => void;
 }) {
+  // Absent role = owner (older backend / constructions that don't set it).
+  // Advisory only — the backend is the enforcement point.
+  const role = site.role ?? "owner";
+  const isOwner = role === "owner";
+
   // Local pixel status so a successful re-verify flips the card immediately
   // without refetching the whole site list.
   const [pixelVerified, setPixelVerified] = useState(site.pixel_verified);
@@ -139,7 +144,14 @@ function SiteCard({
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <CardTitle className="truncate text-base">{site.name}</CardTitle>
+            <CardTitle className="truncate text-base">
+              {site.name}
+              {!isOwner && (
+                <span className="ml-2 align-middle text-xs font-normal text-muted-foreground">
+                  Shared · {role}
+                </span>
+              )}
+            </CardTitle>
             <CardDescription className="truncate">{site.url}</CardDescription>
           </div>
           <Link href={`/dashboard/visitors?site=${site.site_id}`} className="shrink-0">
@@ -160,6 +172,7 @@ function SiteCard({
               <>
                 <span className="h-2 w-2 rounded-full bg-warning" />
                 <span className="font-medium text-warning">Pixel not verified</span>
+                {role !== "viewer" && (
                 <Button
                   variant="outline"
                   size="icon"
@@ -171,12 +184,15 @@ function SiteCard({
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${verifying ? "animate-spin" : ""}`} />
                 </Button>
+                )}
+                {role !== "viewer" && (
                 <Link
                   href={`/dashboard/onboarding?site=${site.site_id}&step=install`}
                   className="ml-1 text-[11px] font-medium text-warning underline-offset-2 hover:underline"
                 >
                   Finish setup →
                 </Link>
+                )}
               </>
             )}
           </div>
@@ -220,7 +236,9 @@ function SiteCard({
           </Link>
         )}
 
-        {/* Delete site — visible but low-emphasis so it isn't a mis-click magnet. */}
+        {/* Delete site — owner only; visible but low-emphasis so it isn't a
+            mis-click magnet. */}
+        {isOwner && (
         <div className="flex justify-end border-t pt-3">
           <Button
             variant="ghost"
@@ -235,6 +253,7 @@ function SiteCard({
             Delete
           </Button>
         </div>
+        )}
       </CardContent>
 
       {/* Confirm dialog — destructive, no undo. */}

@@ -8,6 +8,7 @@ import { Archive, ArchiveRestore, Megaphone, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { TableSkeleton } from "@/components/skeletons";
 import { EmptyState } from "@/components/empty-state";
+import { ErrorBanner } from "@/components/error-banner";
 import { SiteSelector } from "@/components/site-selector";
 import { PageHeader } from "@/components/page-header";
 import { CampaignsHelp } from "@/components/page-help";
@@ -32,10 +33,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useIsViewer } from "@/lib/use-site-role";
 
 export default function CampaignsPage() {
   const searchParams = useSearchParams();
   const [siteId, setSiteId] = useState(searchParams.get("site") || "");
+  const isViewer = useIsViewer(siteId);
   const [actionError, setActionError] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [sendResult, setSendResult] = useState<string | null>(null);
@@ -55,7 +58,7 @@ export default function CampaignsPage() {
   const [deleting, setDeleting] = useState(false);
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["campaigns", siteId, showArchived],
     queryFn: () => api.listCampaigns(siteId, showArchived),
     enabled: !!siteId,
@@ -204,6 +207,8 @@ export default function CampaignsPage() {
         <p className="text-muted-foreground">Select a site to view campaigns.</p>
       ) : isLoading ? (
         <TableSkeleton cols={4} rows={6} />
+      ) : isError ? (
+        <ErrorBanner message="Couldn't load campaigns." onRetry={() => refetch()} />
       ) : campaigns.length === 0 ? (
         <EmptyState
           icon={Megaphone}
@@ -243,8 +248,9 @@ export default function CampaignsPage() {
                   {new Date(c.created_at).toLocaleDateString()}
                 </TableCell>
                 <TableCell>
+                  {/* Viewers are read-only — no campaign write actions at all. */}
                   <div className="flex flex-wrap gap-2">
-                    {c.status === "archived" ? (
+                    {isViewer ? null : c.status === "archived" ? (
                       <IconButton
                         label="Restore to draft"
                         disabled={busyId === c.id}
@@ -302,14 +308,16 @@ export default function CampaignsPage() {
                         </IconButton>
                       </>
                     )}
-                    <IconButton
-                      label="Delete"
-                      danger
-                      disabled={busyId === c.id}
-                      onClick={() => setConfirmDelete({ id: c.id, name: c.name })}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </IconButton>
+                    {!isViewer && (
+                      <IconButton
+                        label="Delete"
+                        danger
+                        disabled={busyId === c.id}
+                        onClick={() => setConfirmDelete({ id: c.id, name: c.name })}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </IconButton>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>

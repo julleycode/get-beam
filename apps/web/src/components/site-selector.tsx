@@ -48,6 +48,10 @@ export function SiteSelector({ value, onChange }: SiteSelectorProps) {
   if (sites === null) return <SelectSkeleton />;
   if (sites.length === 0) return null;
 
+  // Absent role = owner (older backend, or a construction site that doesn't set
+  // it). Viewers get no gear: everything in site settings is a write.
+  const selectedRole = sites.find((s) => s.site_id === value)?.role ?? "owner";
+
   return (
     <div className="flex items-center gap-2">
       <Select value={value} onValueChange={selectSite}>
@@ -58,11 +62,16 @@ export function SiteSelector({ value, onChange }: SiteSelectorProps) {
           {sites.map((site) => (
             <SelectItem key={site.site_id} value={site.site_id}>
               {site.name}
+              {site.role && site.role !== "owner" && (
+                <span className="ml-2 text-xs text-muted-foreground">
+                  shared · {site.role}
+                </span>
+              )}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
-      <SiteSettingsDialog siteId={value} />
+      {selectedRole !== "viewer" && <SiteSettingsDialog siteId={value} />}
     </div>
   );
 }
