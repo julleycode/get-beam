@@ -326,6 +326,7 @@ Feature-scoped plan folders under `process/features/` (each has `active/`, `comp
   **linkedin-extension-onboarding** (`ecedc2e`) archived 14-11-26 →
   `completed/linkedin-extension-onboarding_26-07-26/`; `linkedin-extension_25-07-26` stays active
   (in testing).
+- `outbound-prospecting` — acquiring people Beam does not yet have via licensed third-party APIs (ICP search, email find + verify, provenance, jurisdiction gating, outbound credits), handing off to campaigns-outreach for draft/approve/send. RESEARCH complete 02-09-26 (4 legs: repo map, explee/competitors, Apollo + provider licensing, legal + sending infra) — see `process/features/outbound-prospecting/active/outbound-prospecting_02-09-26/outbound-prospecting_RESEARCH-INDEX_02-09-26.md`. Key verdicts: Apollo ToS bans BYOK-in-product (except OAuth partner flow) and Beam-owned multi-tenant keys; PDL is the only provider licensing display-to-customers; SendGrid AUP bans cold email (customer-owned Gmail/M365 OAuth only); outbound does NOT reduce inbound CIPA/data-broker exposure. Awaiting founder decisions before SPEC; no code changed.
 - `billing` — Gumroad MoR billing, plans/quotas, BYOK keys
 - `marketing-site` — public site: landing, blog, changelog, SEO (content sources in `marketing/`)
 - `pixel` — tracking pixel, event ingest, consent, bot filtering; ingest-abuse-hardening

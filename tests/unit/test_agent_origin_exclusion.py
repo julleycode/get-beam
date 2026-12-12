@@ -25,6 +25,7 @@ red for every person-level provider. Verified by reasoning + the PVL-confirmed
 `TypeError` (per plan C4 note E3 — the line is not physically deleted/restored).
 """
 
+import ast
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -237,6 +238,8 @@ _GUARDED_FILES = [
     "apps/api/services/campaign_sender.py",
     "apps/api/routers/campaigns.py",
     "apps/api/services/csv_exporter.py",
+    "apps/api/services/hot_alert.py",
+    "apps/api/services/outcome_digest.py",
 ]
 
 
@@ -249,4 +252,46 @@ def test_source_agent_visit_id_literal_field_name_tripwire(rel_path):
     assert "source_agent_visit_id" in text, (
         f"{rel_path} is missing the literal field name 'source_agent_visit_id' — "
         "a rename here silently disables the AC10 agent-origin outreach guard."
+    )
+
+
+# ---------------------------------------------------------------------------
+# C6 — structural AST sweep: EVERY call site must pass all three guard args
+# ---------------------------------------------------------------------------
+
+
+def test_every_is_emailable_identity_call_site_passes_all_three_args():
+    """A call passing only `provider` checks half the guardrail.
+
+    Text tripwires only catch renames in files already listed; this walks every
+    `apps/api/**/*.py`, parses it, and fails on any `is_emailable_identity(...)`
+    call with fewer than 3 arguments. Pure `ast.Call` scan — a mention of the
+    name in a docstring or comment (e.g. migrations) cannot trip it.
+    """
+    offenders: list[str] = []
+    for path in sorted((_REPO_ROOT / "apps" / "api").rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            fn = node.func
+            name = (
+                fn.id
+                if isinstance(fn, ast.Name)
+                else fn.attr if isinstance(fn, ast.Attribute) else None
+            )
+            if name != "is_emailable_identity":
+                continue
+            if len(node.args) + len(node.keywords) != 3:
+                rel = path.relative_to(_REPO_ROOT)
+                offenders.append(
+                    f"{rel}:{node.lineno} passes "
+                    f"{len(node.args) + len(node.keywords)} arg(s), expected 3"
+                )
+    assert not offenders, (
+        "is_emailable_identity() call site(s) not passing all three guard args "
+        "(provider, source_agent_visit_id, is_abuse_flagged):\n  "
+        + "\n  ".join(offenders)
     )

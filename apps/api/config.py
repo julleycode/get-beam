@@ -851,6 +851,18 @@ class Settings(BaseSettings):
     # in full here: default OFF, and admin-gated on top.
     graph_identity_lookup_enabled: bool = False
 
+    # Kill-switch for the identity-WRITE erasure guards (Track A §1b). One flag
+    # covers every non-resolver write path into IdentifiedVisitor: the dashboard
+    # "Identify" button and the CSV contact importer. Deliberately ONE flag, not
+    # per-site flags — a partial guard is a defeated guard, since an operator
+    # blocked at one door simply uses the other.
+    #
+    # Defaults ON, unlike most new flags here. The resolver's own write-boundary
+    # guard already ships enabled; leaving these two doors open by default would
+    # mean an erasure can be undone by retyping one email, which is the exact
+    # harm the erasure feature claims to prevent.
+    identity_write_erasure_guard_enabled: bool = True
+
     # ─── Server-side AI-fetch capture beacon (Handoff Detection H5) ───
     # When true, POST /api/v1/agents/fetch-beacon accepts an authenticated
     # server-side beacon (from the getbeam.fyi edge middleware) that classifies
@@ -1039,8 +1051,10 @@ class Settings(BaseSettings):
 
     # ─── Waterfall enrichment providers ───
     ipinfo_token: str = ""          # IP → company/geolocation (50K free/month)
-    hunter_api_key: str = ""        # Domain → employee emails (25 free/month)
-    apollo_api_key: str = ""        # Contact database + email finder (10K credits free/month)
+    hunter_api_key: str = ""        # Domain → employee emails (free plan: 50 credits/month — hunter.io/pricing)
+    apollo_api_key: str = ""        # Contact database + email finder (free plan: 900 credits/seat/YEAR, granted
+                                    # monthly ≈ 75/mo — apollo.io/pricing; people search = 0 credits,
+                                    # people/match = 1 credit — docs.apollo.io/docs/api-pricing)
 
     # ─── Provider on/off toggles (own-data P3) ───
     # Disable a provider WITHOUT deleting its key. Default on = no behavior change;

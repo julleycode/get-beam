@@ -31,6 +31,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
+from apps.api.services.graph_erasure import GRAPH_WRITE_BLOCKING_SCOPES
 from apps.api.services.suppression import is_email_suppressed_any
 
 logger = structlog.get_logger()
@@ -44,7 +45,12 @@ MAX_NAME_LEN = 200
 # Scopes that make an address off-limits for a fresh contactable identity: an
 # erased / do-not-process / do-not-email / do-not-sell person must NOT become
 # emailable again just because their address was re-uploaded via CSV.
-SUPPRESSED_SCOPES = ("erased", "do_not_process", "do_not_email", "do_not_sell")
+#
+# Derived from GRAPH_WRITE_BLOCKING_SCOPES rather than restated, so the two
+# boundaries can never drift apart. This set is deliberately WIDER: the graph
+# boundary only has to stop a cross-tenant identity write, while this path mints
+# an emailable contact, so it must also honour do_not_email / do_not_sell.
+SUPPRESSED_SCOPES = (*GRAPH_WRITE_BLOCKING_SCOPES, "do_not_email", "do_not_sell")
 
 # Business cap: a site may hold at most this many imported contacts. An upload
 # that would cross it is REJECTED WHOLE — never truncated to a partial import.
@@ -209,7 +215,7 @@ async def import_contacts(db: AsyncSession, site_id: str, raw: bytes) -> dict:
         # CSV re-upload must NOT resurrect an erased / opted-out person as an
         # emailable contact. Suppressed rows are reported, never silently dropped.
         if await is_email_suppressed_any(db, contact["email"], SUPPRESSED_SCOPES):
-            rejected.append({"line": None, "reason": "email is suppressed (opted out)"})
+            rejected.append({"line": None, "reason": "cannot be imported"})
             continue
         contact_id = uuid.uuid4()  # minted BEFORE the row — visitor_id embeds it
         visitor_id = f"import:{contact_id}"
