@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest, NextFetchEvent } from "next/server";
 import { shouldFireFetchBeacon, fireFetchBeacon } from "@/lib/fetch-beacon";
+import { canonicalRedirectTarget, isAuthNoindexPath } from "@/lib/canonical-host";
 
 // NOTE: /onboarding used to 307 non-US visitors to /login, on the premise that
 // the demo needs US-only identity resolution. The canary funnel replaced that
@@ -37,6 +38,18 @@ if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
 }
 
 export default function middleware(req: NextRequest, ev: NextFetchEvent) {
+  // http and www must not reach Clerk. A request that arrives on the wrong
+  // scheme or host is permanently sent to https://getbeam.fyi before auth.
+  const redirectTo = canonicalRedirectTarget(
+    req.headers.get("host"),
+    req.headers.get("x-forwarded-proto"),
+    req.nextUrl.pathname,
+    req.nextUrl.search
+  );
+  if (redirectTo) {
+    return NextResponse.redirect(redirectTo, 308);
+  }
+
   // H5: fire-and-forget server-side AI-fetch beacon. Pure detection first, then
   // a background POST via ev.waitUntil — it NEVER awaits, NEVER changes the
   // response, and stays OUT of the Clerk callback. Dormant unless the server-only
@@ -51,7 +64,12 @@ export default function middleware(req: NextRequest, ev: NextFetchEvent) {
   }
 
   // Beacon above is a pure side-effect on this return.
-  return handler(req, ev);
+  const response = handler(req, ev);
+  if (!isAuthNoindexPath(req.nextUrl.pathname)) return response;
+  return Promise.resolve(response).then((res) => {
+    res.headers.set("X-Robots-Tag", "noindex, follow");
+    return res;
+  });
 }
 
 export const config = {
