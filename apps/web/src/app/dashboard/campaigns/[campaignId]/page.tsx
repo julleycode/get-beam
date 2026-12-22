@@ -9,6 +9,7 @@ import type {
   LinkedInOutreachResponse,
   LinkedInScheduleResponse,
 } from "@/lib/api-types";
+import { CampaignEmailEditor, type EmailEdit } from "@/components/campaign-email-editor";
 import { ListCardSkeleton, PageHeaderSkeleton, StatGridSkeleton } from "@/components/skeletons";
 import { StatTile } from "@/components/stat-tile";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +59,7 @@ export default function CampaignDetailPage() {
   const siteId = searchParams.get("site") || "";
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editingEmail, setEditingEmail] = useState(false);
 
   useEffect(() => {
     if (!siteId || !campaignId) return;
@@ -228,6 +230,11 @@ export default function CampaignDetailPage() {
   if (!campaign) return <p className="text-destructive">Campaign not found</p>;
 
   const touchpoints = (campaign.plan as { touchpoints?: Touchpoint[] }).touchpoints || [];
+  const emailEdit = (campaign.plan as { email_edit?: EmailEdit }).email_edit;
+  // Beam sends the first complete email step, so that is the one to edit.
+  const sendableEmail = touchpoints.find(
+    (tp) => tp.channel === "email" && tp.subject && tp.body
+  );
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -373,16 +380,45 @@ export default function CampaignDetailPage() {
               <span className="text-muted-foreground font-normal">
                 +{tp.delay_hours_from_start}h
               </span>
+              {tp === sendableEmail && emailEdit && (
+                <Badge variant="outline">Edited by you</Badge>
+              )}
+              {tp === sendableEmail &&
+                campaign.status === "draft" &&
+                !editingEmail && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="ml-auto"
+                    onClick={() => setEditingEmail(true)}
+                  >
+                    Edit email
+                  </Button>
+                )}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-sm space-y-2">
-            {tp.subject && (
+            {tp === sendableEmail && editingEmail && (
+              <CampaignEmailEditor
+                siteId={siteId}
+                campaignId={campaignId}
+                subject={tp.subject ?? ""}
+                body={tp.body ?? ""}
+                edit={emailEdit}
+                onSaved={(updated) => {
+                  setCampaign(updated);
+                  setEditingEmail(false);
+                }}
+                onCancel={() => setEditingEmail(false)}
+              />
+            )}
+            {tp.subject && !(tp === sendableEmail && editingEmail) && (
               <div>
                 <span className="text-muted-foreground">Subject: </span>
                 <span className="font-medium">{tp.subject}</span>
               </div>
             )}
-            {tp.body && (
+            {tp.body && !(tp === sendableEmail && editingEmail) && (
               <div>
                 <span className="text-muted-foreground">Body:</span>
                 <pre className="mt-1 whitespace-pre-wrap rounded-md bg-muted p-3 text-xs">

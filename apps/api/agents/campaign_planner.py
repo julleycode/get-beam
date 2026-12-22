@@ -10,6 +10,7 @@ from apps.api.services.gemini_client import gemini_agent_loop, gemini_generate_j
 from apps.api.models.campaign import Campaign
 from apps.api.models.segment import Segment
 from apps.api.models.site import Site
+from apps.api.services.campaign_email_edit import EDIT_KEY, past_edits_note
 
 logger = structlog.get_logger()
 
@@ -371,6 +372,7 @@ async def plan_campaign(
     )
     prompt += _generic_copy_note(visitor_profiles)
     prompt += await _measured_stats_note(db, segment.site_id)
+    prompt += await past_edits_note(db, segment.site_id)
 
     signal_flags_on = settings.signal_creative_enabled or settings.cta_types_enabled
     cta_config: dict | None = None
@@ -431,6 +433,8 @@ async def plan_campaign(
         plan["touchpoints"] = []
     else:
         plan["touchpoints"] = [tp for tp in touchpoints if isinstance(tp, dict)]
+    # Reserved for owner edits; model output must never pose as one.
+    plan.pop(EDIT_KEY, None)
     if signal_flags_on:
         _apply_signal_creative(plan, cta_config, booking_url, angle_value)
 

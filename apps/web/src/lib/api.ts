@@ -757,6 +757,18 @@ class ApiClient {
     });
   }
 
+  /** Edit a draft campaign's email. Beam keeps the AI original to learn from. */
+  async updateCampaignEmail(
+    siteId: string,
+    campaignId: string,
+    data: { subject: string; body: string; note: string | null }
+  ) {
+    return this.request<Campaign>(
+      `/api/v1/campaigns/${siteId}/${campaignId}/email`,
+      { method: "PATCH", body: JSON.stringify(data) }
+    );
+  }
+
   async updateCampaignStatus(siteId: string, campaignId: string, status: string) {
     return this.request<Campaign>(
       `/api/v1/campaigns/${siteId}/${campaignId}/status`,

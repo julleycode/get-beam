@@ -16,6 +16,7 @@ from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.config import settings
 from apps.api.dependencies import get_current_user, verify_site_access
 from apps.api.schemas.campaigns import (
+    CampaignEmailUpdate,
     MAX_LINKEDIN_OUTREACH_LIMIT,
     CampaignListResponse,
     CampaignOut,
@@ -32,6 +33,7 @@ from apps.api.schemas.campaigns import (
 )
 from apps.api.agents.campaign_planner import plan_campaign
 from apps.api.agents.segmenter import build_visitor_profiles
+from apps.api.services.campaign_email_edit import apply_email_edit
 from apps.api.services.campaign_sender import (
     _first_email_touchpoint,
     _personalize,
@@ -395,6 +397,54 @@ async def _get_campaign_or_404(
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
     return campaign
+
+
+@router.patch("/{site_id}/{campaign_id}/email", response_model=CampaignOut)
+async def update_campaign_email(
+    site_id: str,
+    campaign_id: str,
+    body: CampaignEmailUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> CampaignOut:
+    """Edit the campaign email before launch, keeping the AI original.
+
+    Draft only: an approved campaign must go back to draft first, so approval
+    always refers to the copy that gets sent. The row lock serializes this with
+    a concurrent status change.
+    """
+    await verify_site_access(db, site_id, user)
+
+    result = await db.execute(
+        select(Campaign)
+        .where(Campaign.id == campaign_id, Campaign.site_id == site_id)
+        .with_for_update()
+    )
+    campaign = result.scalar_one_or_none()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    if campaign.status != "draft":
+        raise HTTPException(
+            status_code=409, detail="Only draft campaigns can be edited"
+        )
+
+    try:
+        # Assigns a new dict: plain JSONB columns do not track in-place mutation.
+        campaign.plan = apply_email_edit(
+            campaign.plan or {}, subject=body.subject, body=body.body, note=body.note
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    await db.commit()
+    await db.refresh(campaign)
+    logger.info(
+        "campaign_email_edited",
+        site_id=site_id,
+        campaign_id=campaign_id,
+        has_note=body.note is not None,
+    )
+    return CampaignOut.model_validate(campaign)
 
 
 @router.post("/{site_id}/{campaign_id}/archive", response_model=CampaignOut)

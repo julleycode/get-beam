@@ -90,6 +90,8 @@ async def _plan(monkeypatch, *, creative: bool, cta: bool, site_row=None):
     monkeypatch.setattr(s, "icp_fit_enabled", False)
     monkeypatch.setattr(s, "signal_creative_enabled", creative)
     monkeypatch.setattr(s, "cta_types_enabled", cta)
+    # Reads the DB regardless of flags; covered in test_campaign_email_edit.py.
+    monkeypatch.setattr(campaign_planner, "past_edits_note", AsyncMock(return_value=""))
     captured = {}
 
     async def _fake_json(prompt, **kw):
