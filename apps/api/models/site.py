@@ -142,6 +142,11 @@ class Site(Base):
     benchmark_contribution_enabled: Mapped[bool] = mapped_column(
         default=False, nullable=True, server_default="false"
     )
+    # Consent to pool this site's reply-strategy counts into engage_benchmarks.
+    # Its own flag for the same purpose-limitation reason as the one above.
+    engage_learning_contribution_enabled: Mapped[bool] = mapped_column(
+        default=False, nullable=False, server_default="false"
+    )
     # ─── Site analysis (onboarding) — all five flag-gated on settings.site_analysis_enabled ───
     # Two-slot storage so a re-run can never destroy a confirmed profile.
     # The CONFIRMED profile the site actually uses. NULL = the owner has never

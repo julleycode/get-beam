@@ -179,6 +179,8 @@ class SiteOut(BaseModel):
     # A SEPARATE consent basis from contribution_enabled above — zero-PII
     # k-anonymous aggregates, not identity sharing.
     benchmark_contribution_enabled: bool = False
+    # Engage reply-strategy pooling opt-in. Default OFF, its own consent basis.
+    engage_learning_contribution_enabled: bool = False
     # Owner's demo/meeting booking link, rendered into drafts via
     # {{booking_link}}. Additive + optional; None = not configured.
     booking_url: str | None = None
@@ -201,6 +203,7 @@ class SiteOut(BaseModel):
         "auto_reidentify_opt_out",
         "contribution_enabled",
         "benchmark_contribution_enabled",
+        "engage_learning_contribution_enabled",
         "greeting_enabled",
         mode="before",
     )
@@ -243,6 +246,8 @@ class SiteUpdate(BaseModel):
     # k-anonymous, so a structlog audit line is the proportionate artifact.
     # Setting this NEVER reads or writes contribution_enabled (purpose limitation).
     benchmark_contribution_enabled: bool | None = None
+    # Engage pooling opt-in. Owner-only; never touches the two flags above.
+    engage_learning_contribution_enabled: bool | None = None
     # Demo/meeting booking link. Validated below — see validate_booking_url.
     booking_url: str | None = None
     # Structured CTA set. ``{}`` (or a config with no default and no types)

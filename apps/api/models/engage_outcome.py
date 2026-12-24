@@ -23,11 +23,11 @@ joins go to ``sites.site_id`` directly, NEVER to ``sites.id``.
 reply's body is never persisted, never passed into ``record_outcome``, and never
 logged. ``platform_ref`` holds an *id* (or a date key), which is not a body.
 
-**No ``contact_bidx`` in this phase (N5/N6).** The ``blind_index()`` helper and
-the erasure machinery (``ERASURE_TARGETS``, ``graph_erasure.py``) are Phase-2
-owned. Adding a PII-derived column here would ship un-erasable PII AND create a
-circular phase dependency. Phase 2 adds the column, its migration, and its
-erasure registration together.
+**``contact_bidx`` is the only personal data here (Phase 2).** It is a blind index of
+the contact we replied to, set for new rows only and only while
+``engage_memory_enabled`` is ON. Erasure sets it to NULL and keeps the row, because
+the rest is Beam's own post facts that the track record needs. It is never
+backfilled: that could re-create a key for someone already erased.
 """
 
 import uuid
@@ -109,6 +109,9 @@ class EngageOutcome(Base):
     # Denormalized from Draft.strategy so the Phase 3a per-playbook aggregate is
     # a single-table scan. playbook == Draft.strategy (pinned here).
     strategy: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    contact_bidx: Mapped[Optional[str]] = mapped_column(
+        String(64), nullable=True, index=True
+    )
     observed_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -168,6 +171,7 @@ async def record_outcome(
     platform_ref: Optional[str] = None,
     counts: Optional[dict[str, Optional[int]]] = None,
     strategy: Optional[str] = None,
+    contact_bidx: Optional[str] = None,
     observed_at: Optional[datetime] = None,
 ) -> bool:
     """Write one outcome fact. Returns True when a row was inserted or updated.
@@ -200,6 +204,7 @@ async def record_outcome(
         "quote_count": counts.get("quote_count"),
         "reply_count": counts.get("reply_count"),
         "strategy": strategy,
+        "contact_bidx": contact_bidx,
         "observed_at": observed_at,
     }
 

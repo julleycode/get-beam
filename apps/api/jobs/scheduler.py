@@ -187,6 +187,16 @@ async def _campaign_benchmark_job() -> None:
         logger.exception("campaign_benchmark_crashed")
 
 
+async def _engage_benchmark_job() -> None:
+    """Weekly job: pool consenting sites' reply-strategy counts (engage Phase 2)."""
+    try:
+        from apps.api.services.engage_benchmark import aggregate_engage_benchmarks
+
+        await aggregate_engage_benchmarks()
+    except Exception:
+        logger.exception("engage_benchmark_crashed")
+
+
 async def _daily_digest_job() -> None:
     """Daily job: email owners of pixel-active sites their 24h working report.
 
@@ -1172,6 +1182,16 @@ def start_scheduler() -> None:
             # digest, so the digest always reads rows aggregated this cycle.
             CronTrigger(day_of_week="sun", hour=3, timezone="UTC"),
             id="campaign_benchmark",
+            replace_existing=True,
+            misfire_grace_time=3600,
+        )
+    if settings.engage_benchmark_enabled:
+        from apscheduler.triggers.cron import CronTrigger
+
+        scheduler.add_job(
+            _engage_benchmark_job,
+            CronTrigger(day_of_week="sun", hour=4, timezone="UTC"),
+            id="engage_benchmark_aggregate",
             replace_existing=True,
             misfire_grace_time=3600,
         )

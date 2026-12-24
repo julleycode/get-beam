@@ -30,6 +30,7 @@ FLAGS = (
     "cold_outbound_enabled",
     "company_exclusion_enabled",
     "enable_osint_scan",
+    "engage_memory_enabled",
     "cta_types_enabled",
     "gtm_plan_enabled",
     "onsite_greeting_enabled",
@@ -205,3 +206,24 @@ async def test_flag_off_suspends_every_share(test_client, people, monkeypatch):
         resp = await test_client.get(f"/api/v1/sites/{site_id}", headers=headers[role])
         assert resp.status_code == 404
     assert (await test_client.get("/api/v1/team", headers=headers["owner"])).status_code == 404
+
+
+async def test_a_site_id_in_the_body_is_checked_too(test_client, people):
+    """The sweep above only sees routes with the site in their path."""
+    headers, site_id = people
+    body = {"platform": "twitter", "site_id": site_id}
+    for role in ("stranger", "viewer"):
+        resp = await test_client.post(
+            "/api/v1/engagement/track", headers=headers[role], json=body
+        )
+        assert resp.status_code == 404, role
+    resp = await test_client.post(
+        "/api/v1/engagement/track", headers=headers["member"], json=body
+    )
+    assert resp.status_code == 200
+    resp = await test_client.post(
+        "/api/v1/engagement/track",
+        headers=headers["member"],
+        json={**body, "draft_id": str(uuid.uuid4())},
+    )
+    assert resp.status_code == 404

@@ -10,6 +10,7 @@ Supports:
 
 import re
 import uuid
+from collections.abc import Sequence
 from typing import Optional
 
 import httpx
@@ -19,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import settings
 from apps.api.models.social_account import Platform
+from apps.api.services.engage_track_record import StrategyStats
 
 logger = structlog.get_logger()
 
@@ -104,6 +106,8 @@ DRAFT_STRATEGIES: dict[str, dict[str, str]] = {
 CONFIDENCE_THRESHOLD = 5
 # Every Nth generation in confident mode, re-introduce a 2nd option
 STALENESS_CHECK_INTERVAL = 10
+# Distinct contacts a strategy needs before measured outcomes outrank approvals
+OUTCOME_FLOOR = 5
 
 
 # ── Helpers ────────────────────────────────────────────
@@ -256,14 +260,36 @@ async def _get_generation_count(
         return 0
 
 
+def select_strategy_from_outcomes(stats: Sequence[StrategyStats]) -> Optional[str]:
+    """Strategy with the best measured positive rate, or None when unproven.
+
+    Pure and deterministic: ties go to the larger sample, then to the name.
+    """
+    proven = [
+        s
+        for s in stats
+        if s.strategy in DRAFT_STRATEGIES
+        and s.sample_n >= OUTCOME_FLOOR
+        and s.positive_contacts > 0
+    ]
+    if not proven:
+        return None
+    return min(proven, key=lambda s: (-s.positive_rate, -s.sample_n, s.strategy)).strategy
+
+
 # ── Mode determination ─────────────────────────────────
 
 async def determine_draft_mode(
     platform: Platform,
     db: Optional[AsyncSession] = None,
     user_id: Optional[uuid.UUID] = None,
+    outcome_stats: Optional[Sequence[StrategyStats]] = None,
 ) -> tuple[str, list[str], Optional[str]]:
     """Decide how many drafts to generate and which strategies to use.
+
+    ``outcome_stats`` is the site's measured track record. It is only consulted
+    when engage_outcome_learning_enabled is ON, and only to pick the preferred
+    strategy; learning mode and the staleness re-check are unaffected.
 
     Returns:
         (mode, strategies, preferred_strategy)
@@ -278,7 +304,11 @@ async def determine_draft_mode(
         return "learning", list(DRAFT_STRATEGIES.keys()), None
 
     # Confident mode — usually 1 draft with the preferred strategy
-    preferred = await _get_preferred_strategy(db, user_id, platform)
+    preferred = None
+    if settings.engage_outcome_learning_enabled and outcome_stats:
+        preferred = select_strategy_from_outcomes(outcome_stats)
+    if preferred is None:
+        preferred = await _get_preferred_strategy(db, user_id, platform)
     generation_count = await _get_generation_count(db, user_id, platform)
 
     # Staleness re-check: every Nth generation, offer 2 options

@@ -70,6 +70,11 @@ def email_hash(email: str) -> str:
     ).hexdigest()
 
 
+def blind_index(value: str) -> str:
+    """Like ``email_hash`` for any other identifier. The caller normalizes."""
+    return hmac.new(_hmac_key(), value.encode(), hashlib.sha256).hexdigest()
+
+
 def encrypt_pii(plaintext: Optional[str]) -> Optional[str]:
     """Encrypt a PII value for storage. None/empty → None. No key → passthrough."""
     if not plaintext:
