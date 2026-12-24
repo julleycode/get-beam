@@ -19,4 +19,6 @@ class EngageTrackRecordOut(BaseModel):
     site_id: str
     # Lets the dashboard tell "measurement is off" from "nothing measured yet".
     capture_enabled: bool
+    # Fewest contacts for which a rate means anything. Below it, show no rate.
+    min_sample_size: int
     playbooks: list[PlaybookTrackRecordOut]

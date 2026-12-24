@@ -12,7 +12,7 @@ from apps.api.dependencies import get_current_user, verify_site_access
 from apps.api.models.database import get_db
 from apps.api.models.user import User
 from apps.api.schemas.engage import EngageTrackRecordOut, PlaybookTrackRecordOut
-from apps.api.services.ai_reply import DRAFT_STRATEGIES
+from apps.api.services.ai_reply import DRAFT_STRATEGIES, OUTCOME_SAMPLE_FLOOR
 from apps.api.services.engage_track_record import compute_track_record
 from apps.api.services.engagement_tracker import EngagementTracker
 from pydantic import BaseModel
@@ -83,6 +83,7 @@ async def get_track_record(
     return EngageTrackRecordOut(
         site_id=site_id,
         capture_enabled=settings.engage_outcome_capture_enabled,
+        min_sample_size=OUTCOME_SAMPLE_FLOOR,
         playbooks=[
             PlaybookTrackRecordOut(
                 strategy=s.strategy,

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, Site } from "@/lib/api";
+import type { PlaybookTrackRecord } from "@/lib/api-types";
 import {
   Card,
   CardContent,
@@ -67,26 +68,39 @@ export function EngageTrackRecord({ sites }: { sites: Site[] }) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
-                  <th className="py-1 pr-4 font-medium">Approach</th>
-                  <th className="py-1 pr-4 text-right font-medium">Sent</th>
-                  <th className="py-1 pr-4 text-right font-medium">Replies back</th>
+                  <th className="hidden py-1 pr-4 font-medium sm:table-cell">
+                    Approach
+                  </th>
+                  <th className="py-1 pr-2 sm:pr-4 text-right font-medium">Sent</th>
+                  <th className="py-1 pr-2 sm:pr-4 text-right font-medium">Replies back</th>
                   <th className="py-1 text-right font-medium">Positive rate</th>
                 </tr>
               </thead>
               <tbody>
                 {data.playbooks.map((p) => (
-                  <tr key={p.strategy} className="border-t">
-                    <td className="py-2 pr-4">{p.label}</td>
-                    <td className="py-2 pr-4 text-right font-mono tabular-nums">
-                      {p.sends}
-                    </td>
-                    <td className="py-2 pr-4 text-right font-mono tabular-nums">
-                      {p.replies_back}
-                    </td>
-                    <td className="py-2 text-right font-mono tabular-nums">
-                      {formatPositiveRate(p)}
-                    </td>
-                  </tr>
+                  <Fragment key={p.strategy}>
+                    {/* On a phone the name gets its own row, so the numbers fit. */}
+                    <tr className="border-t sm:hidden">
+                      <td colSpan={3} className="pt-2">
+                        {p.label}
+                      </td>
+                    </tr>
+                    <tr className="align-top sm:border-t">
+                      <td className="hidden py-2 pr-4 sm:table-cell">{p.label}</td>
+                      <td className="py-2 pr-2 text-right font-mono tabular-nums sm:pr-4">
+                        {p.sends}
+                      </td>
+                      <td className="py-2 pr-2 text-right font-mono tabular-nums sm:pr-4">
+                        {p.replies_back}
+                      </td>
+                      <td className="py-2 text-right">
+                        <PositiveRate
+                          playbook={p}
+                          minSampleSize={data.min_sample_size}
+                        />
+                      </td>
+                    </tr>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -94,5 +108,31 @@ export function EngageTrackRecord({ sites }: { sites: Site[] }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Two short lines on a phone, one line from `sm` up. */
+function PositiveRate({
+  playbook,
+  minSampleSize,
+}: {
+  playbook: PlaybookTrackRecord;
+  minSampleSize: number;
+}) {
+  const result = formatPositiveRate(playbook, minSampleSize);
+  if (!result) {
+    return (
+      <span className="text-xs text-muted-foreground">Not enough data</span>
+    );
+  }
+  return (
+    <>
+      <span className="block font-mono tabular-nums sm:inline">
+        {result.rate}
+      </span>{" "}
+      <span className="block whitespace-nowrap text-xs text-muted-foreground sm:inline">
+        {result.sample}
+      </span>
+    </>
   );
 }

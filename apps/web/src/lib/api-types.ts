@@ -1127,6 +1127,8 @@ export interface PlaybookTrackRecord {
 export interface EngageTrackRecord {
   site_id: string;
   capture_enabled: boolean;
+  /** Below this many people a rate is not shown. */
+  min_sample_size: number;
   playbooks: PlaybookTrackRecord[];
 }
 

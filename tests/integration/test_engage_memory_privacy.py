@@ -36,6 +36,7 @@ from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services import engage_memory
 from apps.api.services import graph_erasure as ge
 from apps.api.services import pii_crypto, platforms, sync
+from apps.api.services.ai_reply import OUTCOME_SAMPLE_FLOOR
 from apps.api.services.engage_metrics_poll import run_engage_metrics_poll
 from apps.api.services.engage_outcome_sweep import run_engage_outcome_sweep
 from apps.api.services.engage_memory import derive_author_bidx, record_engage_outcome
@@ -727,6 +728,7 @@ async def test_track_record_endpoint_is_mounted_and_tenant_scoped(
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["capture_enabled"] is True
+    assert body["min_sample_size"] == OUTCOME_SAMPLE_FLOOR
     direct = next(p for p in body["playbooks"] if p["strategy"] == "direct")
     assert (direct["label"], direct["sample_size"]) == ("Direct & Concise", 3)
     # No contact key or anonymity parameter reaches the browser.
