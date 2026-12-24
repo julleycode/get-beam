@@ -153,6 +153,12 @@ class AutoDrafter:
             platform=platform_str,
             draft_id=str(draft.id)[:8],
         )
+        # Slack approval (flag-gated). notify_draft_ready never raises: the
+        # draft above is already committed whatever Slack does.
+        if settings.slack_approval_enabled:
+            from apps.api.services.slack_notifier import notify_draft_ready
+
+            await notify_draft_ready(self.db, draft)
         return draft
 
     # ── Private helpers ────────────────────────────────────────────────

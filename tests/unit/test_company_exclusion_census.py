@@ -26,6 +26,9 @@ GUARDED = {
     ("services/auto_drafter.py", "generate_for_visitor"),
     ("routers/drafts.py", "approve_draft"),
     ("routers/drafts.py", "retry_draft"),
+    # slack-approval: the shared approve service and the Slack button handler.
+    ("services/draft_approval.py", "approve_draft"),
+    ("routers/slack.py", "_handle_draft"),
     ("services/sender.py", "send_draft"),
     ("routers/visitors.py", "list_visitors"),
 }

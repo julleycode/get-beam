@@ -30,3 +30,5 @@ from apps.api.models.crm_closed_won import CrmClosedWonContact  # noqa: F401,E40
 from apps.api.models.ad_connection import AdConnection  # noqa: F401,E402  # FK target of ad_performance_daily
 from apps.api.models.ad_performance import AdPerformanceDaily  # noqa: F401,E402
 from apps.api.models.content_opportunity import ContentOpportunity  # noqa: F401,E402
+# slack-approval: written by routers/slack.py and services/slack_notifier.py.
+from apps.api.models.slack import SlackConnection, SlackMessage  # noqa: F401,E402

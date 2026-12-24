@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,6 +53,7 @@ from apps.api.services.phantommm_client import (
 )
 from apps.api.services.pii import mask_email
 from apps.api.services.suppression import is_email_suppressed
+from apps.api.services import slack_notifier
 
 router = APIRouter()
 logger = structlog.get_logger()
@@ -88,6 +89,7 @@ async def list_campaigns(
 async def create_campaign_from_segment(
     site_id: str,
     segment_id: str,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CampaignOut:
@@ -169,6 +171,9 @@ async def create_campaign_from_segment(
             for tp in campaign.plan.get("touchpoints", [])
         ),
     )
+    # Slack approval (flag-gated, fire-and-forget after the response).
+    if settings.slack_approval_enabled:
+        background_tasks.add_task(slack_notifier.notify_campaign_ready_bg, campaign.id)
     return CampaignOut.model_validate(campaign)
 
 
@@ -373,17 +378,23 @@ async def update_campaign_status(
             detail=f"Cannot transition from '{campaign.status}' to '{body.status}'",
         )
 
+    previous_status = campaign.status
     campaign.status = body.status
     # Naive UTC: Campaign datetime columns are TIMESTAMP WITHOUT TIME ZONE;
     # asyncpg rejects tz-aware values for them (same pattern as
     # visitor_aggregator). Do not pass datetime.now(timezone.utc) directly.
     if body.status == "approved":
         campaign.approved_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        campaign.approved_via = "dashboard"
     elif body.status == "active":
         campaign.started_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     await db.commit()
     await db.refresh(campaign)
+    if previous_status == "draft":
+        await slack_notifier.refresh_message(
+            db, "campaign", campaign.id, slack_notifier.campaign_outcome(campaign.status)
+        )
     return CampaignOut.model_validate(campaign)
 
 
@@ -459,9 +470,12 @@ async def archive_campaign(
     await verify_site_access(db, site_id, user)
     campaign = await _get_campaign_or_404(db, site_id, campaign_id)
 
+    previous_status = campaign.status
     campaign.status = "archived"
     await db.commit()
     await db.refresh(campaign)
+    if previous_status == "draft":
+        await slack_notifier.refresh_message(db, "campaign", campaign.id, "campaign_archived")
     logger.info("campaign_archived", site_id=site_id, campaign_id=campaign_id)
     return CampaignOut.model_validate(campaign)
 
@@ -692,14 +706,18 @@ async def start_campaign(
 
     # Naive UTC — same TIMESTAMP WITHOUT TIME ZONE constraint as update_campaign_status.
     now = datetime.now(timezone.utc).replace(tzinfo=None)
-    if campaign.status == "draft":
+    was_draft = campaign.status == "draft"
+    if was_draft:
         campaign.approved_at = now
+        campaign.approved_via = "dashboard"
     if campaign.status in ("draft", "approved", "paused"):
         campaign.status = "active"
     if campaign.started_at is None:
         campaign.started_at = now
     await db.commit()
     await db.refresh(campaign)
+    if was_draft:
+        await slack_notifier.refresh_message(db, "campaign", campaign.id, "campaign_started")
 
     summary = {
         "total_audience": 0,

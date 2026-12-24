@@ -33,6 +33,7 @@ from apps.api.models.stripe_event import StripeEvent  # noqa: F401 — register 
 from apps.api.models.blog_post import BlogPost  # noqa: F401 — register for create_all
 from apps.api.models.api_usage import ApiUsageLog  # noqa: F401 — register for create_all
 from apps.api.models.crm_connection import CrmConnection  # noqa: F401 — register for create_all
+from apps.api.models.slack import SlackConnection, SlackMessage  # noqa: F401 — register for create_all
 from apps.api.models.changelog_entry import ChangelogEntry  # noqa: F401 — register for create_all
 from apps.api.models.outcome import ConversionGoal, CampaignClick, Conversion  # noqa: F401 — register for create_all
 from apps.api.models.agent_visit import AgentVisit  # noqa: F401 — register for create_all
@@ -583,6 +584,9 @@ app.include_router(outcomes.router, prefix="/api/v1/outcomes", tags=["outcomes"]
 app.include_router(exports.router, prefix="/api/v1/exports", tags=["exports"])
 app.include_router(api_keys.router, prefix="/api/v1/api-keys", tags=["api-keys"])
 app.include_router(crm.router, prefix="/api/v1/crm", tags=["crm"])
+from apps.api.routers import slack as _slack_router  # noqa: E402
+
+app.include_router(_slack_router.router, prefix="/api/v1/slack", tags=["slack"])
 app.include_router(ads.router, prefix="/api/v1/ads", tags=["ads"])
 from apps.api.routers import ad_conversions as _ad_conversions_router  # noqa: E402
 

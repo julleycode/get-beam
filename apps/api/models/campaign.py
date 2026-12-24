@@ -32,6 +32,8 @@ class Campaign(Base):
     plan: Mapped[dict] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Where the human draft->approved click came from: "dashboard" | "slack".
+    approved_via: Mapped[str | None] = mapped_column(String(20), nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 

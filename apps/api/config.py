@@ -66,6 +66,23 @@ class Settings(BaseSettings):
                 "effective PII HMAC key (PII_HMAC_KEY or ENCRYPTION_KEY) is empty — "
                 "blind indexes cannot be computed"
             )
+        if self.slack_approval_enabled:
+            missing_slack = [
+                name.upper()
+                for name in (
+                    "slack_client_id",
+                    "slack_client_secret",
+                    "slack_signing_secret",
+                    "slack_redirect_uri",
+                )
+                if not getattr(self, name)
+            ]
+            if missing_slack:
+                violations.append(
+                    "SLACK_APPROVAL_ENABLED is on but "
+                    + ", ".join(missing_slack)
+                    + " is empty — Slack approvals cannot be verified or connected"
+                )
 
         if violations:
             bullet_list = "\n  - ".join(violations)
@@ -1180,6 +1197,23 @@ class Settings(BaseSettings):
     salesforce_client_id: str = ""
     salesforce_client_secret: str = ""
     salesforce_redirect_uri: str = "http://localhost:8000/api/v1/crm/callback/salesforce"
+
+    # ─── Slack approval (approve/reject outreach drafts from Slack) ───
+    # Master flag, OFF by default: while false every /api/v1/slack route returns
+    # 404 and no draft or campaign is posted to Slack. Flip it on only after the
+    # slack_connections / slack_messages migration is live-applied and the Slack
+    # app (scopes chat:write + incoming-webhook, interactivity URL
+    # {api}/api/v1/slack/interactions) exists. One connection per site; only the
+    # Slack user who installed it may click Approve/Reject. Approve on a social
+    # draft sends that one draft; Approve on a campaign only moves it
+    # draft -> approved (sending still starts from Beam).
+    slack_approval_enabled: bool = False
+    slack_client_id: str = ""
+    slack_client_secret: str = ""
+    # Verifies X-Slack-Signature on /interactions. Required when the flag is on.
+    slack_signing_secret: str = ""
+    # e.g. https://api.getbeam.fyi/api/v1/slack/callback — must match the app config.
+    slack_redirect_uri: str = ""
 
     # ─── Ad Audiences (push a segment's hashed contacts OUT to an ad platform) ───
     # Master feature flag. OFF by default: while false, every /api/v1/ads connect

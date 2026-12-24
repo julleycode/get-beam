@@ -69,6 +69,7 @@ import type {
   CrmPushResult,
   AdConnection,
   AdPushResult,
+  SlackConnection,
   ClosedWonSeedSummary,
   ClosedWonCsvResult,
   ClosedWonLookalikeRequest,
@@ -216,9 +217,12 @@ class ApiClient {
         const err = new Error(
           body.detail.message || `Request failed: ${res.status}`,
         );
-        throw Object.assign(err, { detail: body.detail });
+        throw Object.assign(err, { detail: body.detail, status: res.status });
       }
-      throw new Error(body.detail || `Request failed: ${res.status}`);
+      throw Object.assign(
+        new Error(body.detail || `Request failed: ${res.status}`),
+        { status: res.status },
+      );
     }
 
     if (res.status === 204) return undefined as T;
@@ -1186,6 +1190,31 @@ class ApiClient {
     );
   }
 
+  // Slack approvals — every route 404s while the backend flag is off; callers
+  // use isNotFoundError() to hide the panel instead of showing an error.
+  async getSlackConnection(siteId: string) {
+    return this.request<SlackConnection>(`/api/v1/slack/${siteId}/connection`);
+  }
+
+  async connectSlack(siteId: string) {
+    return this.request<{ authorize_url: string }>(
+      `/api/v1/slack/${siteId}/connect`,
+      { method: "POST" }
+    );
+  }
+
+  async testSlackConnection(siteId: string) {
+    return this.request<{ ok: boolean }>(`/api/v1/slack/${siteId}/test`, {
+      method: "POST",
+    });
+  }
+
+  async disconnectSlack(siteId: string) {
+    return this.request<{ ok: true }>(`/api/v1/slack/${siteId}/connection`, {
+      method: "DELETE",
+    });
+  }
+
   // BYOK API Keys
   async listApiKeys() {
     return this.request<ApiKeyInfo[]>("/api/v1/api-keys/");
@@ -1980,6 +2009,14 @@ class ApiClient {
 
 export const api = new ApiClient();
 
+/** True when an error thrown by `api.*` came from an HTTP 404 response. */
+export function isNotFoundError(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    (err as Error & { status?: unknown }).status === 404
+  );
+}
+
 export type {
   KnownUploadResult,
   ImportContactsResult,
@@ -2062,6 +2099,8 @@ export type {
   AdProvider,
   AdConnection,
   AdPushResult,
+  SlackConnection,
+  SlackConnectionStatus,
   ClosedWonSeedSummary,
   ClosedWonCsvResult,
   ClosedWonLookalikeRequest,

@@ -1077,6 +1077,19 @@ export interface CrmConnection {
   created_at: string;
 }
 
+// ── Slack approvals (one workspace + channel per site) ──
+// Every /api/v1/slack route 404s while the backend flag is off.
+export type SlackConnectionStatus = "not_connected" | "connected" | "error";
+
+export interface SlackConnection {
+  connected: boolean;
+  status: SlackConnectionStatus;
+  team_name: string | null;
+  channel_name: string | null;
+  owner_linked: boolean;
+  connected_at: string | null;
+}
+
 // ── Ad Audiences (push a segment straight to an ad platform) ──
 export type AdProvider = "meta" | "google" | "linkedin";
 
