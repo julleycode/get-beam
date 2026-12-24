@@ -7,6 +7,15 @@ export interface Forwarded {
   init: Request;
 }
 
+/** Waits `ms` (forever for Infinity), or rejects when `signal` aborts. */
+function delay(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms === 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    if (Number.isFinite(ms)) setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+  });
+}
+
 /** Behaves like `ctx.container` with the `default` scheduling policy. */
 export class FakeContainer {
   running = false;
@@ -19,6 +28,9 @@ export class FakeContainer {
   healthyAfterMs = 0;
   /** Milliseconds from SIGTERM to exit; Infinity ignores the signal. */
   drainMs = 0;
+  /** Milliseconds a listening process takes to answer /health; Infinity hangs. */
+  healthDelayMs = 0;
+  healthProbes = 0;
   respond: (url: string, init: Request) => Promise<Response> = async () => new Response("ok");
   private startedAt = 0;
   private settle: ((error?: Error) => void) | undefined;
@@ -72,6 +84,8 @@ export class FakeContainer {
         if (!this.running) throw new Error("not running");
         if (url === "http://container/health") {
           if (Date.now() - this.startedAt < this.healthyAfterMs) throw new Error("not listening");
+          this.healthProbes += 1;
+          await delay(this.healthDelayMs, init.signal);
           return new Response("ok");
         }
         this.forwarded.push({ url, init });

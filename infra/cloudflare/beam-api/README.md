@@ -153,6 +153,23 @@ A restart takes a few seconds. Requests wait up to 25 seconds for it, then get 5
 with `Retry-After`. The container restarts by itself within two minutes when a
 setting or secret changes.
 
+**During that restart, some requests wait 25 seconds for nothing.** The old
+container gets up to 40 seconds to finish its open requests. Usually it needs a few
+seconds, and waiting requests then succeed. If one long request holds it up, new
+requests get their 503 only after 25 seconds. The Worker cannot tell the two cases
+apart in advance, and an early 503 would lose requests that would have succeeded.
+
+## What the Worker does by itself
+
+| Problem | Reaction |
+|---|---|
+| The API hangs | Every minute the Worker calls `/health` and waits up to 10 seconds. After 3 failed checks in a row it restarts the container, about 3 to 4 minutes after the hang began. One slow answer changes nothing, and neither does a busy API that still answers requests. Log: `container_unresponsive_restarting` |
+| The container crashes once | It starts again with the next request or cron tick, without a wait |
+| It crashes again within 2 minutes of becoming healthy | Waits 10, then 20, then 40 seconds between starts. Requests get 503 at once meanwhile. A healthy run of 2 minutes resets this. Log: `container_crash_backoff` |
+
+`/health` uses neither the database nor Redis, so an outage there never causes a
+restart. Keep it that way.
+
 ## What a restart forgets
 
 Redis lives inside the container and starts empty.
