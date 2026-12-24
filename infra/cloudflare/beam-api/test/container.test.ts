@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index.ts";
-import { INACTIVITY_TIMEOUT_MS, START_COOLDOWN_MS, STOP_GRACE_MS } from "../src/container.ts";
+import { EARLY_EXIT_MS, INACTIVITY_TIMEOUT_MS, START_COOLDOWN_MS, STOP_GRACE_MS } from "../src/container.ts";
 import { advance, bindings, Host, REQUIRED } from "./fake-container.ts";
 
 let logs: string[];
@@ -29,6 +29,13 @@ afterEach(() => {
 });
 
 const get = (path = "/api/v1/sites") => new Request(`https://api.getbeam.fyi${path}`);
+
+/** Runs one cron tick, giving it `ms` of fake time to finish. */
+async function runTick(host: Host, ms = 15_000): Promise<void> {
+  const tick = host.api.tick();
+  await advance(ms);
+  expect(await settled(tick)).toBe(true);
+}
 
 /** Whether `work` has settled, without waiting for it. */
 async function settled(work: Promise<unknown>): Promise<boolean> {
@@ -334,5 +341,181 @@ describe("cron tick", () => {
     await host.api.tick();
     expect(host.container.running).toBe(true);
     expect(host.container.signals).toEqual([]);
+  });
+});
+
+describe("a hung API", () => {
+  async function started(): Promise<Host> {
+    const host = new Host();
+    await runTick(host);
+    expect(host.container.starts).toHaveLength(1);
+    return host;
+  }
+
+  function hang(host: Host): void {
+    host.container.healthDelayMs = Number.POSITIVE_INFINITY;
+    host.container.drainMs = Number.POSITIVE_INFINITY;
+    host.container.respond = () => new Promise(() => {});
+  }
+
+  it("is restarted after three failed ticks in a row, in bounded time", async () => {
+    const host = await started();
+    expect((await host.api.fetch(get())).status).toBe(200); // before it hangs
+    hang(host);
+    for (let failed = 1; failed < 3; failed++) {
+      await runTick(host);
+      expect(host.container.signals).toEqual([]);
+      expect(logs).toContain(`error {"event":"container_health_check_failed","failures":${failed}}`);
+    }
+    const third = host.api.tick();
+    await advance(10_500);
+    expect(host.container.signals).toEqual([15]);
+    expect(host.container.destroyed).toBe(0); // it gets the usual grace first
+    host.container.healthDelayMs = 0;
+    await advance(STOP_GRACE_MS + 1_000);
+    expect(await settled(third)).toBe(true);
+    expect(host.container.destroyed).toBe(1);
+    expect(host.container.starts).toHaveLength(2);
+    expect(host.container.running).toBe(true);
+    expect(logs).toContain('error {"event":"container_unresponsive_restarting","failures":3}');
+  });
+
+  it("is not assumed after a single slow check, and a good check resets the count", async () => {
+    const host = await started();
+    for (let round = 0; round < 3; round++) {
+      host.container.healthDelayMs = Number.POSITIVE_INFINITY;
+      await runTick(host);
+      await runTick(host);
+      host.container.healthDelayMs = 0;
+      await runTick(host);
+    }
+    expect(host.container.signals).toEqual([]);
+    expect(host.container.starts).toHaveLength(1);
+  });
+
+  it("is not assumed when a busy API answers slowly", async () => {
+    const host = await started();
+    host.container.healthDelayMs = 8_000;
+    for (let i = 0; i < 5; i++) await runTick(host);
+    expect(host.container.healthProbes).toBe(6);
+    expect(host.container.signals).toEqual([]);
+    expect(logs.filter((line) => line.startsWith("error"))).toEqual([]);
+  });
+
+  it("is not assumed while the API still answers requests", async () => {
+    const host = await started();
+    host.container.healthDelayMs = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < 5; i++) {
+      const tick = host.api.tick();
+      await advance(5_000);
+      expect((await host.api.fetch(get())).status).toBe(200);
+      await advance(6_000);
+      expect(await settled(tick)).toBe(true);
+    }
+    expect(host.container.signals).toEqual([]);
+  });
+
+  it("does not replace a slow container after one lost connection", async () => {
+    const host = await started();
+    host.container.healthDelayMs = 5_000;
+    host.container.respond = async () => {
+      throw new TypeError("connection lost");
+    };
+    expect((await host.api.fetch(get())).status).toBe(503);
+    host.container.respond = async () => new Response("ok");
+    const next = host.api.fetch(get());
+    await advance(6_000);
+    expect((await next).status).toBe(200);
+    expect(host.container.destroyed).toBe(0);
+    expect(host.container.starts).toHaveLength(1);
+  });
+
+  it("does not block later ticks when destroy never returns", async () => {
+    const host = await started();
+    hang(host);
+    host.container.destroy = () => new Promise(() => {});
+    await runTick(host);
+    await runTick(host);
+    await runTick(host, 240_000);
+  });
+});
+
+describe("crashes", () => {
+  /** Sends a request every 500 ms; the container dies 1 s after each start. */
+  async function crashLoop(host: Host, ms: number): Promise<void> {
+    let seen = host.container.starts.length;
+    for (let elapsed = 0; elapsed < ms; elapsed += 500) {
+      void host.api.fetch(get());
+      await advance(500);
+      if (host.container.starts.length > seen) {
+        seen = host.container.starts.length;
+        await advance(1_000);
+        elapsed += 1_000;
+        host.container.exitWith(1);
+      }
+    }
+  }
+
+  async function request(host: Host): Promise<number> {
+    const response = host.api.fetch(get());
+    await advance(1_000);
+    expect(await settled(response)).toBe(true);
+    return (await response).status;
+  }
+
+  it("soon after becoming healthy are backed off", async () => {
+    const host = new Host();
+    await crashLoop(host, 60_000);
+    expect(host.container.starts.length).toBeGreaterThan(2);
+    expect(host.container.starts.length).toBeLessThanOrEqual(5);
+    const before = host.container.starts.length;
+    await crashLoop(host, 300_000);
+    // The longest wait is 40 s, so it also keeps trying.
+    expect(host.container.starts.length - before).toBeGreaterThanOrEqual(6);
+    expect(host.container.starts.length - before).toBeLessThanOrEqual(9);
+  });
+
+  it("that happen once are recovered at once", async () => {
+    const host = new Host();
+    expect(await request(host)).toBe(200);
+    host.container.exitWith(1);
+    expect(await request(host)).toBe(200);
+    expect(host.container.starts).toHaveLength(2);
+  });
+
+  it("tell the caller how long the wait is", async () => {
+    const host = new Host();
+    for (const wait of [0, 0, 10_000]) {
+      await advance(wait);
+      expect(await request(host)).toBe(200);
+      host.container.exitWith(1);
+    }
+    const response = await host.api.fetch(get()); // the third early exit: 20 s
+    expect(response.status).toBe(503);
+    expect(Number(response.headers.get("Retry-After"))).toBeGreaterThan(10);
+    expect(Number(response.headers.get("Retry-After"))).toBeLessThanOrEqual(20);
+  });
+
+  it("after a long healthy run do not count", async () => {
+    const host = new Host();
+    await crashLoop(host, 60_000);
+    await advance(40_000);
+    expect(await request(host)).toBe(200);
+    await advance(EARLY_EXIT_MS);
+    host.container.exitWith(1);
+    expect(await request(host)).toBe(200); // no wait
+    host.container.exitWith(1);
+    expect(await request(host)).toBe(200); // and the count began again
+  });
+
+  it("do not include requested stops", async () => {
+    const host = new Host();
+    await runTick(host);
+    for (let i = 0; i < 4; i++) {
+      // The stored hash no longer matches: a settings change, same object.
+      host.storage.set("envHash", "other");
+      await runTick(host, 1_000);
+    }
+    expect(host.container.starts).toHaveLength(5);
   });
 });
