@@ -35,7 +35,7 @@ jobs:
           DATABASE_URL: "postgresql+asyncpg://localhost/test"
           REDIS_URL: "redis://localhost:6379/15"
         run: |
-          PYTHONPATH=. python -m pytest tests/unit/ -v --tb=short
+          PYTHONPATH=. python -m pytest tests/unit/ tests/test_*.py -v --tb=short
 
   # ─── Backend Integration Tests (with PostgreSQL + Redis) ──
   backend-integration:
@@ -86,6 +86,61 @@ jobs:
           REDIS_URL: "redis://localhost:6379/15"
         run: |
           PYTHONPATH=. python -m pytest tests/integration/ -v --tb=short -m integration
+
+  # ─── Frontend, Pixel and Extension Tests (no DB needed) ───
+  frontend-pixel-extension:
+    name: Frontend, Pixel and Extension Tests
+    # Pinned for the same Playwright reason as the e2e job below.
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm install --no-audit
+
+      - name: Run web unit tests
+        working-directory: apps/web
+        run: npm test
+
+      - name: Install pixel dependencies
+        working-directory: apps/pixel
+        run: npm install --no-audit
+
+      - name: Install pixel Playwright browser
+        working-directory: apps/pixel
+        run: npx playwright install --with-deps chromium
+
+      - name: Run pixel E2E tests
+        working-directory: apps/pixel
+        run: npx playwright test --project=chromium
+
+      - name: Install extension dependencies
+        working-directory: apps/extension
+        run: npm install --no-audit
+
+      - name: Run extension unit tests
+        working-directory: apps/extension
+        # Same as `npm test`, but the shell expands the glob: the package script
+        # quotes it, and `node --test` only expands globs itself from Node 21.
+        run: node --test test/*.test.mjs
+
+      - name: Build extension
+        working-directory: apps/extension
+        run: npm run build
+
+      - name: Install extension Playwright browser
+        working-directory: apps/extension
+        run: npx playwright install --with-deps chromium
+
+      - name: Run extension E2E tests
+        working-directory: apps/extension
+        run: npx playwright test
 
   # ─── Frontend E2E Tests (Playwright) ──────────────────────
   e2e:
