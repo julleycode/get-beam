@@ -10,7 +10,7 @@ feature: billing
 > **Status reconciliation 14-11-26 (repo audit):** `Status: PLANNED` below is stale — enforcement is on main at `7687b25` (per-plan site limits at `create_site`); the 10-08-26 local smoke observed the 402 on over-limit site creation. Not re-verified against this plan's full gate list by the audit, so the folder stays active.
 
 **Date**: 26-07-26
-**Status**: PLANNED (validate-contract written; awaiting EXECUTE approval)
+**Status**: CODE DONE, on main (`7687b25`). Corrected 24-12-26; this line had said PLANNED.
 **Complexity**: SIMPLE
 
 TL;DR: add `PLAN_SITE_LIMITS` + `get_site_limit()` to `services/billing.py`, count the user's sites in `create_site` *after* the dedup return, raise 402 with structured detail, surface an upgrade CTA in onboarding. ~5 files, 1 new unit test file, no migration, no env vars.

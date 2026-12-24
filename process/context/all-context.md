@@ -8,7 +8,7 @@ date: 10-08-26
 
 # Beam - All Context
 
-Last updated: 2026-11-14
+Last updated: 2026-12-24
 
 This file is the root context entrypoint for the repo.
 
@@ -132,6 +132,38 @@ Details + evidence: `process/general-plans/backlog/repo-audit_REPORT_14-11-26.md
 - **Commit before you close:** roster-precision (07-08-26) was "shipped + EVL-green" but never
   committed and is now lost entirely — see
   `process/features/visitors-identity/backlog/roster-precision-lost_NOTE_14-11-26.md`.
+
+## Go-to-Market Repositioning Release (24-12-26, branch `claude/youthful-bohr-www3fs`)
+
+Built and tested, NOT deployed until its PR merges to `main`. Every feature flag defaults OFF.
+Alembic head: `@@HEAD@@`.
+
+Beam's framing moves from "identify visitors" to "go-to-market agent": learn the company, write a
+plan, find and contact buyers, with a human approving every send.
+
+| Area | What it is | Flag |
+|---|---|---|
+| Strategy page | Reads the site, owner confirms the profile, writes an editable plan (`routers/gtm.py`) | `gtm_plan_enabled` (needs `site_analysis_enabled`) |
+| Cold outbound | Email to imported contacts, behind extra guards (`services/cold_outreach.py`) | `cold_outbound_enabled` |
+| Team seats | Invites, viewer/member roles, shared sites (`routers/team.py`, `services/team.py`) | `team_seats_enabled` |
+| Slack approval | Approve or reject a draft from Slack | `slack_approval_enabled` |
+| Inbound playbook | Company exclusion, CTA types, on-site greeting, accounts rollup, ad conversions/insights/lookalikes | one flag each in `config.py` |
+| Browser-capture review | An email a browser claims waits for the owner to confirm it | `browser_capture_review_enabled` |
+| Application form | `/apply` + admin waitlist view | none (page is live once deployed, nothing links to it yet) |
+
+Rules that came with it:
+
+- **Tenant access:** use `verify_site_access(db, site_id, user, min_role=...)` for one site and
+  `accessible_sites` for lists. `tests/integration/test_tenant_isolation_sweep.py` calls every
+  site-scoped route as a stranger; a new route must pass it.
+- **New tables need row-level security** in their migration. Supabase exposes tables without it to
+  the public API key.
+- **`visitor_emails.server_verified`** is set only where the server proved the address. Never derive
+  it from the browser's `source`.
+- **Erasure:** `_save_identified` refuses to re-create an erased person.
+- **Flags:** a feature is unproven until tested with its flag ON.
+- **Local browser suite:** a visitor with zero pageviews is hidden from the list on purpose; seed at
+  least one pageview.
 
 ## Current Features
 
