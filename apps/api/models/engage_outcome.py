@@ -23,11 +23,10 @@ joins go to ``sites.site_id`` directly, NEVER to ``sites.id``.
 reply's body is never persisted, never passed into ``record_outcome``, and never
 logged. ``platform_ref`` holds an *id* (or a date key), which is not a body.
 
-**No ``contact_bidx`` in this phase (N5/N6).** The ``blind_index()`` helper and
-the erasure machinery (``ERASURE_TARGETS``, ``graph_erasure.py``) are Phase-2
-owned. Adding a PII-derived column here would ship un-erasable PII AND create a
-circular phase dependency. Phase 2 adds the column, its migration, and its
-erasure registration together.
+**``contact_bidx`` is the only PII-derived column (Phase 2).** It is a blind index
+of the contact's handle, minted by ``services/engage_memory.py`` for NEW rows only
+and never backfilled. Erasure UNLINKS it (sets NULL) and keeps the row, because
+the rest is Beam's own analytics and feeds the site's track record.
 """
 
 import uuid
@@ -112,6 +111,10 @@ class EngageOutcome(Base):
     observed_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Phase 2: see the module docstring. NULL = contact unknown or erased.
+    contact_bidx: Mapped[Optional[str]] = mapped_column(
+        String(64), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -169,11 +172,16 @@ async def record_outcome(
     counts: Optional[dict[str, Optional[int]]] = None,
     strategy: Optional[str] = None,
     observed_at: Optional[datetime] = None,
+    contact_bidx: Optional[str] = None,
 ) -> bool:
     """Write one outcome fact. Returns True when a row was inserted or updated.
 
     NEVER accepts a text/body argument — that is the structural half of AC-6.
     ``counts`` carries only the four integer engagement counters.
+
+    ``contact_bidx`` is stored on INSERT only. It is deliberately absent from the
+    metrics upsert's SET list, so a re-poll can neither backfill a historical row
+    nor restore a key that erasure removed.
 
     Write semantics differ by kind (A3b):
     - ``metrics_snapshot`` → ON CONFLICT DO UPDATE (latest-wins; the counters are
@@ -201,6 +209,7 @@ async def record_outcome(
         "reply_count": counts.get("reply_count"),
         "strategy": strategy,
         "observed_at": observed_at,
+        "contact_bidx": contact_bidx,
     }
 
     stmt = pg_insert(EngageOutcome).values(**values)

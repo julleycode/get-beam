@@ -57,12 +57,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.config import settings
 from apps.api.models.beam_identity import BeamIdentityNode
 from apps.api.models.database import async_session
+from apps.api.models.engage_contact_memory import EngageContactMemory
+from apps.api.models.engage_outcome import EngageOutcome
+from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.erasure_request import ERASURE_TARGETS, ErasureRequest
 from apps.api.models.identity_signal import IdentitySignal
 from apps.api.models.suppression import SuppressionEntry
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.models.visitor_email import VisitorEmail
-from apps.api.services.pii_crypto import email_hash
+from apps.api.services.engage_memory import ERASABLE_PLATFORM, derive_author_bidx
+from apps.api.services.pii_crypto import decrypt_pii, email_hash
 
 logger = structlog.get_logger()
 
@@ -121,16 +125,20 @@ async def _release_lock(db: AsyncSession) -> None:
 
 async def _collect_match_keys(
     db: AsyncSession, site_id: str, visitor_id: str
-) -> tuple[list[str], list[str]]:
-    """Read the visitor's fingerprints and email blind indexes.
+) -> tuple[list[str], list[str], list[str]]:
+    """Read the visitor's fingerprints, email and social-handle blind indexes.
 
     ORDERING-CRITICAL: this MUST run before the caller's DELETE loop. Those rows
     are the only source of the match keys, so enqueuing afterwards would always
-    produce an empty-keyed, useless request. Emails are hashed immediately and
-    the plaintext is never returned or persisted.
+    produce an empty-keyed, useless request. Emails and handles are hashed
+    immediately and the plaintext is never returned or persisted.
+
+    X/Twitter is the only social key: LinkedIn is stored as a URL, not a handle,
+    so it has no symmetric derivation (KG-3).
     """
     fingerprints: list[str] = []
     bidx: list[str] = []
+    author_bidxs: list[str] = []
 
     row = (
         await db.execute(
@@ -156,8 +164,29 @@ async def _collect_match_keys(
             if email:
                 bidx.append(email_hash(email))
 
+    handles = (
+        await db.execute(
+            select(
+                EnrichmentProfile.twitter_handle,
+                EnrichmentProfile.twitter_handle_ciphertext,
+            ).where(
+                EnrichmentProfile.site_id == site_id,
+                EnrichmentProfile.visitor_id == visitor_id,
+            )
+        )
+    ).all()
+    for plain, ciphertext in handles:
+        for handle in (plain, decrypt_pii(ciphertext)):
+            key = derive_author_bidx(ERASABLE_PLATFORM, handle)
+            if key:
+                author_bidxs.append(key)
+
     # Dedupe, order-stable.
-    return list(dict.fromkeys(fingerprints)), list(dict.fromkeys(bidx))
+    return (
+        list(dict.fromkeys(fingerprints)),
+        list(dict.fromkeys(bidx)),
+        list(dict.fromkeys(author_bidxs)),
+    )
 
 
 async def _volume_marker_tripped(db: AsyncSession, site_id: str) -> bool:
@@ -219,7 +248,7 @@ async def enqueue_erasure(
     slip through the sweep-interval window and mint a permanent cross-tenant row
     for a person who has already asked to be forgotten.
     """
-    fingerprints, bidx = await _collect_match_keys(db, site_id, visitor_id)
+    fingerprints, bidx, author_bidxs = await _collect_match_keys(db, site_id, visitor_id)
 
     flagged = await _volume_marker_tripped(db, site_id)
     if flagged:
@@ -233,6 +262,7 @@ async def enqueue_erasure(
         visitor_id=visitor_id,
         email_bidx_list=bidx or None,
         fingerprint_list=fingerprints or None,
+        author_bidx_list=author_bidxs or None,
         targets=list(ERASURE_TARGETS),
         status="pending",
         attempts=0,
@@ -258,6 +288,7 @@ async def enqueue_erasure(
         visitor_id=visitor_id[:8],
         fingerprint_count=len(fingerprints),
         email_bidx_count=len(bidx),
+        author_bidx_count=len(author_bidxs),
         throttle_flagged=flagged,
     )
     return row
@@ -327,6 +358,8 @@ async def _claim_next(db: AsyncSession) -> dict | None:
                 ErasureRequest.email_bidx_list,
                 ErasureRequest.fingerprint_list,
                 ErasureRequest.targets,
+                # Must stay AFTER targets: the tuple is read by position below.
+                ErasureRequest.author_bidx_list,
             )
         )
     ).first()
@@ -341,6 +374,7 @@ async def _claim_next(db: AsyncSession) -> dict | None:
         "email_bidx_list": list(claimed[2] or []),
         "fingerprint_list": list(claimed[3] or []),
         "targets": list(claimed[4] or ERASURE_TARGETS),
+        "author_bidx_list": list(claimed[5] or []),
     }
 
 
@@ -395,12 +429,66 @@ def _identity_signals_delete_stmt(bidx_list: list[str]):
     )
 
 
+async def _author_bidxs_for_emails(
+    db: AsyncSession, bidx_list: list[str]
+) -> list[str]:
+    """Handle keys that contact memory already ties to these emails.
+
+    ``engage_outcomes`` carries no email key, so for a request without a handle
+    (the visitor was never enriched, or it was enqueued before handles were
+    collected) this is the only route to that person's outcome rows. Must run
+    before the memory rows are deleted.
+    """
+    return list(
+        (
+            await db.execute(
+                select(EngageContactMemory.author_bidx)
+                .where(
+                    EngageContactMemory.email_bidx
+                    == func.any(cast(bidx_list, ARRAY(String)))
+                )
+                .distinct()
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+
+def _engage_memory_delete_stmt(bidx_list: list[str], author_bidxs: list[str]):
+    """Delete per-contact memory by handle OR email key, across every tenant."""
+    return EngageContactMemory.__table__.delete().where(
+        or_(
+            EngageContactMemory.author_bidx
+            == func.any(cast(author_bidxs, ARRAY(String))),
+            EngageContactMemory.email_bidx == func.any(cast(bidx_list, ARRAY(String))),
+        )
+    )
+
+
+def _engage_outcomes_unlink_stmt(author_bidxs: list[str]):
+    """UNLINK, never delete: only ``contact_bidx`` is derived from the person.
+
+    The rest of the row is Beam's own analytics and feeds every site's track
+    record. Cross-tenant by design, like every statement in this sweep.
+    """
+    return (
+        update(EngageOutcome)
+        .where(
+            EngageOutcome.contact_bidx == func.any(cast(author_bidxs, ARRAY(String)))
+        )
+        .values(contact_bidx=None)
+        .execution_options(synchronize_session=False)
+    )
+
+
 async def _process_claimed(db: AsyncSession, claimed: dict) -> bool:
     """Run one claimed row's destructive work. Never raises."""
     bidx = claimed["email_bidx_list"]
     fps = claimed["fingerprint_list"]
+    author_bidxs = list(claimed.get("author_bidx_list") or [])
     try:
-        if bidx or fps:
+        if bidx or fps or author_bidxs:
             # Boundary 2: ONE explicit transaction, tombstone-first, no
             # intervening commit. The `async with` makes that structurally
             # obvious at the call site rather than prose-only.
@@ -410,6 +498,14 @@ async def _process_claimed(db: AsyncSession, claimed: dict) -> bool:
                 for target in claimed["targets"]:
                     if target == "beam_identity_graph":
                         await db.execute(_graph_delete_stmt(bidx, fps))
+                    elif target == "engage_contact_memory":
+                        # Before the delete: these rows are the lookup's source.
+                        author_bidxs += await _author_bidxs_for_emails(db, bidx)
+                        await db.execute(_engage_memory_delete_stmt(bidx, author_bidxs))
+                    elif target == "engage_outcomes":
+                        author_bidxs += await _author_bidxs_for_emails(db, bidx)
+                        if author_bidxs:
+                            await db.execute(_engage_outcomes_unlink_stmt(author_bidxs))
                     elif target == "identity_signals":
                         # H6: matches on blind index only; skip when we have no
                         # bidx (fingerprint-only requests can't touch this table).

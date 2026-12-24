@@ -418,8 +418,10 @@ class TestReplyBackCorrelation:
                 assert "PRIVATE-BODY-SENTINEL" not in str(value), (
                     f"inbound body leaked into engage_outcomes.{column}"
                 )
-        # The author is not recorded in any form in this phase either (N5/N6).
-        assert "contact_bidx" not in EngageOutcome.__table__.columns
+        # Without engage_memory_enabled the contact is not keyed in any form.
+        assert settings.engage_memory_enabled or all(
+            row.contact_bidx is None for row in rows
+        )
 
 
 # ─────────────────────────── AC-3 metrics poller ───────────────────────────

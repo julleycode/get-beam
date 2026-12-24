@@ -353,6 +353,16 @@ async def delete_site(
             )
             deleted[table] = r.rowcount
 
+        # engage_contact_memory goes with the site row (FK CASCADE). Outcome rows
+        # survive it (FK SET NULL), so drop the one person-derived key they hold.
+        r = await db.execute(
+            sql_text(
+                "UPDATE engage_outcomes SET contact_bidx = NULL WHERE site_id = :sid"
+            ),
+            {"sid": site_id},
+        )
+        deleted["engage_outcomes_unlinked"] = r.rowcount
+
         # beam_identity_graph references the site via source_site_id.
         r = await db.execute(
             sql_text("DELETE FROM beam_identity_graph WHERE source_site_id = :sid"),

@@ -7,9 +7,13 @@ import structlog
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.dependencies import get_current_user
+from apps.api.config import settings
+from apps.api.dependencies import get_current_user, verify_site_access
 from apps.api.models.database import get_db
 from apps.api.models.user import User
+from apps.api.schemas.engage import EngageTrackRecordOut, PlaybookTrackRecordOut
+from apps.api.services.ai_reply import DRAFT_STRATEGIES
+from apps.api.services.engage_track_record import compute_track_record
 from apps.api.services.engagement_tracker import EngagementTracker
 from pydantic import BaseModel
 
@@ -66,3 +70,29 @@ async def track_engagement(
         draft_id=body.draft_id,
     )
     return TrackEngagementResponse(utm_tag=utm_tag)
+
+
+@router.get("/{site_id}/track-record", response_model=EngageTrackRecordOut)
+async def get_track_record(
+    site_id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> EngageTrackRecordOut:
+    """How each reply approach has performed for one of the caller's sites."""
+    await verify_site_access(db, site_id, user)
+    return EngageTrackRecordOut(
+        site_id=site_id,
+        capture_enabled=settings.engage_outcome_capture_enabled,
+        playbooks=[
+            PlaybookTrackRecordOut(
+                strategy=s.strategy,
+                label=DRAFT_STRATEGIES.get(s.strategy, {}).get("label", s.strategy),
+                sends=s.sends,
+                replies_back=s.replies_back,
+                positive_outcomes=s.positive_outcomes,
+                sample_size=s.sample_size,
+                positive_rate=s.positive_rate,
+            )
+            for s in await compute_track_record(db, site_id)
+        ],
+    )

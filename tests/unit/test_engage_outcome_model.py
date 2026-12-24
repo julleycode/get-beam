@@ -13,9 +13,8 @@ expensive to discover later:
   alembic, so a migration-only index is invisible there and every `ON CONFLICT`
   insert raises `InvalidColumnReferenceError` — which, behind a per-row except,
   looks like a healthy sweep writing nothing.
-- **No `contact_bidx`.** That column belongs to Phase 2, together with the
-  `blind_index()` helper and its erasure registration. Shipping it here would mean
-  un-erasable PII.
+- **`contact_bidx` is erasable.** It arrived in Phase 2 and may only exist while
+  the table is registered as an erasure target.
 """
 
 import pytest
@@ -42,8 +41,11 @@ def test_no_text_or_body_column_exists():
         assert "content" not in column.name
 
 
-def test_contact_bidx_is_not_present_in_this_phase():
-    assert "contact_bidx" not in _table().columns
+def test_contact_bidx_exists_only_as_an_erasable_nullable_column():
+    from apps.api.models.erasure_request import ERASURE_TARGETS
+
+    assert _table().columns["contact_bidx"].nullable, "erasure sets it NULL"
+    assert "engage_outcomes" in ERASURE_TARGETS
 
 
 def test_outcome_type_vocabulary_is_closed_and_check_constrained():

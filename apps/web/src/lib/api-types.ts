@@ -1112,6 +1112,24 @@ export interface EngagementROI {
   period_days: number;
 }
 
+export interface PlaybookTrackRecord {
+  strategy: string;
+  label: string;
+  sends: number;
+  replies_back: number;
+  positive_outcomes: number;
+  /** Distinct people, not events. */
+  sample_size: number;
+  /** null = nobody could be identified, which is not the same as 0. */
+  positive_rate: number | null;
+}
+
+export interface EngageTrackRecord {
+  site_id: string;
+  capture_enabled: boolean;
+  playbooks: PlaybookTrackRecord[];
+}
+
 export type BillingPlan = "free" | "pro" | "max";
 export type BillingInterval = "monthly" | "yearly";
 
