@@ -23,6 +23,8 @@ import pytest
 from apps.api.models.beam_identity import BeamIdentityNode
 from apps.api.models.visitor import Visitor
 
+pytestmark = pytest.mark.integration
+
 FP = "fp2_knowndevice99"
 # A caller IP is required — demo_identify returns early when it can't resolve
 # one, before the fingerprint lookup runs.
