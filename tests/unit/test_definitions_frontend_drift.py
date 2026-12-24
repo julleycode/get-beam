@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from apps.api import definitions
+from apps.api.definitions.metric_names import METRICS
 
 pytestmark = pytest.mark.unit
 
@@ -84,3 +85,23 @@ def test_recently_active_contacts_are_not_called_hot():
     files = [*sorted((_ROOT / "apps/api").rglob("*.py")), *_web_files()]
     assert _hits(r"\bHot(Imported)?Contact(sSummary)?\b|getHotImportedContacts", files) == []
     assert _hits(r"hot imported contact", files, re.IGNORECASE) == []
+
+
+def test_metric_labels_match_and_are_used():
+    ts = _MIRROR.read_text(encoding="utf-8")
+    match = re.search(r"^export const METRIC_LABELS = (\{.*?\}) as const;$", ts, re.M | re.S)
+    labels = json.loads(match.group(1))
+    assert labels == {key: METRICS[key]["label"] for key in labels}
+    # The trend chart draws the same numbers per day under the same names.
+    for name in ("visitors", "identified", "high_intent"):
+        assert labels[f"kpi.{name}"] == METRICS[f"trend.{name}"]["label"]
+
+    shown = {
+        "components/kpi-strip.tsx": ("kpi.visitors", "kpi.identified", "kpi.high_intent"),
+        "components/funnel-trend-chart.tsx": ("kpi.visitors", "kpi.identified", "kpi.high_intent"),
+        "app/dashboard/costs/page.tsx": ("costs.owned_coverage",),
+    }
+    for file, keys in shown.items():
+        source = (_WEB / file).read_text(encoding="utf-8")
+        for key in keys:
+            assert f'METRIC_LABELS["{key}"]' in source, (file, key)

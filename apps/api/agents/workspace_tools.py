@@ -25,7 +25,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents.prompt_safety import clean_text, sanitize_profiles
 from apps.api.agents.segmenter import build_visitor_profiles
 from apps.api.models.campaign import Campaign
-from apps.api.models.draft import Draft, DraftStatus
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.segment import Segment, SegmentMember
 from apps.api.models.site import Site
@@ -34,6 +33,7 @@ from apps.api.models.user import User
 from apps.api.models.visitor import Visitor
 from apps.api.services.content_reader import build_recent_content
 from apps.api.services.gemini_client import ToolSpec
+from apps.api.services.metrics import pending_drafts_count
 from apps.api.services.team import accessible_sites, get_membership_role
 
 _NO_ARGS = {"type": "object", "properties": {}}
@@ -275,14 +275,7 @@ def build_ask_tools(db: AsyncSession, user: User) -> list[ToolSpec]:
         }
 
     async def get_pending_drafts_count() -> dict:
-        pending = (
-            await db.execute(
-                select(func.count())
-                .select_from(Draft)
-                .where(Draft.user_id == user.id, Draft.status == DraftStatus.pending)
-            )
-        ).scalar() or 0
-        return {"pending_drafts": int(pending)}
+        return {"pending_drafts": await pending_drafts_count(db, user.id)}
 
     return [
         ToolSpec(

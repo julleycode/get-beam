@@ -14,6 +14,8 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
+from apps.api.definitions.metric_names import METRICS
+
 pytestmark = pytest.mark.integration
 
 
@@ -155,6 +157,25 @@ class TestCostSummary:
         assert cov["owned_calls"] == 2
         assert cov["paid_calls"] == 3
         assert cov["coverage_rate"] == pytest.approx(2 / 5, abs=1e-3)
+
+    @pytest.mark.asyncio
+    async def test_coverage_counts_lookups_not_visitors(self, test_client, test_db, cost_setup):
+        # One visitor, four more successful lookups: all four count, and the
+        # on-screen name says "lookups".
+        now = datetime.utcnow()
+        for provider in ("form_capture", "rb2b", "pdl", "pdl"):
+            row = _log(cost_setup["site_id"], provider, "identity", True, 0.0, now)
+            row.visitor_id = "v-one-person"
+            test_db.add(row)
+        await test_db.commit()
+
+        resp = await test_client.get(
+            f"/api/v1/costs/{cost_setup['site_id']}/summary?days=30",
+            headers=_auth(cost_setup["token"]),
+        )
+        cov = resp.json()["identity_coverage"]
+        assert (cov["owned_calls"], cov["paid_calls"]) == (2 + 1, 3 + 3)
+        assert "lookups" in METRICS["costs.owned_coverage"]["label"]
 
     @pytest.mark.asyncio
     async def test_non_admin_blocked(self, test_client, cost_setup):

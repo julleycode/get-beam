@@ -136,7 +136,7 @@ Details + evidence: `process/general-plans/backlog/repo-audit_REPORT_14-11-26.md
 ## Go-to-Market Repositioning Release (24-12-26, branch `claude/youthful-bohr-www3fs`)
 
 Built and tested, NOT deployed until its PR merges to `main`. Every feature flag defaults OFF.
-Alembic head: `@@HEAD@@`.
+Alembic head: `b3d9e6a2f174`.
 
 Beam's framing moves from "identify visitors" to "go-to-market agent": learn the company, write a
 plan, find and contact buyers, with a human approving every send.
@@ -149,6 +149,8 @@ plan, find and contact buyers, with a human approving every send.
 | Slack approval | Approve or reject a draft from Slack | `slack_approval_enabled` |
 | Inbound playbook | Company exclusion, CTA types, on-site greeting, accounts rollup, ad conversions/insights/lookalikes | one flag each in `config.py` |
 | Browser-capture review | An email a browser claims waits for the owner to confirm it | `browser_capture_review_enabled` |
+| Re-identify | Retries unresolved visitors on their best other IP; spends provider credits on every tracked site that has not opted out (API only, no toggle yet) | `auto_reidentify_enabled` |
+| Reply learning | Prefers reply strategies that measurably worked; per-contact counts; opt-in benchmark | `engage_outcome_learning_enabled`, `engage_memory_enabled`, `engage_benchmark_enabled` (all need `engage_outcome_capture_enabled`) |
 | Application form | `/apply` + admin waitlist view | none (page is live once deployed, nothing links to it yet) |
 
 Rules that came with it:
@@ -156,6 +158,8 @@ Rules that came with it:
 - **Tenant access:** use `verify_site_access(db, site_id, user, min_role=...)` for one site and
   `accessible_sites` for lists. `tests/integration/test_tenant_isolation_sweep.py` calls every
   site-scoped route as a stranger; a new route must pass it.
+- **One home per number and threshold:** `definitions/` for intent bands and status words,
+  `services/metrics.py` for headline counts. Do not write a second copy; tests scan for them.
 - **New tables need row-level security** in their migration. Supabase exposes tables without it to
   the public API key.
 - **`visitor_emails.server_verified`** is set only where the server proved the address. Never derive

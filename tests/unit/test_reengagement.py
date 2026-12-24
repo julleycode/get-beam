@@ -504,7 +504,7 @@ async def test_remind_skips_and_does_not_stamp_when_nothing_happened():
         [
             [("u1", "dana@acme.com", NOW - timedelta(days=10))],  # cohort
             [("site-1", "Acme")],  # their live sites
-            0,  # identified count
+            [],  # identified count per site
             0,  # new visitor count
         ]
     )
@@ -522,7 +522,7 @@ async def test_remind_stamps_only_after_a_real_send():
         [
             [("u1", "dana@acme.com", NOW - timedelta(days=10))],
             [("site-1", "Acme")],
-            13,
+            [("site-1", 13)],
             357,
             [],  # the UPDATE users ... stamp
         ]
@@ -548,7 +548,7 @@ async def test_remind_does_not_stamp_a_suppressed_recipient():
         [
             [("u1", "dana@acme.com", NOW - timedelta(days=10))],
             [("site-1", "Acme")],
-            5,
+            [("site-1", 5)],
             9,
         ]
     )

@@ -10,7 +10,6 @@ numbers. IP rate-limited to protect the Gemini free-tier quota.
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.services.team import accessible_sites
@@ -20,10 +19,10 @@ from apps.api.config import settings
 from apps.api.definitions.intent_bands import RESOLUTION_FLOOR
 from apps.api.dependencies import get_current_user, verify_site_access
 from apps.api.models.database import get_db
-from apps.api.models.draft import Draft, DraftStatus
 from apps.api.models.site import Site
 from apps.api.models.user import User
 from apps.api.services.gemini_client import GeminiError, gemini_agent_loop, gemini_generate
+from apps.api.services.metrics import pending_drafts_count
 from apps.api.services.rate_limiter import limiter
 
 logger = structlog.get_logger()
@@ -104,20 +103,14 @@ async def _seed_context(db: AsyncSession, user: User, site: Site | None) -> str:
             "WORKSPACE DATA: the user has no sites yet — first step is to create "
             "a site and install the Beam pixel from the onboarding flow."
         )
-    pending_drafts = (
-        await db.execute(
-            select(func.count())
-            .select_from(Draft)
-            .where(Draft.user_id == user.id, Draft.status == DraftStatus.pending)
-        )
-    ).scalar() or 0
+    pending_drafts = await pending_drafts_count(db, user.id)
     lines = [
         f'- Site "{clean_text(s.name, 80)}" ({clean_text(s.url, 120)}), '
         f"site_id={s.site_id}, pixel {'installed' if s.pixel_verified else 'NOT installed'}."
         for s in sites
     ]
     lines.append(
-        f"- Social reply drafts pending approval (all sites): {int(pending_drafts)}."
+        f"- Social reply drafts pending approval (all sites): {pending_drafts}."
     )
     return "WORKSPACE DATA (seed — use tools for detailed numbers):\n" + "\n".join(lines)
 
@@ -137,17 +130,11 @@ async def _build_context(db: AsyncSession, user: User, site: Site | None) -> str
         )
 
     # Drafts are per-user (not per-site) — count once.
-    pending_drafts = (
-        await db.execute(
-            select(func.count())
-            .select_from(Draft)
-            .where(Draft.user_id == user.id, Draft.status == DraftStatus.pending)
-        )
-    ).scalar() or 0
+    pending_drafts = await pending_drafts_count(db, user.id)
 
     lines = [await _site_line(db, s) for s in sites]
     lines.append(
-        f"- Social reply drafts pending approval (all sites): {int(pending_drafts)}."
+        f"- Social reply drafts pending approval (all sites): {pending_drafts}."
     )
     return "WORKSPACE DATA:\n" + "\n".join(lines)
 

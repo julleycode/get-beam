@@ -23,7 +23,6 @@ from apps.api.config import settings
 from apps.api.models.campaign import Campaign, CampaignTouchpoint
 from apps.api.models.database import async_session
 from apps.api.models.enrichment import EnrichmentProfile
-from apps.api.models.outcome import Conversion
 from apps.api.models.site import Site
 from apps.api.models.user import User
 from apps.api.models.visitor import IdentifiedVisitor
@@ -34,6 +33,7 @@ from apps.api.services.campaign_stats import (
 )
 from apps.api.services.email_sender import EmailSender
 from apps.api.services.identity_classification import is_emailable_identity
+from apps.api.services.metrics import ConversionSummary, conversion_summary_by_site
 
 logger = structlog.get_logger()
 
@@ -260,26 +260,15 @@ async def _site_week_stats(db, site_id: str, cutoff: datetime) -> DigestStats:
             .where(Campaign.site_id == site_id)
         )
     ).one()
-    conv_row = (
-        await db.execute(
-            select(
-                func.count(),
-                func.count().filter(Conversion.attribution == "campaign"),
-                func.coalesce(
-                    func.sum(Conversion.value_cents).filter(
-                        Conversion.attribution == "campaign"
-                    ),
-                    0,
-                ),
-            ).where(Conversion.site_id == site_id, Conversion.occurred_at >= cutoff)
-        )
-    ).one()
+    conv = (await conversion_summary_by_site(db, [site_id], since=cutoff)).get(
+        site_id, ConversionSummary()
+    )
     return DigestStats(
         sent=int(tp_row[0] or 0),
         clicked=int(tp_row[1] or 0),
-        conversions=int(conv_row[0] or 0),
-        attributed=int(conv_row[1] or 0),
-        attributed_revenue_cents=int(conv_row[2] or 0),
+        conversions=conv.conversions,
+        attributed=conv.attributed,
+        attributed_revenue_cents=conv.attributed_revenue_cents,
     )
 
 

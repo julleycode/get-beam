@@ -29,6 +29,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import settings
+from apps.api.definitions.predicates import identified_filter
 from apps.api.models.beam_identity import BeamIdentityNode
 from apps.api.models.site import Site
 from apps.api.models.visitor import IdentifiedVisitor, ResolutionLog, Visitor
@@ -557,7 +558,7 @@ class IdentityResolver(
                         # candidate-tier origin must not auto-copy "identified"
                         # forward — it falls through so this visitor runs its own
                         # waterfall instead of inheriting an unverified guess.
-                        Visitor.identity_status == "identified",
+                        identified_filter(),
                     )
                     .order_by(IdentifiedVisitor.resolved_at.desc())
                     .limit(1)

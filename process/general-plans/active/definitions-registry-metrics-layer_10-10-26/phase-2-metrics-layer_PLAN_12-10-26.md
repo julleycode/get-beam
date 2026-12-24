@@ -13,11 +13,11 @@ metadata:
 
 **Date:** 12-10-26
 **Complexity:** COMPLEX (phase of a phase program)
-**Status:** ⏳ PLANNED
+**Status:** 🧪 TESTING 24-12-26 (code done; founder check G2-12 and the review decision are open)
 **Program:** definitions-registry-metrics-layer
 **Umbrella plan:** process/general-plans/active/definitions-registry-metrics-layer_10-10-26/definitions-registry-metrics-layer-umbrella_PLAN_12-10-26.md
 **SPEC:** process/general-plans/active/definitions-registry-metrics-layer_10-10-26/definitions-registry-metrics-layer_SPEC_10-10-26.md
-**Phase status:** ⏳ PLANNED
+**Phase status:** 🧪 TESTING
 **Report destination:** process/general-plans/active/definitions-registry-metrics-layer_10-10-26/phase-2-metrics-layer_REPORT_12-10-26.md (flat in the program task folder)
 
 **TL;DR:** First freeze today's numbers in a test that passes on unmodified code — including the places where today's numbers already disagree with each other. Only then remove the real duplicate calculations and the hand-copied Overview query, and route every "identified" check through one predicate. The frozen test must still pass afterwards with no expected value edited. That is the proof that no number moved.
@@ -280,8 +280,8 @@ No schema, no flag, no API key change.
 
 ### Step A — Value snapshot FIRST (no product file may be edited before the Step A checkpoint commit exists)
 
-- [ ] A1. Run `git status --short -- apps/api tests apps/web/src`. **If it prints any line from other work, stop and report BLOCKED** — not only for Blast Radius files: the snapshot measures files this phase never edits (Entry Gate). Do not stash, checkout or reset. Re-anchor every edit target by function name. Note `git rev-parse HEAD` in the baseline REF as `PHASE2_BASE_SHA` (for the reader; no gate command reads it).
-- [ ] A2. Write `tests/integration/test_metrics_value_snapshot.py` (marker `integration`), with the fixture builder as a module-level helper (Phase 3 reuses it). The file holds three test functions. Each runs on a fresh schema (the `test_engine` fixture drops and recreates every table per test, `tests/conftest.py:81-139`): the main snapshot (A2–A4), the statement counts (A5), and the reminder count (A5b).
+- [x] A1. Run `git status --short -- apps/api tests apps/web/src`. **If it prints any line from other work, stop and report BLOCKED** — not only for Blast Radius files: the snapshot measures files this phase never edits (Entry Gate). Do not stash, checkout or reset. Re-anchor every edit target by function name. Note `git rev-parse HEAD` in the baseline REF as `PHASE2_BASE_SHA` (for the reader; no gate command reads it).
+- [x] A2. Write `tests/integration/test_metrics_value_snapshot.py` (marker `integration`), with the fixture builder as a module-level helper (Phase 3 reuses it). The file holds three test functions. Each runs on a fresh schema (the `test_engine` fixture drops and recreates every table per test, `tests/conftest.py:81-139`): the main snapshot (A2–A4), the statement counts (A5), and the reminder count (A5b).
 
   **Clock rules — no expected integer may depend on when the test runs.** Neither `freezegun` nor `time-machine` is installed, and adding a dependency is out of scope, so the fixture is clock-independent by construction:
 
@@ -359,7 +359,7 @@ No schema, no flag, no API key change.
   **S3 rows** (prefix `s3-`, user 2): `a` identified, 60, `NOW`, 2, `"enriched"`, `segmented` false, IV `rb2b`, `NOW`, `EnrichmentProfile` at 0.3 with `enriched_at` `NOW`; `b` candidate, 30, `D3`, 1, IV `rb2b`, `D3`; `c` anonymous, 30, `D3`, 1, `DE`. One goal and one campaign-attributed conversion at `D3`, 900 cents. One pending `Draft` for **user 2** with `visitor_id` = `s3-a`.
 
   **S4 rows** (prefix `s4-`, user 3): `a` identified, 30, `NOW`, 1, IV `rb2b`, `NOW`.
-- [ ] A3. Before the first run, write the **row-by-metric membership matrix** into the baseline REF and derive each expected integer from it by hand. A value that only matches "whatever the code printed" is not a baseline. Then assert **literal expected integers** for every value on these surfaces, calling the real code paths: `GET /api/v1/dashboard/overview` as user 1 (including the exact `outcomes` key set), `GET /api/v1/visitors/{site_id}/stats`, `compute_kpis`, `compute_timeseries` (every bucket), `_site_day_stats` (damping off and on) and `_site_actions`, `_site_week_stats`, `GET` outcomes report totals for `days=7` and `days=30`, `site_snapshot`, `get_identify_usage`, `check_identify_budget` (S1, S2, S4), the four pending-draft copies, `_measured_stats_note` (S1), and `_site_period_stats` (S1, with `NOW - 7 days` and with `NOW - 30 days`).
+- [x] A3. Before the first run, write the **row-by-metric membership matrix** into the baseline REF and derive each expected integer from it by hand. A value that only matches "whatever the code printed" is not a baseline. Then assert **literal expected integers** for every value on these surfaces, calling the real code paths: `GET /api/v1/dashboard/overview` as user 1 (including the exact `outcomes` key set), `GET /api/v1/visitors/{site_id}/stats`, `compute_kpis`, `compute_timeseries` (every bucket), `_site_day_stats` (damping off and on) and `_site_actions`, `_site_week_stats`, `GET` outcomes report totals for `days=7` and `days=30`, `site_snapshot`, `get_identify_usage`, `check_identify_budget` (S1, S2, S4), the four pending-draft copies, `_measured_stats_note` (S1), and `_site_period_stats` (S1, with `NOW - 7 days` and with `NOW - 30 days`).
 
   **Planner-derived expected values** — recomputed on 13-10-26 from the real filters after the rows above were fixed (`agent_visitor_filters.py:19-65`, `models/visitor.py:289-318`, `resolution_eligibility.py:45-81,148-170`, `visitors_helpers.py:157-239`, `kpi.py:42-98`, `timeseries.py:20-87`, `daily_digest.py:224-301`, `outcome_digest.py:245-283`, `outcomes.py:220-245`, `usage_limits.py:92-138`). The executor re-derives every one in the matrix. **If the matrix, this table and the G2-0 run do not all agree, stop and return to PLAN — do not pick one.**
 
@@ -380,29 +380,29 @@ No schema, no flag, no API key change.
   | `_site_period_stats`, S1 | `.conversions` is 2 with `NOW - 7 days` and 3 with `NOW - 30 days` |
   | Pending drafts | user 1: 2, from each of the four copies. User 2: 1 |
   | `site_snapshot`, S1 | total visitors 24, identified 9, enriched 2, ready to identify 9, enriched-unsegmented 1, segments 0, campaigns: draft 0, active 1, completed 0 |
-- [ ] A4. Cross-surface assertions inside the same test, each of which is **true on today's code**:
+- [x] A4. Cross-surface assertions inside the same test, each of which is **true on today's code**:
   - Overview per-site numbers equal the per-site stats endpoint for every field **except `candidates`** (X-1): `/stats` candidates is asserted to be literally 0 and the Overview's the real count (AC-7);
   - the trend chart's **latest bucket** `identified` (2) equals the number of fixture rows identified with `last_seen` today (`r3`, `r9`) — SPEC AC-7 says "latest bucket", not the sum;
   - `kpi.identified` (10) equals `sum(trend buckets)` (9) `+ 1`, the `1` being `r4b` (X-2);
   - digest versus meter where window and population coincide: `get_identify_usage(db, S2)` equals `_site_day_stats(db, S2, T0).identified` (both 1 — S2 has no agent-origin row and the cutoff is the meter's own day start). This compares two functions that exist today, and **it is never edited after the checkpoint**. The post-refactor statement — equal `(since, population)` gives equal counts from `identified_since_by_site` — is not added here; it lives in `tests/integration/test_metrics_shared_functions.py`, written at Step D (D1).
-- [ ] A5. Statement counts, as a **second test function with its own fixture**: user P owns one site, user Q owns three; no team sharing; no BYOK keys. With a `before_cursor_execute` listener on the test engine: (i) `GET /dashboard/overview` as P issues the same number of statements as the same request as Q; (ii) `_compute_visitor_stat_counts` issues exactly four. Both hold on the unmodified tree and must keep holding. Stated limit: `get_overview` runs one BYOK query per **distinct owner** among the accessible sites (`routers/dashboard.py:91-92`), so the count grows by one for each additional owner when sites are shared through a team. That is today's behaviour and this phase does not change it; each request in this test has exactly one owner, so the number is fixed.
-- [ ] A5b. Reminder count, as a **third test function with its own fixture** — the before/after proof for the copy in `services/reengagement.py:_stage_remind`. It reads no clock: `_stage_remind` takes `now` as an argument, so the test uses one fixed timezone-aware instant `FIXED` (any constant) and derives everything from it. One user: real-looking email, active, not admin, `last_active_at = FIXED - 10 days`, `last_reengagement_sent_at` NULL (both `User` columns are timezone-aware, `models/user.py:73-82`; the visitor tables are naive UTC, so rows there use the naive form of the same instants). Two sites of that user with `pixel_verified` and `tracking_enabled` true. `IdentifiedVisitor` rows resolved at `FIXED - 3 days`: two on the first site, one on the second; plus one at `FIXED - 31 days`. `Visitor` rows on the first site: two with `first_seen = FIXED - 3 days`, one with `first_seen = FIXED - 31 days`. `monkeypatch` `settings.reengagement_remind_after_days` to 7, and wrap `reengagement._reminder_email` so its arguments are recorded while the real function still runs. Call `await reengagement._stage_remind(db, sender, FIXED)` with a fake sender whose `send(**kw)` returns `{"ok": True}` (shape precedent: `_Sender`, `tests/unit/test_reengagement.py:481-496`). Assert: it returns 1, the recorded `identified_count` is **3** and `new_visitor_count` is **2**.
-- [ ] A6. **Gate G2-0: run the snapshot file on the unmodified tree. All three tests must pass.** Record the expected values, the membership matrix and `PHASE2_BASE_SHA` in `phase-2-value-snapshot-baseline_REF_12-10-26.md`.
-- [ ] A6b. Write `harness/phase-2/risk-gate.json` (manual-first; schema from `vc-risk-evidence-pack`; `riskLevel` `"medium"`; risk class billing/credits by effect; approver = the founder) — **before any product edit**. It records the risk before the work, not after.
-- [ ] A7. **Stage boundary — the executor stops here** and reports "Step A green, ready for the checkpoint commit". Sub-agents are read-only on git. The orchestrator spawns `vc-git-manager` for two commits, in this order:
+- [x] A5. Statement counts, as a **second test function with its own fixture**: user P owns one site, user Q owns three; no team sharing; no BYOK keys. With a `before_cursor_execute` listener on the test engine: (i) `GET /dashboard/overview` as P issues the same number of statements as the same request as Q; (ii) `_compute_visitor_stat_counts` issues exactly four. Both hold on the unmodified tree and must keep holding. Stated limit: `get_overview` runs one BYOK query per **distinct owner** among the accessible sites (`routers/dashboard.py:91-92`), so the count grows by one for each additional owner when sites are shared through a team. That is today's behaviour and this phase does not change it; each request in this test has exactly one owner, so the number is fixed.
+- [x] A5b. Reminder count, as a **third test function with its own fixture** — the before/after proof for the copy in `services/reengagement.py:_stage_remind`. It reads no clock: `_stage_remind` takes `now` as an argument, so the test uses one fixed timezone-aware instant `FIXED` (any constant) and derives everything from it. One user: real-looking email, active, not admin, `last_active_at = FIXED - 10 days`, `last_reengagement_sent_at` NULL (both `User` columns are timezone-aware, `models/user.py:73-82`; the visitor tables are naive UTC, so rows there use the naive form of the same instants). Two sites of that user with `pixel_verified` and `tracking_enabled` true. `IdentifiedVisitor` rows resolved at `FIXED - 3 days`: two on the first site, one on the second; plus one at `FIXED - 31 days`. `Visitor` rows on the first site: two with `first_seen = FIXED - 3 days`, one with `first_seen = FIXED - 31 days`. `monkeypatch` `settings.reengagement_remind_after_days` to 7, and wrap `reengagement._reminder_email` so its arguments are recorded while the real function still runs. Call `await reengagement._stage_remind(db, sender, FIXED)` with a fake sender whose `send(**kw)` returns `{"ok": True}` (shape precedent: `_Sender`, `tests/unit/test_reengagement.py:481-496`). Assert: it returns 1, the recorded `identified_count` is **3** and `new_visitor_count` is **2**.
+- [x] A6. **Gate G2-0: run the snapshot file on the unmodified tree. All three tests must pass.** Record the expected values, the membership matrix and `PHASE2_BASE_SHA` in `phase-2-value-snapshot-baseline_REF_12-10-26.md`.
+- [x] A6b. Write `harness/phase-2/risk-gate.json` (manual-first; schema from `vc-risk-evidence-pack`; `riskLevel` `"medium"`; risk class billing/credits by effect; approver = the founder) — **before any product edit**. It records the risk before the work, not after.
+- [x] A7. **Stage boundary — the executor stops here** and reports "Step A green, ready for the checkpoint commit". Sub-agents are read-only on git. The orchestrator spawns `vc-git-manager` for two commits, in this order:
   1. **the checkpoint commit: `tests/integration/test_metrics_value_snapshot.py` and nothing else** (an execution-side commit);
   2. a separate process commit holding the baseline REF and `harness/phase-2/risk-gate.json` (the umbrella keeps process commits apart from execution commits).
 
   **No hash is recorded anywhere.** G2-11 and G2-13 find the checkpoint from git: it is the commit that added the snapshot file, and its parent is the Phase 2 base. That only works if commit 1 holds that one file. The orchestrator starts the second execute pass (Steps B–E) only after both commits exist.
-- [ ] A8. If G2-0 cannot be made green because current code disagrees with itself in a way **not** already listed as X-1, X-2 or X-3, or disagrees with the planner-derived table in A3, stop: record the disagreement, return to PLAN. Do not "fix" it inside this phase and do not change an expected value to match.
+- [x] A8. If G2-0 cannot be made green because current code disagrees with itself in a way **not** already listed as X-1, X-2 or X-3, or disagrees with the planner-derived table in A3, stop: record the disagreement, return to PLAN. Do not "fix" it inside this phase and do not change an expected value to match.
 
 ### Step B — Shared predicate routing
 
-- [ ] B1. `services/kpi.py` and `services/timeseries.py` per D-4, including `enriched_filter()` at `kpi.py:61`.
-- [ ] B2. `routers/visitors_helpers.py:179,186,189,194`, `services/identity_resolver.py:487`, `agents/campaign_planner.py:146` per D-4.
-- [ ] B3. Run G2-1 (snapshot) and G2-4. Green.
-- [ ] B4. Write `apps/api/definitions/metric_names.py` per D-5.
-- [ ] B5. Write `tests/unit/test_metrics_single_definition.py` (marker `unit`; first import `import apps.api.main  # noqa: F401`). Scans (a), (a2) and (d) share one helper: it walks `apps/api/**/*.py` (excluding `migrations/` and `data/`), attributes every hit to its outermost enclosing function as `file:function` (`Class.method` for a method; a closure counts under the function that contains it), and returns a map of `file:function` → hit count. Each scan then asserts that this map **equals** its expected map exactly. So an unlisted hit fails, a wrong count fails, and an expected entry that matches nothing (a stale entry) fails.
+- [x] B1. `services/kpi.py` and `services/timeseries.py` per D-4, including `enriched_filter()` at `kpi.py:61`.
+- [x] B2. `routers/visitors_helpers.py:179,186,189,194`, `services/identity_resolver.py:487`, `agents/campaign_planner.py:146` per D-4.
+- [x] B3. Run G2-1 (snapshot) and G2-4. Green.
+- [x] B4. Write `apps/api/definitions/metric_names.py` per D-5.
+- [x] B5. Write `tests/unit/test_metrics_single_definition.py` (marker `unit`; first import `import apps.api.main  # noqa: F401`). Scans (a), (a2) and (d) share one helper: it walks `apps/api/**/*.py` (excluding `migrations/` and `data/`), attributes every hit to its outermost enclosing function as `file:function` (`Class.method` for a method; a closure counts under the function that contains it), and returns a map of `file:function` → hit count. Each scan then asserts that this map **equals** its expected map exactly. So an unlisted hit fails, a wrong count fails, and an expected entry that matches nothing (a stale entry) fails.
   - (a) *identified*: an `==` or `!=` comparison between an `identity_status` attribute and the literal `"identified"`, outside `definitions/` and `services/identity_classification.py`. **Expected map: empty.** Red on the unmodified tree with 8 hits in 5 functions: `routers/dashboard.py:get_overview` 1, `routers/visitors_helpers.py:_compute_visitor_stat_counts` 1, `services/identity_resolver.py:IdentityResolver._check_prior_signals` 1, `services/kpi.py:compute_kpis` 3, `services/timeseries.py:compute_timeseries` 2. Green after C2 (the `get_overview` hit goes with the query). The rule matches the literal `"identified"` only, so the state-machine branches on other status values need no allow-list;
   - (a2) *enriched*: an `==` comparison between an `enrichment_status` attribute and the literal `"enriched"`, outside `definitions/`. **Expected map, exactly:** `routers/segments.py:trigger_segmentation` 1, `tasks/segmentation_tasks.py:_check_triggers` 1, `tasks/segmentation_tasks.py:_run_segmentation_for_site` 1, `services/segmentation_trigger.py:check_and_trigger_segmentation` 1 — the four residual sites (D-4). Red on the unmodified tree with five more hits: `get_overview` 2, `_compute_visitor_stat_counts` 2, `compute_kpis` 1. Green after C2;
   - (b) every `metric_names` entry's `"module:function"` resolves; entries with a `tool` field resolve to the builder and the tool name is found in that builder's source;
@@ -414,27 +414,27 @@ No schema, no flag, no API key change.
 
 ### Step C — Overview family batched query
 
-- [ ] C1. Add `compute_visitor_stat_counts_by_site` to `routers/visitors_helpers.py`; reduce `_compute_visitor_stat_counts` to a wrapper (D-3). Re-shape the mock in `tests/unit/test_candidate_call_sites.py:118-128` (result shape only; assertions unchanged).
-- [ ] C2. `routers/dashboard.py`: replace `:95-155` with one call; remove `:82-85`; update the docstring (`:61-72`) so the fixed-query-count claim stays true and the "MUST stay identical" sentence says why it now is.
-- [ ] C3. Run G2-1, G2-4, G2-5. Green, including the A5 query counts. In G2-3, scans (a) and (a2) are now green; (d) is still red until D5.
+- [x] C1. Add `compute_visitor_stat_counts_by_site` to `routers/visitors_helpers.py`; reduce `_compute_visitor_stat_counts` to a wrapper (D-3). Re-shape the mock in `tests/unit/test_candidate_call_sites.py:118-128` (result shape only; assertions unchanged).
+- [x] C2. `routers/dashboard.py`: replace `:95-155` with one call; remove `:82-85`; update the docstring (`:61-72`) so the fixed-query-count claim stays true and the "MUST stay identical" sentence says why it now is.
+- [x] C3. Run G2-1, G2-4, G2-5. Green, including the A5 query counts. In G2-3, scans (a) and (a2) are now green; (d) is still red until D5.
 
 ### Step D — Shared value functions
 
-- [ ] D1. Create `services/metrics.py` per D-1 and D-2. Then write `tests/integration/test_metrics_shared_functions.py` (marker `integration`; a **new file**, so the snapshot file is never edited after its checkpoint — G2-13). Explicit timestamps only, by the clock rules of A2. Three cases:
+- [x] D1. Create `services/metrics.py` per D-1 and D-2. Then write `tests/integration/test_metrics_shared_functions.py` (marker `integration`; a **new file**, so the snapshot file is never edited after its checkpoint — G2-13). Explicit timestamps only, by the clock rules of A2. Three cases:
   - (i) **AC-15's proof.** On a site that has one agent-origin `IdentifiedVisitor` row and one ordinary row, both resolved after one fixed `since`: `identified_since_by_site(…, since=since, population="exclude_agent_origin")` gives 1 and `population="all_resolved"` gives 2; and the two callers agree with the shared function when given the same inputs — `_site_day_stats(db, site, since).identified` equals the first, and `get_identify_usage(db, site)` equals the `all_resolved` result for `since` = today's UTC start. Equal `(since, population)` gives equal counts; a swapped population fails;
   - (ii) the sum of the `all_resolved` map over two sites equals a direct `count(*)` with `site_id IN (…)` and the same `since` (the shape `reengagement.py` had);
   - (iii) `conversion_summary_by_site`'s `conversions` for one site equals the number of `Conversion.id` rows selected with the same `site_id` and `since` (the shape the planner note and the benchmark had).
-- [ ] D2. `usage_limits.py:92-101`: `get_identify_usage` delegates through new `identify_usage_by_site(db, site_ids)`, which calls `identified_since_by_site` with `since` = today's UTC start and `population=budget_population()`, and returns 0 for a site missing from the map. `routers/dashboard.py:157-168` calls `identify_usage_by_site`; remove the now-dead `today` at `:93`.
-- [ ] D3. `services/daily_digest.py:277-287` calls `identified_since_by_site` with its own `cutoff` and `exclude_agent_origin`.
-- [ ] D4. Conversion summary: `routers/dashboard.py:177-203`, `routers/outcomes.py:222-245`, `services/outcome_digest.py:263-283` call `conversion_summary_by_site`; each reader defaults a missing site to zeros, and the Overview keeps omitting zero-conversion sites from `outcomes`. Remove the function-local imports at `dashboard.py:173-175` if no longer needed.
-- [ ] D4b. Before editing either file, read `tests/unit/test_campaign_benchmark.py`: it asserts on the **source text** of `campaign_benchmark.py` (`:221-228`) and of `routers/outcomes.py` (`:181-197`, including that `conv_rows` and `func.count(func.distinct(Conversion.visitor_id))` are still there — both are outside this phase's region of `outcomes.py`). Then: `agents/campaign_planner.py:203-211` and `services/campaign_benchmark.py:186-193` take their conversion count from `conversion_summary_by_site(db, [site_id], since=cutoff)` (a site missing from the map is 0). Remove an import only if nothing else in the file uses it.
-- [ ] D4c. `services/reengagement.py:323-335`: `identified_count = sum(identified_since_by_site(db, site_ids, since=since, population="all_resolved").values())`. The `new_visitor_count` query below it is not touched. Re-shape the three scripted results in `tests/unit/test_reengagement.py` (`:507`, `:525`, `:551`) as listed in Blast Radius; change no assertion.
-- [ ] D5. Pending drafts: `routers/ai.py:105-111`, `:138-144`, `agents/workspace_tools.py:277-284`, `services/daily_digest.py:314-320` call `pending_drafts_count`. Do not touch `workspace_tools.py:228-275`.
-- [ ] D6. Run G2-1, G2-2 (the `test_metrics_shared_functions.py` half; the isolation file does not exist until E1), G2-3, G2-4, G2-6. Green — G2-3 fully, scan (d) included.
+- [x] D2. `usage_limits.py:92-101`: `get_identify_usage` delegates through new `identify_usage_by_site(db, site_ids)`, which calls `identified_since_by_site` with `since` = today's UTC start and `population=budget_population()`, and returns 0 for a site missing from the map. `routers/dashboard.py:157-168` calls `identify_usage_by_site`; remove the now-dead `today` at `:93`.
+- [x] D3. `services/daily_digest.py:277-287` calls `identified_since_by_site` with its own `cutoff` and `exclude_agent_origin`.
+- [x] D4. Conversion summary: `routers/dashboard.py:177-203`, `routers/outcomes.py:222-245`, `services/outcome_digest.py:263-283` call `conversion_summary_by_site`; each reader defaults a missing site to zeros, and the Overview keeps omitting zero-conversion sites from `outcomes`. Remove the function-local imports at `dashboard.py:173-175` if no longer needed.
+- [x] D4b. Before editing either file, read `tests/unit/test_campaign_benchmark.py`: it asserts on the **source text** of `campaign_benchmark.py` (`:221-228`) and of `routers/outcomes.py` (`:181-197`, including that `conv_rows` and `func.count(func.distinct(Conversion.visitor_id))` are still there — both are outside this phase's region of `outcomes.py`). Then: `agents/campaign_planner.py:203-211` and `services/campaign_benchmark.py:186-193` take their conversion count from `conversion_summary_by_site(db, [site_id], since=cutoff)` (a site missing from the map is 0). Remove an import only if nothing else in the file uses it.
+- [x] D4c. `services/reengagement.py:323-335`: `identified_count = sum(identified_since_by_site(db, site_ids, since=since, population="all_resolved").values())`. The `new_visitor_count` query below it is not touched. Re-shape the three scripted results in `tests/unit/test_reengagement.py` (`:507`, `:525`, `:551`) as listed in Blast Radius; change no assertion.
+- [x] D5. Pending drafts: `routers/ai.py:105-111`, `:138-144`, `agents/workspace_tools.py:277-284`, `services/daily_digest.py:314-320` call `pending_drafts_count`. Do not touch `workspace_tools.py:228-275`.
+- [x] D6. Run G2-1, G2-2 (the `test_metrics_shared_functions.py` half; the isolation file does not exist until E1), G2-3, G2-4, G2-6. Green — G2-3 fully, scan (d) included.
 
 ### Step E — Tenant isolation, labels, close
 
-- [ ] E1. Write `tests/integration/test_metrics_tenant_isolation.py`. **Both tenants hold distinct, non-zero values for every shared metric** (a test where the other tenant is empty passes vacuously). Cases:
+- [x] E1. Write `tests/integration/test_metrics_tenant_isolation.py`. **Both tenants hold distinct, non-zero values for every shared metric** (a test where the other tenant is empty passes vacuously). Cases:
   - each site-scoped function called with only site A's id returns A's exact value and no entry for site B; an empty list returns an empty map and issues no statement;
   - **user isolation:** `pending_drafts_count(db, user_A.id)` returns A's count while user B holds a different non-zero count, and the reverse;
   - **HTTP, as user B (an ordinary, non-admin user) asking about user A's site.** Routes as read from the router decorators on 13-10-26 (the inner-loop RESEARCH step re-reads them), with the expected status for each:
@@ -453,12 +453,12 @@ No schema, no flag, no API key change.
     In every 404 and 403 case the body contains none of site A's counts.
   - **the assistant's tools** (called directly from `build_ask_tools(db, user_B)`, not through `/ai/ask`): the site-stats tool and `get_recent_visitors` given site A's id return the "site not found" data shape (`agents/workspace_tools.py:90-108`, `:231-233`), never counts;
   - a team-member case (site shared through `accessible_sites`) still sees the shared site.
-- [ ] E2. Frontend labels: `kpi-strip.tsx`, `funnel-trend-chart.tsx`, `costs/page.tsx`, the `METRIC_LABELS` block in `definitions.ts`, and one appended test in `test_definitions_frontend_drift.py` pairing the labels with `metric_names.py`.
-- [ ] E3. Extend `tests/integration/test_costs.py`: one visitor with several provider calls; assert the count is of calls and the label source says so (AC-14).
-- [ ] E4. Write the two backlog notes: the assistant's `get_recent_visitors` population; and `metrics-layer-known-exceptions_NOTE_13-10-26.md` covering X-1 (`/stats` candidates always 0 — the fix is a one-line value change to a user-visible endpoint and needs the founder), X-2 (the KPI window edge), X-3 (the two unfiltered counts), and the four *enriched* call sites no phase routes (`routers/segments.py:77`, `tasks/segmentation_tasks.py:42,62`, `services/segmentation_trigger.py:65`). It no longer lists any D-1b exception: all three are routed.
-- [ ] E5. Run G2-1 to G2-13. Compare full lanes with the Phase 1 closing baseline.
+- [x] E2. Frontend labels: `kpi-strip.tsx`, `funnel-trend-chart.tsx`, `costs/page.tsx`, the `METRIC_LABELS` block in `definitions.ts`, and one appended test in `test_definitions_frontend_drift.py` pairing the labels with `metric_names.py`.
+- [x] E3. Extend `tests/integration/test_costs.py`: one visitor with several provider calls; assert the count is of calls and the label source says so (AC-14).
+- [x] E4. Write the two backlog notes: the assistant's `get_recent_visitors` population; and `metrics-layer-known-exceptions_NOTE_13-10-26.md` covering X-1 (`/stats` candidates always 0 — the fix is a one-line value change to a user-visible endpoint and needs the founder), X-2 (the KPI window edge), X-3 (the two unfiltered counts), and the four *enriched* call sites no phase routes (`routers/segments.py:77`, `tasks/segmentation_tasks.py:42,62`, `services/segmentation_trigger.py:65`). It no longer lists any D-1b exception: all three are routed.
+- [x] E5. Run G2-1 to G2-13. Compare full lanes with the Phase 1 closing baseline.
 - [ ] E6. Complete the reduced evidence pack in `harness/phase-2/` (`context-snippets.json`, `verification.json`; `risk-gate.json` exists since A6b). Run `node .claude/skills/vc-risk-evidence-pack/scripts/validate-risk-artifacts.mjs process/general-plans/active/definitions-registry-metrics-layer_10-10-26/harness/phase-2`. Present `review-decision.json` to the founder; an agent never fills it in. **Do not report the phase verified until the founder's decision is recorded; if it is missing, say so explicitly** — the phase is then 🧪 TESTING, not ✅ VERIFIED.
-- [ ] E7. Phase report with `## Forward Preview` for Phase 3: final names and signatures of `identified_since_by_site`, `identify_usage_by_site`, `budget_population`, the snapshot fixture builder's import path, and the post-Phase-2 line anchors of `usage_limits.py`, `dashboard.py`, `visitors_helpers.py`, `identity_resolver.py`. Report "ready to commit" and stop.
+- [x] E7. Phase report with `## Forward Preview` for Phase 3: final names and signatures of `identified_since_by_site`, `identify_usage_by_site`, `budget_population`, the snapshot fixture builder's import path, and the post-Phase-2 line anchors of `usage_limits.py`, `dashboard.py`, `visitors_helpers.py`, `identity_resolver.py`. Report "ready to commit" and stop.
 
 ---
 
@@ -579,6 +579,27 @@ git diff --exit-code "$(git log --diff-filter=A --format=%H -1 -- tests/integrat
 
 ---
 
+## Execution Record (24-12-26)
+
+Commits: `caec896` snapshot alone, `072be37` baseline REF and risk gate, `5b6af8d` refactor. Expected values unedited.
+
+Deviations:
+
+- **X-4, a fourth disagreement.** After this plan was written, `ddf5f66` made only the budget meter skip `browser_capture` rows. To keep every number, `identified_since_by_site` takes a third population, `exclude_browser_claims`; `budget_population()` returns that one, and the Overview passes `all_resolved`. `identify_usage_by_site` therefore takes `population` as an argument.
+- **Labels say "(all sources)", not "(30d, all sources)".** The KPI strip also has a Lifetime period, so a fixed "30d" would be false there. The period switch sits beside the numbers.
+- **Scan map re-anchored.** Newer code adds hits that are not copies: `services/account_rollup.py:_rollup` (per company) and three single-draft updates in `services/draft_approval.py` (`_auto_reject_siblings` moved there). The 13 routed copies matched the plan exactly.
+- **BYOK needs five keys, not six**, since Proxycurl was removed.
+
+Forward Preview for Phase 3:
+
+- `services/metrics.py`: `identified_since_by_site(db, site_ids, *, since, population) -> dict[str, int]`
+- `services/usage_limits.py`: `get_identify_usage` `:93`, `identify_usage_by_site(db, site_ids, *, population)` `:99`, `budget_population()` `:108`, `check_identify_budget` `:141`
+- `routers/dashboard.py`: usage map `:92`, per-site loop from `:107`. The Overview does not read `budget_population()` yet (X-4), so Phase 3 has to route it.
+- `routers/visitors_helpers.py`: `compute_visitor_stat_counts_by_site` `:174`; `services/identity_resolver.py`: `identified_filter()` `:535`
+- Fixture: `tests.integration.test_metrics_value_snapshot` exports `seed_metrics_fixture`, `fixture_instants`, `clock_guard`, `pin_settings`
+
+---
+
 ## Phase Loop Progress
 
 Orchestrator reads this before deciding which subagent to spawn next. The canonical 7-step inner loop `R → I → P → PVL → E → EVL → UP` SKIPS SPEC.
@@ -587,7 +608,7 @@ Orchestrator reads this before deciding which subagent to spawn next. The canoni
 - [ ] 2. INNOVATE — innovate-agent: approach confirmed against the Decision Summary (Axis 2)
 - [ ] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated; Inner Loop Refresh Note if sections changed (or "n/a — research clean")
 - [ ] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md`
-- [ ] 5. EXECUTE — two passes: Step A green, then the orchestrator's test-only commit, then Steps B–E; per-step gates green
+- [x] 5. EXECUTE — two passes: Step A green, then the orchestrator's test-only commit, then Steps B–E; per-step gates green
 - [ ] 6. EVL — vc-tester re-runs the contract gates independently, including G2-13; EVL HANDOFF SUMMARY written
 - [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done
 

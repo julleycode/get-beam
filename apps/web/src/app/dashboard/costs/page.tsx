@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { METRIC_LABELS } from "@/lib/definitions";
 import { StatGridSkeleton } from "@/components/skeletons";
 import { ErrorBanner } from "@/components/error-banner";
 import { SiteSelector } from "@/components/site-selector";
@@ -112,15 +113,15 @@ export default function CostsPage() {
           <div className="grid gap-4 md:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Owned coverage</CardDescription>
+                <CardDescription>{METRIC_LABELS["costs.owned_coverage"]}</CardDescription>
                 <CardTitle className="text-3xl text-success">
                   {coveragePct}%
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-xs text-muted-foreground">
-                  {coverage?.owned_calls ?? 0} free from your data ·{" "}
-                  {coverage?.paid_calls ?? 0} paid
+                  {coverage?.owned_calls ?? 0} lookups free from your data ·{" "}
+                  {coverage?.paid_calls ?? 0} paid lookups
                 </p>
               </CardContent>
             </Card>

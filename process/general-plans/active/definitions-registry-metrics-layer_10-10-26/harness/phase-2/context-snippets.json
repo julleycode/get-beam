@@ -1,0 +1,29 @@
+{
+  "task": "Metrics layer phase 2: one calculation per headline number",
+  "snippets": [
+    {
+      "file": "apps/api/services/metrics.py",
+      "why": "The three shared counts and the three populations"
+    },
+    {
+      "file": "apps/api/services/usage_limits.py",
+      "symbols": [
+        "get_identify_usage",
+        "identify_usage_by_site",
+        "budget_population"
+      ],
+      "why": "The meter that allows or blocks paid lookups; budget_population() is the one place that says what it counts"
+    },
+    {
+      "file": "apps/api/routers/visitors_helpers.py",
+      "symbols": [
+        "compute_visitor_stat_counts_by_site"
+      ],
+      "why": "One batched query behind the Overview and the per-site stats"
+    },
+    {
+      "file": "tests/integration/test_metrics_value_snapshot.py",
+      "why": "Values frozen on unmodified code, unedited since commit caec896"
+    }
+  ]
+}
