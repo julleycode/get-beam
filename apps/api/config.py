@@ -1663,6 +1663,16 @@ class Settings(BaseSettings):
     # Timeout for the single outbound fetch of the customer's site.
     site_analysis_fetch_timeout_seconds: int = 10
 
+    # ─── Go-to-market plan ───
+    # Plan built from the confirmed site profile, plus product context in campaign
+    # drafts. Needs site_analysis_enabled (the profile comes from there) and
+    # migration d9b4e7a2c615.
+    gtm_plan_enabled: bool = False
+    gtm_plan_daily_budget: int = 5
+    # Lets owners turn uploaded contacts into a cold email campaign. The Gmail-only
+    # and postal-address send rules apply whether or not this is on.
+    cold_outbound_enabled: bool = False
+
     # ─── ICP-fit scoring ───
     # Deterministic 0-100 scoring of a visitor against the site's REVIEWED
     # `sites.site_profile` ICP. Gates ONLY the aggregation second pass

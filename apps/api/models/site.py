@@ -159,5 +159,10 @@ class Site(Base):
     # one writer: the analysis task. PUT never stamps it. NULL on a
     # user-authored profile with no analysis behind it.
     site_profile_analyzed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Go-to-market plan built from the CONFIRMED profile, then edited by the owner.
+    gtm_plan: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    gtm_plan_generated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Shown in the footer of cold outbound email; NULL blocks cold sends.
+    postal_address: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())

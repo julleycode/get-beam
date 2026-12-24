@@ -15,6 +15,8 @@ class UserOut(BaseModel):
     full_name: str | None
     is_active: bool
     is_admin: bool = False
+    # Deployment switch, not a user attribute: tells the dashboard to show Strategy.
+    strategy_enabled: bool = False
 
     model_config = {"from_attributes": True}
 

@@ -135,6 +135,8 @@ export default function CampaignsPage() {
         if (s.skipped_already_sent) parts.push(`${s.skipped_already_sent} already sent`);
         if (s.skipped_no_email) parts.push(`${s.skipped_no_email} without email`);
         if (s.throttled) parts.push(`${s.throttled} deferred by hourly cap (send again later)`);
+        if (s.held_needs_gmail)
+          parts.push(`${s.held_needs_gmail} waiting (reconnect Gmail, then start again)`);
         if (s.failed) parts.push(`${s.failed} failed`);
         setSendResult(`"${campaignName}": ${parts.join(", ")} (audience ${s.total_audience}).`);
       } else {

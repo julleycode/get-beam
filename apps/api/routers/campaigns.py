@@ -51,12 +51,22 @@ from apps.api.services.phantommm_client import (
     PhantommmError,
     PhantommmNotConfigured,
 )
+from apps.api.services.cold_outreach import blocker_for_segment, is_cold_segment
 from apps.api.services.pii import mask_email
 from apps.api.services.suppression import is_email_suppressed
 from apps.api.services import slack_notifier
 
 router = APIRouter()
 logger = structlog.get_logger()
+
+def _audience_finished(summary: dict) -> bool:
+    """True when nobody was left for a later run (hourly cap, or Gmail disconnected)."""
+    return (
+        summary["sent"] > 0
+        and summary["throttled"] == 0
+        and summary["held_needs_gmail"] == 0
+    )
+
 
 VALID_TRANSITIONS: dict[str, list[str]] = {
     "draft": ["approved"],
@@ -108,11 +118,14 @@ async def create_campaign_from_segment(
     if not segment:
         raise HTTPException(status_code=404, detail="Segment not found")
 
-    # Get visitor profiles in this segment
-    members_result = await db.execute(
-        select(SegmentMember.visitor_id).where(SegmentMember.segment_id == segment.id)
-    )
-    visitor_ids = [row[0] for row in members_result.all()]
+    # Get visitor profiles in this segment. A cold audience has nothing to profile
+    # (name and email only), so its contacts never reach the model.
+    visitor_ids: list[str] = []
+    if not is_cold_segment(segment):
+        members_result = await db.execute(
+            select(SegmentMember.visitor_id).where(SegmentMember.segment_id == segment.id)
+        )
+        visitor_ids = [row[0] for row in members_result.all()]
 
     # Company exclusion list: planner input never sees excluded visitors.
     if settings.company_exclusion_enabled and visitor_ids:
@@ -703,6 +716,9 @@ async def start_campaign(
             raise HTTPException(status_code=400, detail="Campaign has no email touchpoint to send")
         if campaign.segment_id is None:
             raise HTTPException(status_code=400, detail="Campaign has no segment audience")
+        blocker = await blocker_for_segment(db, site_id, campaign.segment_id)
+        if blocker:
+            raise HTTPException(status_code=400, detail=blocker)
 
     # Naive UTC — same TIMESTAMP WITHOUT TIME ZONE constraint as update_campaign_status.
     now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -728,6 +744,7 @@ async def start_campaign(
         "skipped_already_sent": 0,
         "throttled": 0,
         "failed": 0,
+        "held_needs_gmail": 0,
     }
     if is_email:
         try:
@@ -735,7 +752,7 @@ async def start_campaign(
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         # Same completion rule as the legacy send endpoint.
-        if summary["throttled"] == 0 and summary["sent"] > 0:
+        if _audience_finished(summary):
             campaign.status = "completed"
             await db.commit()
 
@@ -780,6 +797,9 @@ async def send_campaign(
             status_code=400,
             detail="Campaign must be 'active' to send. Approve and activate it first.",
         )
+    blocker = await blocker_for_segment(db, site_id, campaign.segment_id)
+    if blocker:
+        raise HTTPException(status_code=400, detail=blocker)
 
     try:
         summary = await send_campaign_emails(db, campaign)
@@ -787,7 +807,7 @@ async def send_campaign(
         raise HTTPException(status_code=400, detail=str(e))
 
     # Mark completed once the full audience was processed without hitting the cap.
-    if summary["throttled"] == 0 and summary["sent"] > 0:
+    if _audience_finished(summary):
         campaign.status = "completed"
         await db.commit()
 

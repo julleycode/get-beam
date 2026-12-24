@@ -25,6 +25,7 @@ import {
   Target,
   Building2,
   Sparkles,
+  Compass,
 } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ClerkAppShell } from "@/components/clerk-app-shell";
@@ -68,6 +69,13 @@ const EASYTRACK_ITEMS: NavItem[] = [
   { href: "/dashboard/content-opportunities", label: "Content Ideas", icon: Sparkles },
   { href: "/dashboard/connectors", label: "Connectors", icon: Plug, tour: "connectors" },
 ];
+
+// First in the menu, but only when the deployment has Strategy switched on.
+const STRATEGY_ITEM: NavItem = {
+  href: "/dashboard/strategy",
+  label: "Strategy",
+  icon: Compass,
+};
 
 const EASYENGAGE_ITEMS: NavItem[] = [
   { href: "/dashboard/feed", label: "Feed", icon: Rss, tour: "feed" },
@@ -363,6 +371,7 @@ function ClerkTokenGate({ children }: { children: React.ReactNode }) {
 function SidebarBody({
   userEmail,
   isAdmin,
+  showStrategy,
   pathname,
   onNavigate,
   onReplayTour,
@@ -370,12 +379,15 @@ function SidebarBody({
 }: {
   userEmail: string;
   isAdmin: boolean;
+  showStrategy: boolean;
   pathname: string;
   onNavigate?: () => void;
   onReplayTour?: () => void;
   /** href → why this tab isn't useful yet. Absent href = not dimmed. */
   dimMap?: Record<string, string>;
 }) {
+  const trackItems = showStrategy ? [STRATEGY_ITEM, ...EASYTRACK_ITEMS] : EASYTRACK_ITEMS;
+
   return (
     <>
       <div className="mb-6">
@@ -389,7 +401,7 @@ function SidebarBody({
         <p className="px-3 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Track
         </p>
-        {EASYTRACK_ITEMS.filter((item) => !item.adminOnly || isAdmin).map((item) => (
+        {trackItems.filter((item) => !item.adminOnly || isAdmin).map((item) => (
           <NavLink
             key={item.href}
             href={item.href}
@@ -502,6 +514,7 @@ function DashboardLayoutInner({
   });
   const userEmail = me?.email ?? "";
   const isAdmin = me?.is_admin === true;
+  const showStrategy = me?.strategy_enabled === true;
 
   // Progressive nav gating: tabs are only useful once their prerequisite data
   // exists. Gated on `me` so they don't fire before the auth token is synced.
@@ -618,6 +631,7 @@ function DashboardLayoutInner({
         <SidebarBody
           userEmail={userEmail}
           isAdmin={isAdmin}
+          showStrategy={showStrategy}
           pathname={pathname}
           onReplayTour={() => setTourOpen(true)}
           dimMap={dimMap}
@@ -634,6 +648,7 @@ function DashboardLayoutInner({
             <SidebarBody
               userEmail={userEmail}
               isAdmin={isAdmin}
+              showStrategy={showStrategy}
               pathname={pathname}
               onNavigate={() => setMobileNavOpen(false)}
               onReplayTour={() => setTourOpen(true)}
@@ -643,7 +658,7 @@ function DashboardLayoutInner({
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
 
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar (below md) */}
         <header className="flex items-center gap-3 border-b border-border bg-card px-4 py-3 md:hidden">
           <button

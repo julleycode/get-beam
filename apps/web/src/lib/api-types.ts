@@ -29,6 +29,63 @@ export interface KnownUploadResult {
   truncated: boolean;
 }
 
+// ── Strategy: site profile and go-to-market plan ────────
+export interface SiteProfile {
+  summary: string;
+  sells: string[];
+  category: string;
+  sub_industry: string | null;
+  icp: {
+    personas: { role: string; pain: string }[];
+    firmographics: {
+      size_band: string | null;
+      industries: string[];
+      geography: string[];
+    };
+  };
+  competitors: { name: string; domain: string | null; how: string }[];
+}
+
+export interface SiteAnalysis {
+  site_id: string;
+  status: "none" | "pending" | "ready" | "failed";
+  /** Confirmed by the owner. */
+  profile: SiteProfile | null;
+  /** Latest reading of the site, waiting for review. */
+  candidate: SiteProfile | null;
+  analyzed_at: string | null;
+  message: string | null;
+  budget: { used: number; limit: number | null; allowed: boolean };
+}
+
+export interface GtmPlay {
+  channel: "outbound" | "inbound" | "agents";
+  title: string;
+  why: string;
+  message: string;
+  steps: string[];
+}
+
+export interface GtmPlan {
+  target_buyer: string;
+  positioning: string;
+  key_message: string;
+  plays: GtmPlay[];
+}
+
+export interface GtmPlanResponse {
+  site_id: string;
+  plan: GtmPlan | null;
+  generated_at: string | null;
+  has_profile: boolean;
+}
+
+export interface OutboundStatus {
+  eligible: number;
+  gmail_connected: boolean;
+  postal_address: string | null;
+}
+
 // ── Imported contacts (Phase 4) ─────────────────────────
 // Distinct from KnownUploadResult above: known contacts are a hash-only
 // exclusion list; imported contacts are real contactable leads.
@@ -693,6 +750,7 @@ export interface CampaignSendSummary {
   skipped_already_sent: number;
   throttled: number;
   failed: number;
+  held_needs_gmail: number;
 }
 
 export interface CampaignSendResponse {

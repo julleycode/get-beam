@@ -17,7 +17,7 @@ from html import escape
 from urllib.parse import quote
 
 import structlog
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,6 +26,11 @@ from apps.api.models.campaign import Campaign, CampaignTouchpoint
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.segment import SegmentMember
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
+from apps.api.services.cold_outreach import (
+    get_postal_address,
+    is_cold_recipient,
+    postal_footer,
+)
 from apps.api.services.email_providers import gmail as gmail_client
 from apps.api.services.email_providers.gmail_sender import (
     resolve_sender_for_site,
@@ -283,6 +288,8 @@ async def send_campaign_emails(db: AsyncSession, campaign: Campaign) -> dict:
         "skipped_already_sent": 0,
         "throttled": 0,
         "failed": 0,
+        # Cold recipients left for a later run: no working Gmail or no postal address.
+        "held_needs_gmail": 0,
     }
     if not visitor_ids:
         return summary
@@ -357,6 +364,7 @@ async def send_campaign_emails(db: AsyncSession, campaign: Campaign) -> dict:
     # cleared to None if a send hits a dead grant so the rest of the run falls
     # back to Beam instead of hammering a revoked token.
     gmail_sender = await resolve_sender_for_site(db, campaign.site_id)
+    postal_address: str | None = None  # read once, on the first cold recipient
 
     for vid in visitor_ids:
         iv_row = await db.execute(
@@ -448,6 +456,16 @@ async def send_campaign_emails(db: AsyncSession, campaign: Campaign) -> dict:
             summary["skipped_already_sent"] += 1
             continue
 
+        # Cold email leaves from the owner's Gmail or not at all: a complaint must
+        # never land on Beam's shared sending domain.
+        cold = is_cold_recipient(iv)
+        if cold:
+            if postal_address is None:
+                postal_address = await get_postal_address(db, campaign.site_id)
+            if gmail_sender is None or not postal_address:
+                summary["held_needs_gmail"] += 1
+                continue
+
         # Per-site hourly cap — stop sending this visitor (and leave the rest for
         # a later run) once the cap is hit. Reserved BEFORE the claim; the slot is
         # released on every path that reserves but does not actually send.
@@ -538,6 +556,8 @@ async def send_campaign_emails(db: AsyncSession, campaign: Campaign) -> dict:
             summary["skipped_already_sent"] += 1
             continue
 
+        claim_id = tp_row.id
+
         # Deterministic click→identity: stamp the recipient's _bid on links to
         # their own site so the click resolves them for free (own-data, no provider).
         body_html = decorate_links(body_html, iv.email, site_host, touchpoint_id=str(tp_row.id))
@@ -553,6 +573,8 @@ async def send_campaign_emails(db: AsyncSession, campaign: Campaign) -> dict:
         if gmail_sender is not None:
             try:
                 unsub_url, unsub_footer = _unsubscribe_footer(iv.email)
+                if cold:
+                    unsub_footer += postal_footer(postal_address or "")
                 await send_via_gmail(
                     db,
                     gmail_sender,
@@ -567,8 +589,26 @@ async def send_campaign_emails(db: AsyncSession, campaign: Campaign) -> dict:
                     "campaign_gmail_send_failed_fallback_beam",
                     visitor_id=vid[:8],
                     error=str(exc),
+                    cold=cold,
                 )
                 gmail_sender = None
+
+        if not sent_ok and cold:
+            # No fallback: undo this recipient's claim and hold them for a retry.
+            # rollback() alone is not enough: refreshing the Gmail token commits,
+            # which can persist the pending claim and block every later attempt.
+            await db.rollback()
+            await db.execute(
+                delete(CampaignTouchpoint).where(
+                    CampaignTouchpoint.id == claim_id,
+                    CampaignTouchpoint.status == "pending",
+                )
+            )
+            await db.commit()
+            await db.refresh(campaign)
+            await release_email_reservation(campaign.site_id)
+            summary["held_needs_gmail"] += 1
+            continue
 
         if not sent_ok:
             try:

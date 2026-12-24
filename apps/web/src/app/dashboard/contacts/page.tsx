@@ -19,6 +19,7 @@ import {
   ImportedContact,
 } from "@/lib/api";
 import { SiteSelector } from "@/components/site-selector";
+import { OutboundCard } from "@/components/outbound-card";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -168,6 +169,8 @@ export default function ImportedContactsPage() {
           )}
         </CardContent>
       </Card>
+
+      {siteId && <OutboundCard key={siteId} siteId={siteId} contactCount={total ?? 0} />}
 
       {siteId && hot && hot.total_count > 0 && (
         <Card>

@@ -11,6 +11,8 @@ from apps.api.models.campaign import Campaign
 from apps.api.models.segment import Segment
 from apps.api.models.site import Site
 from apps.api.services.campaign_email_edit import EDIT_KEY, past_edits_note
+from apps.api.services.cold_outreach import is_cold_segment
+from apps.api.services.gtm_plan import planner_context
 
 logger = structlog.get_logger()
 
@@ -314,6 +316,38 @@ def _apply_signal_creative(
                 ).value
 
 
+_COLD_OUTREACH_NOTE = """
+## This is a first cold email (overrides anything above that conflicts)
+The recipients were uploaded by the sender. They have NOT visited the site and
+have shown no interest yet.
+- Never say or imply that they visited, browsed, signed up or were tracked.
+- Never pretend to know them, and never invent a shared connection.
+- Return exactly ONE touchpoint with channel "email". No follow-ups.
+- Under 90 words, plain text, one specific problem, one easy question as the ask.
+- An honest subject line. No fake "Re:" or "Fwd:".
+"""
+
+
+def _mock_plan(segment: Segment) -> dict:
+    """Deterministic keyless plan for local development and tests."""
+    return {
+        "campaign_name": f"Sample campaign: {segment.name}",
+        "touchpoints": [
+            {
+                "order": 1,
+                "channel": "email",
+                "delay_hours_from_start": 0,
+                "subject": "A quick question",
+                "body": "Hi {{first_name}},\n\nIs this a problem you have today?\n\n[Your Name]",
+            }
+        ],
+    }
+
+
+def _only_first_email(touchpoints: list[dict]) -> list[dict]:
+    return [tp for tp in touchpoints if tp.get("channel") == "email"][:1]
+
+
 def _validate_plan(parsed: dict) -> str | None:
     """Shape check driving the JSON repair retry (None = usable)."""
     touchpoints = parsed.get("touchpoints")
@@ -374,7 +408,11 @@ async def plan_campaign(
     prompt += await _measured_stats_note(db, segment.site_id)
     prompt += await past_edits_note(db, segment.site_id)
 
-    signal_flags_on = settings.signal_creative_enabled or settings.cta_types_enabled
+    cold = is_cold_segment(segment)
+    # Signal angles and tracked CTAs describe a visit; a cold audience never made one.
+    signal_flags_on = not cold and (
+        settings.signal_creative_enabled or settings.cta_types_enabled
+    )
     cta_config: dict | None = None
     booking_url: str | None = None
     angle_value: str | None = None
@@ -384,12 +422,22 @@ async def plan_campaign(
         )
         prompt += addition
 
-    if not settings.gemini_api_key:
+    if settings.gtm_plan_enabled:
+        site = (
+            await db.execute(select(Site).where(Site.site_id == segment.site_id))
+        ).scalar_one_or_none()
+        prompt += planner_context(site, cold=cold)
+    if cold:
+        prompt += _COLD_OUTREACH_NOTE
+
+    if not settings.gemini_api_key and not settings.mock_external_apis:
         raise RuntimeError(
             "GEMINI_API_KEY is not configured — cannot plan campaign"
         )
 
-    if use_tools:
+    if settings.mock_external_apis:
+        plan = _mock_plan(segment)
+    elif use_tools:
         from apps.api.agents.workspace_tools import build_planner_tools
 
         site_row = (
@@ -437,6 +485,11 @@ async def plan_campaign(
     plan.pop(EDIT_KEY, None)
     if signal_flags_on:
         _apply_signal_creative(plan, cta_config, booking_url, angle_value)
+    if cold:
+        plan["touchpoints"] = _only_first_email(plan["touchpoints"])
+        plan["total_touchpoints"] = len(plan["touchpoints"])
+        if not plan["touchpoints"]:
+            raise ValueError("Planner returned no email for a cold audience")
 
     campaign = Campaign(
         site_id=segment.site_id,

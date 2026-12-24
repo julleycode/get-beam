@@ -96,6 +96,11 @@ import type {
   BillingStatus,
   CancelSubscriptionResponse,
   ReferralInfo,
+  SiteAnalysis,
+  SiteProfile,
+  GtmPlan,
+  GtmPlanResponse,
+  OutboundStatus,
 } from "./api-types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -315,6 +320,7 @@ class ApiClient {
       email: string;
       full_name: string | null;
       is_admin?: boolean;
+      strategy_enabled?: boolean;
     }>("/api/v1/auth/me");
   }
 
@@ -708,6 +714,52 @@ class ApiClient {
   async getCostSummary(siteId: string, days = 30) {
     return this.request<CostSummary>(
       `/api/v1/costs/${siteId}/summary?days=${days}`
+    );
+  }
+
+  // Strategy
+  async getSiteAnalysis(siteId: string) {
+    return this.request<SiteAnalysis>(`/api/v1/sites/${siteId}/analysis`);
+  }
+
+  async runSiteAnalysis(siteId: string) {
+    return this.request<SiteAnalysis>(`/api/v1/sites/${siteId}/analysis`, { method: "POST" });
+  }
+
+  async confirmSiteProfile(siteId: string, profile: SiteProfile) {
+    return this.request<SiteAnalysis>(`/api/v1/sites/${siteId}/analysis`, {
+      method: "PUT",
+      body: JSON.stringify({ profile }),
+    });
+  }
+
+  async getGtmPlan(siteId: string) {
+    return this.request<GtmPlanResponse>(`/api/v1/gtm/${siteId}`);
+  }
+
+  async generateGtmPlan(siteId: string) {
+    return this.request<GtmPlanResponse>(`/api/v1/gtm/${siteId}/generate`, { method: "POST" });
+  }
+
+  async saveGtmPlan(siteId: string, plan: GtmPlan) {
+    return this.request<GtmPlanResponse>(`/api/v1/gtm/${siteId}`, {
+      method: "PUT",
+      body: JSON.stringify(plan),
+    });
+  }
+
+  // Cold outbound to uploaded contacts
+  async getOutboundStatus(siteId: string) {
+    return this.request<OutboundStatus>(`/api/v1/sites/${siteId}/contacts-outbound`);
+  }
+
+  async createOutboundAudience(
+    siteId: string,
+    body: { source: string; postal_address: string; confirm_permission: true },
+  ) {
+    return this.request<{ segment_id: string; recipients: number }>(
+      `/api/v1/sites/${siteId}/contacts-outbound`,
+      { method: "POST", body: JSON.stringify(body) },
     );
   }
 
@@ -2127,4 +2179,10 @@ export type {
   WaitlistListResponse,
   BillingStatus,
   CancelSubscriptionResponse,
+  SiteAnalysis,
+  SiteProfile,
+  GtmPlan,
+  GtmPlay,
+  GtmPlanResponse,
+  OutboundStatus,
 } from "./api-types";
