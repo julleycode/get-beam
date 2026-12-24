@@ -6,6 +6,7 @@ from sqlalchemy import bindparam, delete, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.config import settings
 from apps.api.models.visitor import ResolutionLog, Visitor
 from apps.api.services.ai_referral import classify_ai_source
 
@@ -395,8 +396,11 @@ async def revive_returning_unresolvable(
     Successful rows are NEVER deleted (billing/usage history).
 
     Fail-open: a failure here logs and returns 0; it never breaks aggregation.
+
+    Inert when automatic re-identify is on: that sweep picks up the new IP itself,
+    inside a lifetime cap this path would bypass.
     """
-    if not pre_snapshot:
+    if not pre_snapshot or settings.auto_reidentify_enabled:
         return 0
 
     try:

@@ -63,6 +63,7 @@ from apps.api.services.identity_providers.base import (  # noqa: F401
     _is_transient_http_error,
     _url_to_host,
     safe_failure_detail,
+    query_ip,
 )
 from apps.api.services.identity_providers.apollo import ApolloMixin
 from apps.api.services.identity_providers.capturify import CapturifyMixin
@@ -95,6 +96,13 @@ RESOLUTION_DEFER_BACKOFF = (
     timedelta(hours=6),
     timedelta(hours=24),
 )
+
+
+# What resolve() did with the IP, left on ``IdentityResolver.ip_outcome`` for the
+# re-identify sweep's accounting. None = the IP was never looked at.
+IP_SENT = "sent"  # at least one provider was asked and the verdict is final
+IP_FUTILE = "futile"  # masked IP, or no provider is configured
+IP_DEFERRED = "deferred"  # a provider tier was down; retried on the watermark
 
 
 def tier_verdict(attempted: int, unavailable: int) -> str:
@@ -139,6 +147,9 @@ class IdentityResolver(
         # resolve() call. Set at the top of resolve(); read by _save_identified so
         # the marker lands in the same INSERT as the IdentifiedVisitor row.
         self._active_source_agent_visit_id: str | None = None
+        self._active_override_ip: str | None = None
+        self._active_ip_seen_at: datetime | None = None
+        self.ip_outcome: str | None = None
 
     async def _site_domain(self, site_id: str) -> str | None:
         """Bare hostname for a site's URL (e.g. 'grade.coach'), used to scope a
@@ -565,6 +576,8 @@ class IdentityResolver(
         source_agent_visit_id: str | None = None,
         force_retry: bool = False,
         deterministic_only: bool = False,
+        override_ip: str | None = None,
+        ip_seen_at: datetime | None = None,
     ) -> IdentifiedVisitor | None:
         """Identity resolution with parallel provider execution.
 
@@ -595,11 +608,20 @@ class IdentityResolver(
         no-matches in ``resolution_logs`` — the recorded cost is 0.0 either way).
         It bypasses ONLY the 30-day recency gate. The daily budget, billing,
         ``do_not_resolve``/suppression, and VPN gates all still apply.
+
+        ``override_ip`` is the automatic re-identify lane: look up this IP (last
+        active at ``ip_seen_at``, naive UTC) instead of ``visitor.ip_address``,
+        which is never modified. Like ``force_retry`` it bypasses only the 30-day
+        recency gate; the caller owns the attempt cap and cadence.
         """
         # GUARD #1: set fresh at the top of every resolve() call. Sequential per
         # row in the sweep; every human caller passes None and resets it here, so
         # no value ever leaks between calls.
         self._active_source_agent_visit_id = source_agent_visit_id
+        self._active_override_ip = override_ip
+        self._active_ip_seen_at = ip_seen_at
+        self.ip_outcome = None
+        ip = query_ip(self, visitor)
 
         # ── Privacy guard: visitor opted out (GPC/DNT or suppression) ──
         # A visitor who signaled Global Privacy Control / Do Not Track must NEVER
@@ -642,6 +664,7 @@ class IdentityResolver(
         # below, not the free prior-signal path above.
         if (
             not force_retry
+            and override_ip is None
             and not self._deferral_due(visitor)
             and await self.was_recently_attempted(visitor.site_id, visitor.visitor_id)
         ):
@@ -652,7 +675,7 @@ class IdentityResolver(
             logger.warning("resolution_budget_exhausted", site_id=visitor.site_id)
             return None
 
-        if not getattr(visitor, "ip_address", None):
+        if not ip:
             logger.info("resolution_skipped_no_ip", visitor_id=visitor.visitor_id[:8])
             visitor.identity_status = "unresolvable"
             await self.db.commit()
@@ -661,18 +684,19 @@ class IdentityResolver(
         # ── Privacy-relay / VPN / proxy — skip paid person-ID for masked IPs ──
         # Local prefix check first (fail-closed for known iCloud Private Relay
         # egress) so missing IPinfo token cannot let 2a09:bac3::/32 through.
-        if is_privacy_relay_ip(visitor.ip_address):
+        if is_privacy_relay_ip(ip):
             logger.info(
                 "resolution_skipped_privacy_relay",
                 visitor_id=visitor.visitor_id[:8],
-                ip_prefix=str(visitor.ip_address)[:12],
+                ip_prefix=str(ip)[:12],
             )
             visitor.identity_status = "vpn_filtered"
+            self.ip_outcome = IP_FUTILE
             await self.db.commit()
             return None
         if settings.ipinfo_token:
             try:
-                privacy = await check_ip_privacy(visitor.ip_address)
+                privacy = await check_ip_privacy(ip)
                 if is_ip_suspicious(privacy):
                     logger.info(
                         "resolution_skipped_vpn",
@@ -680,6 +704,7 @@ class IdentityResolver(
                         privacy=privacy,
                     )
                     visitor.identity_status = "vpn_filtered"
+                    self.ip_outcome = IP_FUTILE
                     await self.db.commit()
                     return None
             except Exception as exc:
@@ -693,6 +718,7 @@ class IdentityResolver(
         # Verdict per tier, so the write-off at the end of this method can tell
         # "nobody matched" from "nobody was able to answer".
         tier_verdicts: dict[str, str] = {}
+        self.ip_outcome = IP_SENT
 
         result = await self._resolve_identity_graphs_parallel(
             visitor, tier_verdicts=tier_verdicts
@@ -711,21 +737,28 @@ class IdentityResolver(
         ip_verdict = TIER_NOT_APPLICABLE
 
         # ── Redis cache check: IP → domain ──
-        cache_key = f"{REDIS_RESOLUTION_PREFIX}{visitor.ip_address}"
+        # A cached "__none__" may be another site's. The re-identify lane already
+        # skipped every IP this site paid for, so it must not inherit that one.
+        use_negative_cache = override_ip is None
+        cache_key = f"{REDIS_RESOLUTION_PREFIX}{ip}"
         if self.redis:
             try:
                 cached = await self.redis.get(cache_key)
                 if cached is not None:
                     if cached == "__none__":
-                        logger.info("resolution_cache_miss_hit", ip=visitor.ip_address[:8])
+                        logger.info("resolution_cache_miss_hit", ip=ip[:8])
                         company_domain = None
                     else:
-                        logger.info("resolution_cache_hit", ip=visitor.ip_address[:8])
+                        logger.info("resolution_cache_hit", ip=ip[:8])
                         company_domain = cached
             except Exception:
                 pass  # Redis failure is non-fatal
 
-        if company_domain is None and (not self.redis or not await self._redis_has_key(cache_key)):
+        if company_domain is None and (
+            not use_negative_cache
+            or not self.redis
+            or not await self._redis_has_key(cache_key)
+        ):
             company_domain, ip_verdict = await self._resolve_ip_company_parallel(
                 visitor
             )
@@ -750,11 +783,11 @@ class IdentityResolver(
 
             # Durable company graph write-through for the paid IP→company hit
             # (owned-data-layer). Flag-gated: byte-identical when off. Best-effort.
-            if settings.company_graph_enabled and visitor.ip_address:
+            if settings.company_graph_enabled:
                 from apps.api.services.company_resolver import _write_through_company_graph
 
                 await _write_through_company_graph(
-                    self.db, visitor.ip_address, company_domain, None, "paid_ip", 0.7
+                    self.db, ip, company_domain, None, "paid_ip", 0.7
                 )
 
             # ── Step 3: Hunter (domain → employee emails) ──
@@ -794,6 +827,7 @@ class IdentityResolver(
                     attempt=attempt,
                     deferred_until=visitor.resolution_deferred_until.isoformat(),
                 )
+                self.ip_outcome = IP_DEFERRED
                 await self.db.commit()
                 return None
             # Past the last backoff step. An outage this long is a dead
@@ -810,6 +844,19 @@ class IdentityResolver(
         # Retry starts from a clean backoff instead of inheriting a spent one.
         self._clear_deferral(visitor)
         visitor.identity_status = "unresolvable"
+        answered = bool(company_domain) or TIER_ANSWERED in (person_verdict, ip_verdict)
+        if not answered and TIER_ALL_UNAVAILABLE not in (person_verdict, ip_verdict):
+            self.ip_outcome = IP_FUTILE  # nothing configured, nobody was asked
+        if settings.auto_reidentify_enabled and override_ip is None and answered:
+            # The first identify is attempt #1 of the re-identify allowance, and
+            # its IP must not be paid for again. The sweep does its own accounting.
+            tried = getattr(visitor, "auto_reidentify_tried_ips", None) or []
+            visitor.auto_reidentify_tried_ips = [*(t for t in tried if t != ip), ip]
+            if not getattr(visitor, "auto_reidentify_count", None):
+                visitor.auto_reidentify_count = 1
+                visitor.auto_reidentify_next_at = datetime.now(timezone.utc).replace(
+                    tzinfo=None
+                ) + timedelta(days=settings.auto_reidentify_cadence_days)
         await self.db.commit()
         return None
 

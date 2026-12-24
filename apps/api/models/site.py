@@ -38,6 +38,11 @@ class Site(Base):
     contribution_enabled: Mapped[bool] = mapped_column(
         default=False, nullable=False, server_default="false"
     )
+    # Owner opt-out from automatic re-identify attempts on unresolved visitors.
+    # Independent of auto_identify_enabled, which only gates first lookups.
+    auto_reidentify_opt_out: Mapped[bool] = mapped_column(
+        default=False, nullable=False, server_default="false"
+    )
     # When True (default), email the owner the moment a high-intent US visitor is
     # identified — the "hot visitor" ping. Gated to US + intent >= 40 + once per
     # visitor; toggle off per site to silence.

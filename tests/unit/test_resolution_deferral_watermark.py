@@ -111,6 +111,7 @@ def _settings(mock_settings, **overrides):
         "ipinfo_enabled": True,
         "ipinfo_token": "k",
         "company_graph_enabled": False,
+        "auto_reidentify_enabled": False,
     }
     defaults.update(overrides)
     for key, value in defaults.items():

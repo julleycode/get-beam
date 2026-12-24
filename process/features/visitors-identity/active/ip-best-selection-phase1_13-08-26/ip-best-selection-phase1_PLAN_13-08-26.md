@@ -15,7 +15,7 @@ metadata:
 > **Status reconciliation 14-11-26 (repo audit):** NOT started — no ranker/sweep code on main; contract is `BLOCKED`. Its predecessor is archived as superseded (`completed/ip-best-selection-retrigger_09-08-26/`).
 
 **Date**: 13-08-26
-**Status**: ⏳ PLANNED
+**Status**: CODE DONE 24-12-26 on branch `wt-ip`, not merged, `auto_reidentify_enabled` OFF. Findings F1-F5 resolved as decided at the EXECUTE handoff; the per-visitor claim is a Redis lock instead of a table, and the agent-company lane is untouched. Not yet tried with live providers.
 **Complexity**: COMPLEX (single execution stream, 8 phases, one plan file — not a phase program)
 **Feature**: visitors-identity
 **SPEC**: `process/features/visitors-identity/completed/ip-best-selection-retrigger_09-08-26/ip-best-selection-retrigger_SPEC_09-08-26.md`
