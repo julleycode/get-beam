@@ -10,7 +10,7 @@ Supports:
 
 import re
 import uuid
-from typing import Optional
+from typing import TYPE_CHECKING, Iterable, Optional
 
 import httpx
 import structlog
@@ -19,6 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import settings
 from apps.api.models.social_account import Platform
+
+if TYPE_CHECKING:
+    from apps.api.services.engage_track_record import PlaybookStats
 
 logger = structlog.get_logger()
 
@@ -234,6 +237,58 @@ async def _get_preferred_strategy(
         return None
 
 
+# Distinct contacts an approach needs before measured outcomes may outrank the
+# user's own approvals. Small, because this only chooses which draft a human sees.
+OUTCOME_SAMPLE_FLOOR = 5
+
+
+def select_strategy_from_outcomes(
+    stats: Iterable["PlaybookStats"],
+) -> Optional[str]:
+    """The best-performing known strategy, or None when evidence is too thin.
+
+    Pure and deterministic. Ties go to the larger sample, then to the order of
+    DRAFT_STRATEGIES. A strategy nobody responded to is never a winner.
+    """
+    order = list(DRAFT_STRATEGIES)
+    eligible = [
+        s
+        for s in stats
+        if s.strategy in DRAFT_STRATEGIES
+        and s.sample_size >= OUTCOME_SAMPLE_FLOOR
+        and s.positive_rate
+    ]
+    if not eligible:
+        return None
+    return max(
+        eligible,
+        key=lambda s: (s.positive_rate, s.sample_size, -order.index(s.strategy)),
+    ).strategy
+
+
+async def _get_outcome_strategy(
+    db: Optional[AsyncSession], user_id: Optional[uuid.UUID]
+) -> Optional[str]:
+    """Outcome-based preference for the user's site, or None to use approvals.
+
+    A multi-site owner's manual draft has no single site, so it resolves to None.
+    """
+    if not db or not user_id:
+        return None
+    try:
+        from apps.api.services.engage_track_record import compute_track_record
+        from apps.api.services.engagement_tracker import derive_draft_site_id
+
+        async with db.begin_nested():
+            site_id = await derive_draft_site_id(db, user_id=user_id)
+            if not site_id:
+                return None
+            return select_strategy_from_outcomes(await compute_track_record(db, site_id))
+    except Exception:
+        logger.exception("outcome_strategy_fetch_failed")
+        return None
+
+
 async def _get_generation_count(
     db: Optional[AsyncSession],
     user_id: Optional[uuid.UUID],
@@ -278,7 +333,11 @@ async def determine_draft_mode(
         return "learning", list(DRAFT_STRATEGIES.keys()), None
 
     # Confident mode — usually 1 draft with the preferred strategy
-    preferred = await _get_preferred_strategy(db, user_id, platform)
+    preferred = None
+    if settings.engage_outcome_learning_enabled:
+        preferred = await _get_outcome_strategy(db, user_id)
+    if preferred is None:
+        preferred = await _get_preferred_strategy(db, user_id, platform)
     generation_count = await _get_generation_count(db, user_id, platform)
 
     # Staleness re-check: every Nth generation, offer 2 options
