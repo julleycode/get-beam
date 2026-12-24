@@ -1387,10 +1387,29 @@ export interface WaitlistSignup {
   id: string;
   email: string;
   site_url: string | null;
+  x_handle: string | null;
+  business_description: string | null;
+  use_case: string | null;
+  monthly_visitors: string | null;
+  role: string | null;
+  company_size: string | null;
+  plan_interest: string | null;
+  applied_at: string | null;
   status: string;
-  invite_token: string | null;
   created_at: string | null;
   approved_at: string | null;
+}
+
+export interface ApplicationRequest {
+  email: string;
+  site_url: string;
+  business_description: string;
+  use_case: string;
+  monthly_visitors: string;
+  role: string;
+  company_size: string;
+  x_handle?: string;
+  plan_interest?: string;
 }
 
 export interface WaitlistListResponse {

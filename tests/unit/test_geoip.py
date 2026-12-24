@@ -272,3 +272,41 @@ class TestGeoIPWidened:
         monkeypatch.setattr(geoip_mod.settings, "mock_external_apis", True)
         assert await geoip_mod.resolve_geoip("127.0.0.1") == ("", "")
         assert await geoip_mod.resolve_geoip("::1") == ("", "")
+
+
+class TestPublicCallersAreIsolated:
+    """The canary needs no login. It must not be able to blank geo for ingest."""
+
+    @pytest.mark.asyncio
+    async def test_public_429_does_not_stop_ingest(self):
+        _clear_caches()
+        fake = _FakeRedis()
+        limited = MagicMock(status_code=429, headers={"X-Ttl": "37"})
+        with patch("apps.api.services.geoip.httpx.AsyncClient") as MockClient, \
+                patch("apps.api.services.redis_client.get_redis", return_value=fake), \
+                patch.object(geoip_mod, "_take_public_budget", AsyncMock(return_value=True)):
+            MockClient.return_value = _mock_client(limited)
+            assert await geoip_mod.resolve_geoip_full("8.8.4.4", public=True) is None
+            assert geoip_mod._BACKOFF_KEY not in fake.store
+            MockClient.return_value = _mock_client(_ok_response())
+            assert await resolve_geoip("8.8.8.8") == ("US", "California")
+            MockClient.side_effect = AssertionError("public is backing off")
+            assert await geoip_mod.resolve_geoip_full("9.9.9.9", public=True) is None
+
+    @pytest.mark.asyncio
+    async def test_public_share_runs_out_and_ingest_keeps_going(self, monkeypatch):
+        import fakeredis.aioredis
+
+        _clear_caches()
+        monkeypatch.setattr(geoip_mod.settings, "public_geo_lookups_per_minute", 2)
+        monkeypatch.setattr(geoip_mod.time, "time", lambda: 1_000_000.0)
+        redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+        with patch("apps.api.services.geoip.httpx.AsyncClient") as MockClient, \
+                patch("apps.api.services.redis_client.get_redis", return_value=redis):
+            MockClient.return_value = _mock_client(_ok_response())
+            got = [
+                await geoip_mod.resolve_geoip_full(f"8.8.8.{i}", public=True)
+                for i in range(1, 4)
+            ]
+            assert [g is not None for g in got] == [True, True, False]
+            assert await geoip_mod.resolve_geoip_full("8.8.8.9") is not None

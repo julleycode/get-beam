@@ -29,7 +29,8 @@ export default function SignupPage() {
 
   useEffect(() => {
     if (HAS_CLERK) {
-      router.replace("/sign-up");
+      // Keep the query: old invite emails link here with ?invite=.
+      router.replace(`/sign-up${window.location.search}`);
     }
   }, [router]);
 

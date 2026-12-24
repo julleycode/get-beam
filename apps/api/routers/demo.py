@@ -7,10 +7,12 @@ ANY IP (residential, public WiFi, mobile) — not just business IPs.
 """
 
 import asyncio
+import html
 import json
 import re
 from datetime import datetime, timezone
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 
 import structlog
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -402,7 +404,7 @@ async def demo_canary(request: Request, body: CanaryPublicBody = CanaryPublicBod
     geo_raw = None
     reason: str | None = None
     try:
-        geo_raw = await resolve_geoip_full(ip)
+        geo_raw = await resolve_geoip_full(ip, public=True)
     except Exception as e:  # noqa: BLE001 — defensive; resolve_geoip_full swallows already
         logger.debug("demo_canary_geo_failed", ip=ip[:8], error=str(e))
     if geo_raw is None:
@@ -886,59 +888,98 @@ def _normalize_x_handle(raw: str | None) -> str | None:
     return h[:39] or None
 
 
+# Mirrored by the <select> options in apps/web/src/lib/apply-options.ts.
+_ROLE_VALUES = ("founder", "marketer", "agency", "other")
+_VISITOR_BUCKETS = ("under_1k", "1k_10k", "10k_100k", "over_100k")
+_COMPANY_SIZE_BUCKETS = ("1", "2_10", "11_50", "51_plus")
+_PLAN_VALUES = ("free", "pro", "max")
+
+
+def _coerce_choice(raw: str | None, allowed: tuple[str, ...]) -> str | None:
+    """Unknown values become None: one bad select must not lose the application."""
+    value = (raw or "").strip().lower()
+    return value if value in allowed else None
+
+
+def _clean_site_url(raw: str | None) -> str | None:
+    """An http(s) URL that fits the column, or None. The admin page links to it,
+    so a javascript: URL here would run in an admin session."""
+    value = (raw or "").strip()
+    if not value or len(value) > 1990 or re.search(r"\s", value):
+        return None
+    if "://" not in value and not re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:(?!\d)", value):
+        value = f"https://{value}"
+    try:
+        parts = urlsplit(value)
+        host = parts.hostname
+    except ValueError:
+        return None
+    if parts.scheme.lower() not in ("http", "https") or not host:
+        return None
+    return value
+
+
 class WaitlistRequest(BaseModel):
     email: str
     site_url: str | None = None
     x_handle: str | None = None
+    business_description: str | None = None
+    use_case: str | None = None
+    monthly_visitors: str | None = None
+    role: str | None = None
+    company_size: str | None = None
+    plan_interest: str | None = None
 
 
 @router.post("/waitlist")
 @limiter.limit("5/minute")
 async def join_waitlist(request: Request, body: WaitlistRequest) -> dict:
-    """Collect waitlist email for private beta."""
+    """Join the waitlist, by email alone or with the full application form."""
     email = body.email.strip().lower()
-    if not email or "@" not in email:
+    if not email or "@" not in email or len(email) > 320:
         return {"status": "invalid"}
-
-    x_handle = _normalize_x_handle(body.x_handle)
 
     logger.info("waitlist_signup", email=mask_email(email))
 
-    # Store in waitlist_signups table (upsert: ignore duplicate emails)
-    try:
-        from apps.api.models.database import get_db
-        from apps.api.models.waitlist import WaitlistSignup
+    from apps.api.agents.prompt_safety import clean_text
+    from apps.api.models.waitlist import WaitlistSignup
 
-        async for db in get_db():
-            # Check for existing signup
-            from sqlalchemy import select as sa_select
+    application = {
+        "business_description": clean_text(body.business_description, 1000) or None,
+        "use_case": clean_text(body.use_case, 1000) or None,
+        "monthly_visitors": _coerce_choice(body.monthly_visitors, _VISITOR_BUCKETS),
+        "role": _coerce_choice(body.role, _ROLE_VALUES),
+        "company_size": _coerce_choice(body.company_size, _COMPANY_SIZE_BUCKETS),
+        "plan_interest": _coerce_choice(body.plan_interest, _PLAN_VALUES),
+    }
+    site_url = _clean_site_url(body.site_url)
+    fields = {
+        "site_url": site_url,
+        "x_handle": _normalize_x_handle(body.x_handle),
+        **application,
+    }
+    if any(application.values()):
+        fields["applied_at"] = datetime.now(timezone.utc)
+
+    # Upsert: a repeat signup only fills blanks, so nobody can overwrite an
+    # application by posting someone else's email.
+    try:
+        async with async_session() as db:
             result = await db.execute(
-                sa_select(WaitlistSignup).where(WaitlistSignup.email == email)
+                select(WaitlistSignup).where(WaitlistSignup.email == email)
             )
             existing = result.scalar_one_or_none()
-            if existing:
-                # Backfill site_url / x_handle if newly provided and not already set
-                changed = False
-                if body.site_url and not existing.site_url:
-                    existing.site_url = body.site_url
-                    changed = True
-                if x_handle and not existing.x_handle:
-                    existing.x_handle = x_handle
-                    changed = True
-                if changed:
-                    await db.commit()
-                break
-
-            entry = WaitlistSignup(
-                email=email,
-                site_url=body.site_url or None,
-                x_handle=x_handle,
-            )
-            db.add(entry)
+            if existing is None:
+                db.add(WaitlistSignup(email=email, **fields))
+            else:
+                for name, value in fields.items():
+                    if value and not getattr(existing, name):
+                        setattr(existing, name, value)
             await db.commit()
-            break
     except Exception as e:
-        logger.warning("waitlist_db_error", error=str(e))
+        logger.warning("waitlist_db_error", error=type(e).__name__)
+        # "ok" (and a "you're on the list" email) for an unsaved row loses the applicant.
+        return {"status": "error"}
 
     # Send confirmation email to subscriber
     try:
@@ -976,14 +1017,19 @@ async def join_waitlist(request: Request, body: WaitlistRequest) -> dict:
     # Send notification to admin
     try:
         sender = EmailSender()
-        site_info = f" (site: {body.site_url})" if body.site_url else ""
+        site_info = f" (site: {html.escape(site_url)})" if site_url else ""
+        details = "".join(
+            f"<br>{name.replace('_', ' ')}: {html.escape(value)}"
+            for name, value in application.items()
+            if value
+        )
         await sender.send(
             to_email="tranthai.work@gmail.com",
             subject=f"New waitlist signup: {email}",
             body_html=f"""
 <div style="font-family: 'Inter', -apple-system, sans-serif; max-width: 520px; margin: 0 auto; color: #2b2530;">
   <p style="font-size: 16px; line-height: 1.7; color: #4a3f50;">
-    <strong>{email}</strong> just joined the Beam waitlist.{site_info}
+    <strong>{html.escape(email)}</strong> just joined the Beam waitlist.{site_info}{details}
   </p>
   <p style="font-size: 14px; color: #b8a0a8;">
     <a href="https://getbeam.fyi/dashboard/waitlist">Review in dashboard &rarr;</a>

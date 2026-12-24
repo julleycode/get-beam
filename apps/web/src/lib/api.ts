@@ -97,6 +97,7 @@ import type {
   BillingInterval,
   LimitKind,
   WaitlistListResponse,
+  ApplicationRequest,
   BillingStatus,
   CancelSubscriptionResponse,
   ReferralInfo,
@@ -1661,6 +1662,14 @@ class ApiClient {
     });
   }
 
+  // Public: the /apply form
+  async submitApplication(body: ApplicationRequest) {
+    return this.request<{ status: "ok" | "invalid" | "error" }>("/api/v1/demo/waitlist", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
   // ── Waitlist Admin ─────────────────────────────────────
   async getWaitlist() {
     return this.request<WaitlistListResponse>("/api/v1/waitlist/");
@@ -2246,6 +2255,7 @@ export type {
   LimitKind,
   WaitlistSignup,
   WaitlistListResponse,
+  ApplicationRequest,
   BillingStatus,
   CancelSubscriptionResponse,
   SiteAnalysis,

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { SignUp } from "@clerk/nextjs";
 import { Gift } from "lucide-react";
 import { api } from "@/lib/api";
+import { maskEmail } from "@/lib/apply-options";
 
 // Rendering <SignUp> without a ClerkProvider (publishable key missing) throws
 // at render. Without Clerk, local JWT signup lives at /signup.
@@ -24,6 +25,8 @@ export default function SignUpPage() {
   const router = useRouter();
   const [referrerName, setReferrerName] = useState<string | null>(null);
 
+  const [invitedEmail, setInvitedEmail] = useState<string | null>(null);
+
   useEffect(() => {
     if (!HAS_CLERK) {
       router.replace("/signup");
@@ -35,7 +38,14 @@ export default function SignUpPage() {
     try {
       const params = new URLSearchParams(window.location.search);
       const invite = params.get("invite");
-      if (invite) localStorage.setItem(INVITE_TOKEN_KEY, invite);
+      if (invite) {
+        localStorage.setItem(INVITE_TOKEN_KEY, invite);
+        // The gate checks the email, not the token, so point them at the right one.
+        api
+          .validateInvite(invite)
+          .then((res) => setInvitedEmail((res.valid && res.email) || null))
+          .catch(() => {});
+      }
       code = params.get("ref");
       if (code) localStorage.setItem(REFERRAL_CODE_KEY, code);
       else code = localStorage.getItem(REFERRAL_CODE_KEY);
@@ -74,7 +84,16 @@ export default function SignUpPage() {
           </span>
         </div>
       ) : null}
+      {invitedEmail ? (
+        <p className="max-w-sm text-center text-sm">
+          This invite is for <strong>{maskEmail(invitedEmail)}</strong>. Sign up
+          with that address.
+        </p>
+      ) : null}
       <SignUp
+        // Clerk reads initialValues once, so remount when the email arrives.
+        key={invitedEmail ?? "open"}
+        initialValues={invitedEmail ? { emailAddress: invitedEmail } : undefined}
         path="/sign-up"
         routing="path"
         signInUrl="/sign-in"

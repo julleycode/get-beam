@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ClerkAppShell } from "@/components/clerk-app-shell";
+import { INVITE_ONLY_DETAIL } from "@/lib/apply-options";
 import { api } from "@/lib/api";
 import { useBillingStatus } from "@/lib/use-billing";
 import { planLabel } from "@/lib/plans";
@@ -220,6 +221,29 @@ function ClerkSignOutButton() {
     >
       Sign out
     </Button>
+  );
+}
+
+/** Signed in, but the email has no invite: without this the dashboard is blank. */
+function NotInvited() {
+  return (
+    <main className="flex min-h-screen items-center justify-center p-6">
+      <div className="max-w-md space-y-4 text-center">
+        <h1 className="font-serif text-2xl font-semibold tracking-tight">
+          This email isn&apos;t on the invite list
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Beam is invite-only right now. If you were invited at another address,
+          sign out and use that one. Otherwise, apply for access.
+        </p>
+        <div className="flex items-center justify-center gap-2">
+          <Button asChild size="sm">
+            <Link href="/apply">Apply for access</Link>
+          </Button>
+          {HAS_CLERK ? <ClerkSignOutButton /> : <LegacySignOutButton />}
+        </div>
+      </div>
+    </main>
   );
 }
 
@@ -514,7 +538,7 @@ function DashboardLayoutInner({
   const [tourOpen, setTourOpen] = useState(false);
 
   // Shared ["me"] cache with the Overview page — one /auth/me request, not two.
-  const { data: me, isError: meError } = useQuery({
+  const { data: me, isError: meError, error: meErrorDetail } = useQuery({
     queryKey: ["me"],
     queryFn: () => api.getMe(),
     staleTime: 5 * 60_000,
@@ -592,6 +616,10 @@ function DashboardLayoutInner({
   // sections at once was heavy. Each tab now introduces itself just-in-time via
   // <TabIntro> the first time it's opened. The full tour stays available on
   // demand from the Help button in the sidebar (onReplayTour → setTourOpen).
+
+  if (meError && meErrorDetail?.message === INVITE_ONLY_DETAIL) {
+    return <NotInvited />;
+  }
 
   if (isOnboarding) {
     return (

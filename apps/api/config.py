@@ -1096,6 +1096,11 @@ class Settings(BaseSettings):
     maxmind_asn_db_path: str = ""
     maxmind_license_key: str = ""
 
+    # ip-api allows 45 lookups a minute for the whole server. The public canary
+    # (no login) gets at most this many of them; the rest stay for ingest. Past it
+    # the reveal shows no location.
+    public_geo_lookups_per_minute: int = 15
+
     # MaxMind GeoLite2-City: the geo sibling of the ASN DB above, same free key.
     # When maxmind_city_db_path points at a GeoLite2-City.mmdb, resolve_geoip_full
     # reads city / region / lat / lon / accuracy_radius from it locally and only
