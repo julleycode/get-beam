@@ -180,6 +180,21 @@ class IdentityResolver(
         )
         return result.scalar_one_or_none() is not None
 
+    @staticmethod
+    def _deferral_due(visitor: Visitor) -> bool:
+        """True when an outage-deferred visitor's watermark has passed.
+
+        In a PARTIAL outage the tier that answered writes a ResolutionLog row, so
+        without this the 30-day gate would block every retry the deferral just
+        scheduled and the visitor would be written off in all but name.
+        """
+        until = getattr(visitor, "resolution_deferred_until", None)
+        return (
+            until is not None
+            and (visitor.resolution_defer_count or 0) > 0
+            and until <= datetime.now(timezone.utc).replace(tzinfo=None)
+        )
+
     # ──────────────────── Helper: Domain Dedup ────────────────────
 
     async def _count_identified_for_domain(self, site_id: str, domain: str) -> int:
@@ -625,8 +640,10 @@ class IdentityResolver(
         # ── Paid provider waterfall gates ──
         # The 30-day recency skip and daily budget only guard the PAID providers
         # below, not the free prior-signal path above.
-        if not force_retry and await self.was_recently_attempted(
-            visitor.site_id, visitor.visitor_id
+        if (
+            not force_retry
+            and not self._deferral_due(visitor)
+            and await self.was_recently_attempted(visitor.site_id, visitor.visitor_id)
         ):
             logger.info("resolution_skipped_recent_attempt", visitor_id=visitor.visitor_id[:8])
             return None
@@ -791,11 +808,15 @@ class IdentityResolver(
 
         # Terminal. Clear the watermark so a later revival (IP change) or manual
         # Retry starts from a clean backoff instead of inheriting a spent one.
-        visitor.resolution_deferred_until = None
-        visitor.resolution_defer_count = 0
+        self._clear_deferral(visitor)
         visitor.identity_status = "unresolvable"
         await self.db.commit()
         return None
+
+    @staticmethod
+    def _clear_deferral(visitor: Visitor) -> None:
+        visitor.resolution_deferred_until = None
+        visitor.resolution_defer_count = 0
 
     # ──────────────────── Parallel Orchestrators ────────────────────
 
@@ -1175,6 +1196,7 @@ class IdentityResolver(
             canonical = existing_by_email.scalar_one_or_none()
             if canonical:
                 visitor.identity_status = "merged"
+                self._clear_deferral(visitor)
                 visitor.canonical_visitor_id = canonical.visitor_id
                 await self._log_owned_resolution(visitor, provider)
                 try:
@@ -1217,6 +1239,9 @@ class IdentityResolver(
         visitor.identity_status = (
             "candidate" if is_graph_candidate_provider(provider) else "identified"
         )
+        # A finished visitor must not carry a watermark into a later re-run: it
+        # would read as a due retry and skip the 30-day gate.
+        self._clear_deferral(visitor)
         await self._log_owned_resolution(visitor, provider)
         # Read the ids off the instance BEFORE the commit attempt. rollback()
         # expires every instance in the session regardless of expire_on_commit,
@@ -1291,6 +1316,7 @@ class IdentityResolver(
             visitor.identity_status = (
                 "candidate" if is_graph_candidate_provider(provider) else "identified"
             )
+            self._clear_deferral(visitor)
             try:
                 await self.db.commit()
             except Exception as exc:  # noqa: BLE001 — never crash resolve on this
