@@ -1749,6 +1749,12 @@ class Settings(BaseSettings):
     # remaining backlog — never loops unbounded.
     engage_metrics_poll_max_calls_per_sweep: int = 10
 
+    # ─── Engage learning (Phase 3a) ───
+    # Prefer the reply strategy that measurably worked for the site over the one
+    # the owner approves most. Only has data to act on when
+    # engage_outcome_capture_enabled and engage_memory_enabled are ON too.
+    engage_outcome_learning_enabled: bool = False
+
     # ─── Rate limits ───
     default_daily_resolution_budget: int = 50   # Free tier: 50 visitor identifications/day per site (BYOK = unlimited)
     # Days a failed paid-provider attempt locks the visitor against retry.
