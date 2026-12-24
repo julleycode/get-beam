@@ -248,6 +248,23 @@ describe("copy-secrets.sh", () => {
     expect(called("wrangler.args")).toBe("");
   });
 
+  it("excludes the Railway names the API does not read", () => {
+    const unused = [
+      "BEAM_DEMO_PASSWORD",
+      "BEAM_SITE_ID",
+      "EXA_API_KEY",
+      "JWT_SECRET",
+      "LEADPIPE_DEFAULT_PIXEL_ID",
+      "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+      "PIXEL_BASE_URL",
+    ];
+    respond({ railway: Object.fromEntries(unused.map((n) => [n, secretOf(n)])) });
+    const { code, output } = run("copy-secrets.sh");
+    expect(code).toBe(0);
+    expect(output).toContain(`Excluded on purpose (7)\n  ${unused.join("\n  ")}\n`);
+    expect(output).not.toContain("UNCLASSIFIED");
+  });
+
   it("fails without echoing the input when Railway returns something else", () => {
     writeFileSync(join(root, "railway.json"), `DATABASE_URL=${secretOf("DATABASE_URL")}`);
     for (const args of [[], ["--apply"]]) {

@@ -16,7 +16,14 @@
     "REDIS_URL": "forced to the Redis inside the container",
     "DB_CREATE_ALL_ON_BOOT": "forced to false; schema changes are a manual step",
     "FORWARDED_ALLOW_IPS": "would let uvicorn trust caller-supplied headers",
-    "PORT": "the port is fixed in the image"
+    "PORT": "the port is fixed in the image",
+    "BEAM_DEMO_PASSWORD": "used only by the local demo-user script",
+    "BEAM_SITE_ID": "read by the web app only; the API reads BEAM_SELF_SITE_ID",
+    "EXA_API_KEY": "not used in the code",
+    "JWT_SECRET": "no such setting; the API signs its own tokens with APP_SECRET_KEY",
+    "LEADPIPE_DEFAULT_PIXEL_ID": "removed; pixel ids are stored per site",
+    "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "used by the web app only",
+    "PIXEL_BASE_URL": "not used in the code"
   },
   "secrets": [
     "APP_SECRET_KEY",
