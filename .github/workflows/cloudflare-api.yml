@@ -75,7 +75,13 @@ jobs:
       - run: npm test
 
       - name: Shellcheck
-        run: shellcheck scripts/*.sh container/*.sh test/*.sh
+        # The scripts' "shellcheck source=" paths start at the repo root.
+        working-directory: .
+        run: >-
+          shellcheck
+          infra/cloudflare/beam-api/scripts/*.sh
+          infra/cloudflare/beam-api/container/*.sh
+          infra/cloudflare/beam-api/test/*.sh
 
       - name: Build the full image, with Chromium
         # Same way wrangler builds it: Dockerfile on stdin, repo root as context.
