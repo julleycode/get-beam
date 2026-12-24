@@ -108,20 +108,27 @@ init_sentry(settings.sentry_dsn, environment=settings.app_env)
 register_pii_encryption_hooks()
 
 
+async def create_missing_tables() -> None:
+    """Create any table that does not exist yet (``db_create_all_on_boot``).
+
+    Schema is managed by Alembic now (P3): ``alembic upgrade head`` runs in the
+    root Dockerfile CMD before the app boots. The old per-boot ALTER block (~55
+    statements) and the events->visitors IP backfill were removed — both
+    redundant: the Alembic baseline already has every column, and the write paths
+    set the data at creation (visitor_aggregator sets ip_address from the latest
+    event; sync.py saves the correct post ``source``). This stays only as a safety
+    net for fresh/local DBs; it no-ops once tables exist.
+    """
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings.validate_secret_key()
     logger.info("starting_up", env=settings.app_env)
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-        # Schema is managed by Alembic now (P3): `alembic upgrade head` runs in
-        # the Dockerfile CMD before the app boots. The old per-boot ALTER block
-        # (~55 statements) and the events->visitors IP backfill were removed —
-        # both redundant: the Alembic baseline already has every column, and the
-        # write paths set the data at creation (visitor_aggregator sets
-        # ip_address from the latest event; sync.py saves the correct post
-        # `source`). create_all stays only as a harmless safety net for
-        # fresh/local DBs; it no-ops once tables exist.
+    if settings.db_create_all_on_boot:
+        await create_missing_tables()
 
     # Start background feed-sync scheduler
     start_scheduler()

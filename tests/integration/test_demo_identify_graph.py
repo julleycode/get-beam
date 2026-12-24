@@ -24,9 +24,9 @@ from apps.api.models.beam_identity import BeamIdentityNode
 from apps.api.models.visitor import Visitor
 
 FP = "fp2_knowndevice99"
-# x-forwarded-for is required — demo_identify returns early when it can't
-# resolve a client IP, before the fingerprint lookup runs.
-HEADERS = {"x-forwarded-for": "1.2.3.4"}
+# A caller IP is required — demo_identify returns early when it can't resolve
+# one, before the fingerprint lookup runs.
+HEADERS = {"cf-connecting-ip": "1.2.3.4"}
 
 
 @pytest.mark.asyncio
