@@ -24,6 +24,29 @@ class _Redis:
     async def expire(self, k, ttl):
         return True
 
+    def pipeline(self, transaction=True):
+        return _Pipeline(self)
+
+
+class _Pipeline:
+    def __init__(self, redis):
+        self.redis, self.calls = redis, []
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    def incr(self, k):
+        self.calls.append(self.redis.incr(k))
+
+    def expire(self, k, ttl):
+        self.calls.append(self.redis.expire(k, ttl))
+
+    async def execute(self):
+        return [await call for call in self.calls]
+
 
 async def test_safe_ledger_swallows_db_error():
     async def boom():

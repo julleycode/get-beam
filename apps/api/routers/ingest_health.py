@@ -82,7 +82,7 @@ async def get_ingest_health(
     unknown OR foreign site_id rather than 403ing, so the response never leaks
     which site_ids exist.
     """
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     since = datetime.utcnow() - timedelta(minutes=window_minutes)
 

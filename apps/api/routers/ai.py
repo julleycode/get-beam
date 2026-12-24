@@ -13,10 +13,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.services.team import accessible_sites
 from apps.api.agents.prompt_safety import clean_text
 from apps.api.agents.workspace_tools import build_ask_tools, site_snapshot
 from apps.api.config import settings
-from apps.api.dependencies import get_current_user
+from apps.api.dependencies import get_current_user, verify_site_access
 from apps.api.models.database import get_db
 from apps.api.models.draft import Draft, DraftStatus
 from apps.api.models.site import Site
@@ -93,11 +94,9 @@ async def _seed_context(db: AsyncSession, user: User, site: Site | None) -> str:
     if site is not None:
         sites = [site]
     else:
-        sites = list(
-            (await db.execute(select(Site).where(Site.user_id == user.id)))
-            .scalars()
-            .all()
-        )
+        # Own + shared sites: an AI answer scoped only to owned sites would be
+        # silently wrong for a team member.
+        sites = [s for s, _ in await accessible_sites(db, user)]
     if not sites:
         return (
             "WORKSPACE DATA: the user has no sites yet — first step is to create "
@@ -126,11 +125,9 @@ async def _build_context(db: AsyncSession, user: User, site: Site | None) -> str
     if site is not None:
         sites = [site]
     else:
-        sites = list(
-            (await db.execute(select(Site).where(Site.user_id == user.id)))
-            .scalars()
-            .all()
-        )
+        # Own + shared sites: an AI answer scoped only to owned sites would be
+        # silently wrong for a team member.
+        sites = [s for s, _ in await accessible_sites(db, user)]
     if not sites:
         return (
             "WORKSPACE DATA: the user has no sites yet — first step is to create "
@@ -164,15 +161,9 @@ async def ask(
     """Answer a free-text question about the caller's Beam workspace via Gemini."""
     site: Site | None = None
     if body.site_id:
-        result = await db.execute(
-            select(Site).where(
-                Site.site_id == body.site_id, Site.user_id == user.id
-            )
-        )
-        site = result.scalar_one_or_none()
-        # 404 (not 403) so we don't leak which site_ids exist.
-        if site is None:
-            raise HTTPException(status_code=404, detail="Site not found")
+        # Read-only Q&A -> viewer is enough. verify_site_access keeps the
+        # 404-never-403 posture (and now the membership path) in one place.
+        site = await verify_site_access(db, body.site_id, user, min_role="viewer")
 
     question = clean_text(body.question, 500)
 

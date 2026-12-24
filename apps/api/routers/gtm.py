@@ -42,7 +42,7 @@ async def get_plan(
     db: AsyncSession = Depends(get_db),
 ) -> GtmPlanOut:
     _require_flag()
-    return _out(await verify_site_access(db, site_id, user))
+    return _out(await verify_site_access(db, site_id, user, min_role="viewer"))
 
 
 @router.post("/{site_id}/generate", response_model=GtmPlanOut)

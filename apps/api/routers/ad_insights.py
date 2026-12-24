@@ -60,7 +60,7 @@ async def top_ads(
     db: AsyncSession = Depends(get_db),
 ) -> TopAdsResponse:
     _require_enabled()
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     from apps.api.services.content_opportunities import top_ads_for_site
 
     ads = await top_ads_for_site(db, site_id)
@@ -87,7 +87,7 @@ async def list_opportunities(
     db: AsyncSession = Depends(get_db),
 ) -> list[ContentOpportunityOut]:
     _require_enabled()
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     rows = (
         await db.execute(
             select(ContentOpportunity)

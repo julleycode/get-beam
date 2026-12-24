@@ -64,6 +64,7 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)) -> Token
 async def get_me(user: User = Depends(get_current_user)) -> UserOut:
     out = UserOut.model_validate(user)
     out.strategy_enabled = settings.gtm_plan_enabled and settings.site_analysis_enabled
+    out.team_enabled = settings.team_seats_enabled
     return out
 
 

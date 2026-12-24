@@ -89,7 +89,7 @@ async def list_agents(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> AgentListResponse:
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
 
     # AC6: query ONLY AgentVisit — never join Visitor/Event.
     query = select(AgentVisit).where(AgentVisit.site_id == site_id)
@@ -133,7 +133,7 @@ async def get_agent_stats(
     MUST be registered before the /{agent_visit_id} detail route — FastAPI
     matches routes in registration order and "stats" would otherwise be
     swallowed by the path-param catch-all (same sharp edge visitors.py avoids)."""
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
 
     total_visits = (
         await db.execute(
@@ -171,7 +171,7 @@ async def get_agent_analytics(
     Visitor/Event. MUST be registered before the /{agent_visit_id} detail route:
     FastAPI matches routes in registration order and "analytics" would otherwise
     be swallowed by the path-param catch-all (same sharp edge as /stats)."""
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
 
     rows = await fetch_agent_visit_rows(db, site_id)
     handoff_links_count = await fetch_handoff_links_count(db, site_id)
@@ -195,7 +195,7 @@ async def get_agent_detail(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> AgentDetailOut:
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
 
     # AgentVisit has no distinct business-id column — the only identifier is the
     # Base-inherited `id` UUID PK. Parse the path param as a UUID; a malformed id

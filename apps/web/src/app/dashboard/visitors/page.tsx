@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { IntentScoreInfo } from "@/components/intent-score-info";
+import { useSiteRole } from "@/lib/use-site-role";
 import {
   Table,
   TableBody,
@@ -108,6 +109,7 @@ const latest = (...ds: string[]): string | undefined =>
 export default function VisitorsPage() {
   const searchParams = useSearchParams();
   const [siteId, setSiteId] = useState(searchParams.get("site") || "");
+  const viewerRole = useSiteRole(siteId);
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState("all");
   const [sortBy, setSortBy] = useState("intent_score");
@@ -391,6 +393,10 @@ export default function VisitorsPage() {
     siteId,
   ]);
 
+  // Viewers are read-only: hide every per-row write CTA. Backend enforces
+  // (404); this only stops a viewer clicking a button that can't work.
+  const isViewer = viewerRole === "viewer";
+
   function renderIdentity(v: (typeof visitors)[number]) {
     const s = v.identity_status;
     if (s === "verified" || s === "identified") {
@@ -433,14 +439,16 @@ export default function VisitorsPage() {
       return (
         <div className="flex items-center gap-2">
           <StatusBadge status={s} label={s.replace("_", " ")} className="opacity-60" />
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={retrying}
-            onClick={() => resolveMut.mutate(v.visitor_id)}
-          >
-            {retrying ? "Retrying…" : "Retry"}
-          </Button>
+          {!isViewer && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={retrying}
+              onClick={() => resolveMut.mutate(v.visitor_id)}
+            >
+              {retrying ? "Retrying…" : "Retry"}
+            </Button>
+          )}
         </div>
       );
     }
@@ -454,14 +462,16 @@ export default function VisitorsPage() {
         <div className="flex flex-col items-start gap-1">
           <div className="flex items-center gap-2">
             <StatusBadge status="vpn_filtered" label="Privacy hold" className="opacity-80" />
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={clearing}
-              onClick={() => setPendingClearId(v.visitor_id)}
-            >
-              {clearing ? "Clearing…" : "Clear privacy hold"}
-            </Button>
+            {!isViewer && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={clearing}
+                onClick={() => setPendingClearId(v.visitor_id)}
+              >
+                {clearing ? "Clearing…" : "Clear privacy hold"}
+              </Button>
+            )}
           </div>
           <span className="text-xs text-muted-foreground">
             Opted out of identification (privacy signal) — a policy block, not a
@@ -469,6 +479,9 @@ export default function VisitorsPage() {
           </span>
         </div>
       );
+    }
+    if (isViewer) {
+      return <span className="text-xs text-muted-foreground opacity-50">—</span>;
     }
     const busy = resolveMut.isPending && actioningId === v.visitor_id;
     return (
@@ -495,6 +508,9 @@ export default function VisitorsPage() {
     }
     if (v.enrichment_status === "enriched") {
       return <StatusBadge status="enriched" label="Enriched" />;
+    }
+    if (isViewer) {
+      return <span className="text-xs text-muted-foreground opacity-50">—</span>;
     }
     const busy = enrichMut.isPending && actioningId === v.visitor_id;
     const label = v.enrichment_status === "failed" ? "Retry enrich" : "Enrich";
@@ -526,7 +542,7 @@ export default function VisitorsPage() {
                 </Link>
               </Button>
             )}
-            {siteId && site && (
+            {siteId && site && !isViewer && (
               <ToggleChip
                 label="Auto-identify"
                 on={!!site.auto_identify_enabled}
@@ -535,7 +551,7 @@ export default function VisitorsPage() {
                 title="On = auto-identify high-intent visitors. Off = click Identify per visitor."
               />
             )}
-            {siteId && site && (
+            {siteId && site && !isViewer && (
               <ToggleChip
                 label="Hot alerts"
                 on={!!site.hot_alert_enabled}

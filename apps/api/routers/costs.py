@@ -47,7 +47,7 @@ async def get_cost_summary(
     Optional `category` / `provider` narrow every rollup. Money figures are
     estimates — see services/api_pricing.py.
     """
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
 
     # created_at is stored as naive UTC (see ApiUsageLog / events.py) — use a
     # naive cutoff so asyncpg binds it against the timestamp column. An aware

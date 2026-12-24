@@ -34,7 +34,7 @@ async def list_site_accounts(
     db: AsyncSession = Depends(get_db),
 ) -> AccountListResponse:
     _require_flag()
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     return await list_accounts(
         db, site_id, params.days, params.sort, params.page, params.page_size
     )
@@ -49,7 +49,7 @@ async def get_site_account(
     db: AsyncSession = Depends(get_db),
 ) -> AccountDetail:
     _require_flag()
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     detail = await get_account(db, site_id, domain, params.days)
     if detail is None:
         raise HTTPException(status_code=404, detail="Account not found")

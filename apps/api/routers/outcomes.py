@@ -94,7 +94,7 @@ async def list_goals(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> GoalListResponse:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     rows = (
         (
             await db.execute(
@@ -216,7 +216,7 @@ async def outcomes_report(
     ``converted`` counts DISTINCT visitors so repeatable goals don't inflate
     the people number (revenue still sums every conversion).
     """
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
 
     totals_row = (
@@ -486,7 +486,7 @@ async def rotate_webhook_secret(
     The plaintext is returned exactly once — only the Fernet ciphertext and a
     display hint are stored. Rotating immediately invalidates the old secret.
     """
-    site = await verify_site_access(db, site_id, user)
+    site = await verify_site_access(db, site_id, user, min_role="owner")
     secret = pysecrets.token_urlsafe(32)
     site.outcomes_webhook_secret_ciphertext = encrypt_key(secret)
     site.outcomes_webhook_secret_hint = make_key_hint(secret)
@@ -501,7 +501,7 @@ async def get_webhook_config(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> WebhookConfigResponse:
-    site = await verify_site_access(db, site_id, user)
+    site = await verify_site_access(db, site_id, user, min_role="viewer")
     return WebhookConfigResponse(
         configured=bool(site.outcomes_webhook_secret_ciphertext),
         hint=site.outcomes_webhook_secret_hint,

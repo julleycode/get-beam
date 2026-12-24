@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useIsViewer } from "@/lib/use-site-role";
 
 const PLATFORMS = [
   { value: "meta", label: "Meta Custom Audiences" },
@@ -41,6 +42,7 @@ type ConnectorTab = (typeof TABS)[number];
 export default function ConnectorsPage() {
   const searchParams = useSearchParams();
   const [siteId, setSiteId] = useState(searchParams.get("site") || "");
+  const isViewer = useIsViewer(siteId);
 
   const initialTab = searchParams.get("tab");
   const [tab, setTab] = useState<ConnectorTab>(
@@ -151,7 +153,7 @@ export default function ConnectorsPage() {
               pattern in this app, so the panel always renders and the backend
               returns a clean "not enabled" error when ad_audiences_enabled is
               off — see phase-1-foundation plan step E2. */}
-          <AdConnectPanel siteId={siteId} segments={segments} />
+          {!isViewer && <AdConnectPanel siteId={siteId} segments={segments} />}
 
           <Card>
             <CardHeader>
@@ -210,9 +212,17 @@ export default function ConnectorsPage() {
 
         {/* ── Connect CRM: live sync to a CRM / webhook ── */}
         <TabsContent value="connect" className="space-y-6">
-          {/* Renders nothing while the backend Slack flag is off (routes 404). */}
-          <SlackConnectionPanel siteId={siteId} />
-          <CrmConnectPanel siteId={siteId} segments={segments} />
+          {isViewer ? (
+            <p className="text-sm text-muted-foreground">
+              Connectors are read-only for viewers.
+            </p>
+          ) : (
+            <>
+              {/* Renders nothing while the backend Slack flag is off (routes 404). */}
+              <SlackConnectionPanel siteId={siteId} />
+              <CrmConnectPanel siteId={siteId} segments={segments} />
+            </>
+          )}
         </TabsContent>
 
         {/* ── Import from CRM: known-contacts list (moved from Settings) ── */}
@@ -252,15 +262,17 @@ export default function ConnectorsPage() {
                     onChange={handleKnownUpload}
                   />
                   <div className="flex items-center gap-3">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={knownBusy}
-                      onClick={() => knownFileRef.current?.click()}
-                    >
-                      {knownBusy ? "Working…" : "Upload CSV"}
-                    </Button>
-                    {!!knownCount && (
+                    {!isViewer && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={knownBusy}
+                        onClick={() => knownFileRef.current?.click()}
+                      >
+                        {knownBusy ? "Working…" : "Upload CSV"}
+                      </Button>
+                    )}
+                    {!!knownCount && !isViewer && (
                       <Button
                         variant="ghost"
                         size="sm"

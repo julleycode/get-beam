@@ -53,7 +53,7 @@ async def list_exclusions(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[ExclusionOut]:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     rows = (
         await db.execute(
             select(SiteExclusion)

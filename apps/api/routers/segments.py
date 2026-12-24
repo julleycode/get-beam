@@ -24,7 +24,7 @@ async def list_segments(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> SegmentListResponse:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     result = await db.execute(
         select(Segment).where(Segment.site_id == site_id).order_by(Segment.created_at.desc())

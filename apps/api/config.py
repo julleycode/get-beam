@@ -1673,6 +1673,12 @@ class Settings(BaseSettings):
     # and postal-address send rules apply whether or not this is on.
     cold_outbound_enabled: bool = False
 
+    # ─── Team seats ───
+    # Max-plan owners share all their sites with teammates (member or viewer).
+    # OFF: the /team routes 404 and existing memberships grant nothing. Needs
+    # migration a2d5f9c31e07.
+    team_seats_enabled: bool = False
+
     # ─── ICP-fit scoring ───
     # Deterministic 0-100 scoring of a visitor against the site's REVIEWED
     # `sites.site_profile` ICP. Gates ONLY the aggregation second pass

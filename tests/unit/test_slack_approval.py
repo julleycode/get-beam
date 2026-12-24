@@ -12,6 +12,7 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
+from cryptography.fernet import Fernet
 
 from apps.api.config import Settings, settings
 from apps.api.services import slack_client, slack_notifier
@@ -284,7 +285,7 @@ class TestConfig:
             app_env="production",
             app_secret_key="x" * 32,
             token_encryption_key="k",
-            encryption_key="k",
+            encryption_key=Fernet.generate_key().decode(),
         )
         base.update(kw)
         return Settings(**base)

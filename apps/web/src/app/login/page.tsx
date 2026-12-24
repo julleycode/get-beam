@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import { getTeamInviteReturnPath } from "@/lib/team-invite-return";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +22,7 @@ const HAS_CLERK = !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
 export default function LoginPage() {
   const router = useRouter();
+  const returnPath = getTeamInviteReturnPath(useSearchParams().get("redirect_url"));
   const [email, setEmail] = useState("demo@getbeam.fyi");
   const [password, setPassword] = useState("password123");
   const [error, setError] = useState("");
@@ -47,7 +49,7 @@ export default function LoginPage() {
     try {
       const result = await api.login(email, password);
       api.setToken(result.access_token);
-      router.push("/dashboard");
+      router.push(returnPath ?? "/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -95,7 +97,10 @@ export default function LoginPage() {
             </Button>
             <p className="text-center text-sm text-muted-foreground">
               No account?{" "}
-              <Link href="/signup" className="underline hover:text-foreground">
+              <Link
+                href={returnPath ? `/signup?redirect_url=${encodeURIComponent(returnPath)}` : "/signup"}
+                className="underline hover:text-foreground"
+              >
                 Sign up
               </Link>
             </p>

@@ -97,7 +97,7 @@ async def get_config(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ConversionConfigOut:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     _require_platform(platform)
     cfg = await _get_config(db, site_id, platform)
     if cfg is None:
@@ -137,7 +137,7 @@ async def list_deliveries(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> DeliveryPage:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     total = (
         await db.execute(
             select(func.count()).select_from(AdConversionDelivery).where(

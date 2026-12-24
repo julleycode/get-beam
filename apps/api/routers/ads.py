@@ -100,7 +100,7 @@ async def list_connections(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[AdConnectionOut]:
-    await _owned_site(db, site_id, user)
+    await _owned_site(db, site_id, user, min_role="viewer")
     result = await db.execute(
         select(AdConnection).where(AdConnection.site_id == site_id)
     )

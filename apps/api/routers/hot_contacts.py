@@ -65,7 +65,7 @@ async def get_hot_imported_contacts(
     (404, never 403 — never leak which site_ids exist), matching every sibling
     site-scoped router.
     """
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     summary = await hot_contacts_summary(db, site_id, days=days, limit=limit)
     return HotContactsSummary(
         active_count=summary["active_count"],
@@ -123,7 +123,7 @@ async def get_job_changes(
     dependency as every sibling site-scoped route (404, never 403 — never leak
     which site_ids exist). Empty while job-change detection is disabled.
     """
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     events = await get_job_change_events(db, site_id, limit=limit)
     return JobChangeFeed(
         count=len(events),

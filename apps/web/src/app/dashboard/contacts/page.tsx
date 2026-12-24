@@ -29,10 +29,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useIsViewer } from "@/lib/use-site-role";
 
 export default function ImportedContactsPage() {
   const searchParams = useSearchParams();
   const [siteId, setSiteId] = useState(searchParams.get("site") || "");
+  const isViewer = useIsViewer(siteId);
 
   const [contacts, setContacts] = useState<ImportedContact[]>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -134,12 +136,14 @@ export default function ImportedContactsPage() {
                 className="hidden"
                 onChange={handleUpload}
               />
-              <Button
-                onClick={() => fileRef.current?.click()}
-                disabled={busy}
-              >
-                {busy ? "Importing…" : "Upload CSV"}
-              </Button>
+              {!isViewer && (
+                <Button
+                  onClick={() => fileRef.current?.click()}
+                  disabled={busy}
+                >
+                  {busy ? "Importing…" : "Upload CSV"}
+                </Button>
+              )}
 
               {error && (
                 <p className="text-sm text-destructive" role="alert">

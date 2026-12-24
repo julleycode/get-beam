@@ -122,7 +122,7 @@ async def known_contacts_count(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> KnownCountOut:
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
     n = (
         await db.execute(
             select(func.count()).select_from(KnownContact).where(KnownContact.site_id == site_id)

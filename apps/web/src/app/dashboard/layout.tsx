@@ -26,6 +26,7 @@ import {
   Building2,
   Sparkles,
   Compass,
+  UserPlus,
 } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ClerkAppShell } from "@/components/clerk-app-shell";
@@ -87,6 +88,7 @@ const EASYENGAGE_ITEMS: NavItem[] = [
 const GENERAL_ITEMS: NavItem[] = [
   { href: "/dashboard/feature-board", label: "Feature Board", icon: Lightbulb },
   { href: "/dashboard/referrals", label: "Referrals", icon: Gift },
+  { href: "/dashboard/team", label: "Team", icon: UserPlus },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
 ];
 
@@ -372,6 +374,7 @@ function SidebarBody({
   userEmail,
   isAdmin,
   showStrategy,
+  showTeam,
   pathname,
   onNavigate,
   onReplayTour,
@@ -380,12 +383,16 @@ function SidebarBody({
   userEmail: string;
   isAdmin: boolean;
   showStrategy: boolean;
+  showTeam: boolean;
   pathname: string;
   onNavigate?: () => void;
   onReplayTour?: () => void;
   /** href → why this tab isn't useful yet. Absent href = not dimmed. */
   dimMap?: Record<string, string>;
 }) {
+  const generalItems = showTeam
+    ? GENERAL_ITEMS
+    : GENERAL_ITEMS.filter((item) => item.href !== "/dashboard/team");
   const trackItems = showStrategy ? [STRATEGY_ITEM, ...EASYTRACK_ITEMS] : EASYTRACK_ITEMS;
 
   return (
@@ -436,7 +443,7 @@ function SidebarBody({
 
         <Separator className="my-2" />
 
-        {GENERAL_ITEMS.map((item) => (
+        {generalItems.map((item) => (
           <NavLink
             key={item.href}
             href={item.href}
@@ -515,6 +522,7 @@ function DashboardLayoutInner({
   const userEmail = me?.email ?? "";
   const isAdmin = me?.is_admin === true;
   const showStrategy = me?.strategy_enabled === true;
+  const showTeam = me?.team_enabled === true;
 
   // Progressive nav gating: tabs are only useful once their prerequisite data
   // exists. Gated on `me` so they don't fire before the auth token is synced.
@@ -632,6 +640,7 @@ function DashboardLayoutInner({
           userEmail={userEmail}
           isAdmin={isAdmin}
           showStrategy={showStrategy}
+          showTeam={showTeam}
           pathname={pathname}
           onReplayTour={() => setTourOpen(true)}
           dimMap={dimMap}
@@ -649,6 +658,7 @@ function DashboardLayoutInner({
               userEmail={userEmail}
               isAdmin={isAdmin}
               showStrategy={showStrategy}
+              showTeam={showTeam}
               pathname={pathname}
               onNavigate={() => setMobileNavOpen(false)}
               onReplayTour={() => setTourOpen(true)}

@@ -57,7 +57,7 @@ def _client(session):
 async def _get_stats(monkeypatch, flag: bool) -> dict:
     monkeypatch.setattr(agents_router.settings, "agent_detection_enabled", flag)
 
-    async def _no_op_verify(_db, _site_id, _user):
+    async def _no_op_verify(_db, _site_id, _user, min_role="member"):
         return None
 
     monkeypatch.setattr(agents_router, "_verify_site_access", _no_op_verify)

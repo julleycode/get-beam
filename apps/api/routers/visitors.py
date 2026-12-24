@@ -90,7 +90,7 @@ async def list_visitors(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> VisitorListResponse:
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
 
     # Hide "ghost" rows: zero-pageview fragment visitors created by
     # storage-blocked subframe tracker instances, which only ever emitted
@@ -311,7 +311,7 @@ async def list_visitor_countries(
     country would collapse the dropdown to that single option.
     One GROUP BY — not paginated. Defined before the /{visitor_id} route so
     "countries" isn't swallowed as a visitor id."""
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
     filters = await _build_visitor_filters(
         db,
         site_id,
@@ -363,7 +363,7 @@ async def list_visitor_ai_sources(
     point) excludes synthetic agent-derived rows. Attribution-only surface —
     never touches emailability. Defined before /{visitor_id} so "ai-sources"
     isn't swallowed as a visitor id."""
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
     filters = await _build_visitor_filters(
         db,
         site_id,
@@ -398,10 +398,13 @@ async def get_visitor_stats(
 ) -> VisitorStatsResponse:
     """Get enrichment and identity stats for a site, including the
     segmentation-trigger progress count and the daily identification quota."""
-    await _verify_site_access(db, site_id, user)
+    site = await _verify_site_access(db, site_id, user, min_role="viewer")
 
     counts = await _compute_visitor_stat_counts(db, site_id)
-    budget = await check_identify_budget(db, site_id, user.id)
+    # Budget/BYOK entitlement belongs to the site OWNER, not the caller: a
+    # team member spends the owner's allowance (same as the quota metering
+    # below), so this must never read the requester's own keys/limits.
+    budget = await check_identify_budget(db, site_id, site.user_id)
 
     return VisitorStatsResponse(
         total_visitors=counts["total"],
@@ -737,7 +740,7 @@ async def get_visitor_detail(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> VisitorDetailOut:
-    site = await _verify_site_access(db, site_id, user)
+    site = await _verify_site_access(db, site_id, user, min_role="viewer")
 
     result = await db.execute(
         select(Visitor).where(
@@ -910,7 +913,7 @@ async def get_agent_timeline(
     fetch events, and a foreign-but-syntactically-valid ``visitor_id``, both look
     identical): returns 200 + ``entries: []``, never a 404.
     """
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
 
     from apps.api.models.agent_fetch_event import AgentFetchEvent
     from apps.api.models.agent_handoff_link import AgentHandoffLink
@@ -968,9 +971,12 @@ async def enrich_visitor(
 
     Daily cap: 3 enrichments/day (free tier). BYOK all APIs to unlock unlimited.
     """
-    await _verify_site_access(db, site_id, user)
+    site = await _verify_site_access(db, site_id, user)
 
-    budget = await check_enrich_budget(db, site_id, user.id)
+    # Budget/BYOK entitlement belongs to the site OWNER, not the caller: a
+    # team member spends the owner's allowance (same as the quota metering
+    # below), so this must never read the requester's own keys/limits.
+    budget = await check_enrich_budget(db, site_id, site.user_id)
     if not budget["allowed"]:
         return {
             "status": "limit_reached",
@@ -1352,7 +1358,7 @@ async def clear_privacy_hold(
     + ``_verify_site_access``. A caller without the site gets 404 (not 403 — no
     id-existence leak). Idempotent: clearing a not-held row is a 200 no-op.
     """
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="owner")
 
     result = await db.execute(
         select(Visitor).where(
@@ -1405,6 +1411,11 @@ async def manual_identify_visitor(
     visitor = result.scalar_one_or_none()
     if not visitor:
         raise HTTPException(status_code=404, detail="Visitor not found")
+    # Same hold /resolve honours. The owner can lift it with clear-privacy-hold.
+    if visitor.do_not_resolve:
+        raise HTTPException(
+            status_code=409, detail=_SKIP_REASON_MESSAGES["privacy_opt_out"]
+        )
 
     # ── Identity-write erasure guard (Track A §1b, path 4a) ──
     # This route is the second front door into IdentifiedVisitor: the resolver's
@@ -1625,7 +1636,10 @@ async def resolve_site_visitors(
 
     site = await _verify_site_access(db, site_id, user)
 
-    budget = await check_identify_budget(db, site_id, user.id)
+    # Budget/BYOK entitlement belongs to the site OWNER, not the caller: a
+    # team member spends the owner's allowance (same as the quota metering
+    # below), so this must never read the requester's own keys/limits.
+    budget = await check_identify_budget(db, site_id, site.user_id)
     if not budget["allowed"]:
         return {
             "status": "limit_reached",
@@ -1720,7 +1734,7 @@ async def osint_scan_visitor(
     if not settings.enable_osint_scan:
         return {"status": "disabled", "message": "OSINT scanning is not enabled."}
 
-    await _verify_site_access(db, site_id, user)
+    site = await _verify_site_access(db, site_id, user)
 
     result = await db.execute(
         select(Visitor).where(Visitor.site_id == site_id, Visitor.visitor_id == visitor_id)
@@ -1759,7 +1773,7 @@ async def osint_scan_visitor(
             "message": "Already scanned. Showing existing results (use re-scan to refresh).",
         }
 
-    budget = await check_osint_budget(db, site_id, user.id)
+    budget = await check_osint_budget(db, site_id, site.user_id)
     if not budget["allowed"]:
         return {
             "status": "limit_reached",
@@ -1811,7 +1825,7 @@ async def resolve_social_visitor(
     if not settings.enable_osint_scan:
         return {"status": "disabled", "message": "OSINT scanning is not enabled."}
 
-    await _verify_site_access(db, site_id, user)
+    site = await _verify_site_access(db, site_id, user)
 
     visitor = (await db.execute(
         select(Visitor).where(Visitor.site_id == site_id, Visitor.visitor_id == visitor_id)
@@ -1843,7 +1857,7 @@ async def resolve_social_visitor(
         return {"status": "complete",
                 "message": "Already resolved. Use re-scan to refresh."}
 
-    budget = await check_osint_budget(db, site_id, user.id)
+    budget = await check_osint_budget(db, site_id, site.user_id)
     if not budget["allowed"]:
         return {
             "status": "limit_reached",

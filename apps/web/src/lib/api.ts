@@ -21,6 +21,10 @@ import type {
   Site,
   SiteUpdate,
   ConsentMode,
+  TeamOverview,
+  TeamMemberEntry,
+  TeamInvitePreview,
+  TeamAcceptResponse,
   AgentProfile,
   AgentProfileUpdate,
   FeatureRequest,
@@ -321,6 +325,7 @@ class ApiClient {
       full_name: string | null;
       is_admin?: boolean;
       strategy_enabled?: boolean;
+      team_enabled?: boolean;
     }>("/api/v1/auth/me");
   }
 
@@ -382,6 +387,64 @@ class ApiClient {
 
   async getSite(siteId: string) {
     return this.request<Site>(`/api/v1/sites/${siteId}`);
+  }
+
+  // ── Team seats ───────────────────────────────────────────
+  // Sharing is account-level: one invite shares every site the owner has, now
+  // and in future. `members` = people I invited; `memberships` = workspaces I
+  // was invited into.
+
+  async getTeam() {
+    return this.request<TeamOverview>("/api/v1/team");
+  }
+
+  /**
+   * Invite by email. Throws with a structured `detail` on 402
+   * (`team_seats_unavailable` = plan has no seats, `team_seat_limit_reached` =
+   * all seats taken) — same shape as `site_limit_reached`, so callers branch on
+   * `detail.code` and open the upgrade modal.
+   */
+  async inviteTeamMember(email: string, role: "member" | "viewer") {
+    return this.request<TeamMemberEntry & { email_sent: boolean }>(
+      "/api/v1/team/invites",
+      { method: "POST", body: JSON.stringify({ email, role }) }
+    );
+  }
+
+  async updateTeamMemberRole(memberId: string, role: "member" | "viewer") {
+    return this.request<TeamMemberEntry>(`/api/v1/team/members/${memberId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    });
+  }
+
+  // Revoke a pending invite or remove an active member. Access is lost at once.
+  async revokeTeamMember(memberId: string) {
+    return this.request<void>(`/api/v1/team/members/${memberId}`, {
+      method: "DELETE",
+    });
+  }
+
+  // Leave someone else's workspace (the member's own side of a membership).
+  async leaveTeam(membershipId: string) {
+    return this.request<void>(`/api/v1/team/memberships/${membershipId}`, {
+      method: "DELETE",
+    });
+  }
+
+  // Public (pre-auth) — powers the /team-invite landing page. A dead or expired
+  // token returns `{ valid: false }` rather than an error.
+  async previewTeamInvite(token: string) {
+    return this.request<TeamInvitePreview>(
+      `/api/v1/team/invites/${encodeURIComponent(token)}/preview`
+    );
+  }
+
+  async acceptTeamInvite(token: string) {
+    return this.request<TeamAcceptResponse>("/api/v1/team/accept", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
   }
 
   // Permanently delete a site and ALL of its data. Destructive + irreversible.
@@ -2094,6 +2157,12 @@ export type {
   Site,
   SiteUpdate,
   ConsentMode,
+  TeamRole,
+  TeamMemberEntry,
+  TeamMembership,
+  TeamOverview,
+  TeamInvitePreview,
+  TeamAcceptResponse,
   AgentProfile,
   AgentProfileUpdate,
   AgentOffer,

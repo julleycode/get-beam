@@ -25,7 +25,7 @@ The loop (3 steps, this IS the product story):
 |---|---|---|---|
 | Free | $0/mo | 10/mo | 1 website. Name, job, company; LinkedIn & Twitter profiles; AI writes the reply; basic analytics; unlimited email & social outreach. No card needed. |
 | Pro | $19/mo | 50/mo | Everything in Free + priority support + 3 websites. "Most popular". |
-| Max | $49/mo | Unlimited | Everything in Pro + team seats + API access + unlimited websites. |
+| Max | $49/mo | Unlimited | Everything in Pro + team seats (5) + API access + unlimited websites. |
 
 Yearly billing: 20% off. Cancel anytime, 2 clicks, no contracts, no "talk to sales" gate. You only pay when Beam identifies real people.
 

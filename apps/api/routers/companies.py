@@ -24,7 +24,7 @@ async def list_companies(
     user: User = Depends(get_current_user),
 ) -> dict:
     """List companies identified for a site, ordered by intent score."""
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     offset = (page - 1) * page_size
 

@@ -91,7 +91,7 @@ async def get_connection(
     db: AsyncSession = Depends(get_db),
 ) -> SlackConnectionStatus:
     _require_enabled()
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     conn = await _get_connection(db, site_id)
     if conn is None or conn.status == "disconnected":
         return SlackConnectionStatus(connected=False, status="not_connected")
@@ -116,7 +116,7 @@ async def connect(
     db: AsyncSession = Depends(get_db),
 ) -> SlackConnectResponse:
     _require_enabled()
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="owner")
     if not settings.mock_external_apis and not (
         settings.slack_client_id and settings.slack_client_secret and settings.slack_redirect_uri
     ):
@@ -256,7 +256,7 @@ async def disconnect(
     db: AsyncSession = Depends(get_db),
 ) -> SlackOkResponse:
     _require_enabled()
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="owner")
     conn = await _get_connection(db, site_id)
     if conn is not None:
         conn.status = "disconnected"
