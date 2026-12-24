@@ -49,7 +49,7 @@ Không click → không có "người" để nối. Đọc câu trả lời tron
                              │
 ┌────────────────────────────▼────────────────────────────────────┐
 │  Tầng C — IDENTIFY (nối từ B: AI-attributed priority)           │
-│  resolution_runner → identity_resolver (PDL / Proxycurl…)       │
+│  resolution_runner → identity_resolver (PDL / Apollo…)          │
 │  Ghi: identified_visitors                                       │
 │  Nay: ai_attributable_human.desc(), rồi intent_score.desc()     │
 └─────────────────────────────────────────────────────────────────┘
@@ -244,7 +244,7 @@ order_by = (ai_attributable_human.desc(), Visitor.intent_score.desc())
 
 Marker **vẫn không** gọi write path (emailability separation giữ nguyên); chỉ dùng AI attribution làm tín hiệu xếp hàng tiên ưu.
 
-Provider keys (PDL/Proxycurl) trống → resolution trả công ty, không cá nhân. Chỉ sau (ops: fill keys) mới ra "John Smith"; nay là "company X found, queued first".
+Provider keys (PDL) trống → resolution trả công ty, không cá nhân. Chỉ sau (ops: fill keys) mới ra "John Smith"; nay là "company X found, queued first".
 
 ---
 

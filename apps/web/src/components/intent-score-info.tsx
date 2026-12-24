@@ -3,6 +3,8 @@
 // apps/api/services/visitor_aggregator.py::calculate_intent_score() — if the
 // weights change there, update this copy too.
 
+import { DEEP_SIGNAL, HIGH_INTENT, RESOLUTION_FLOOR } from "@/lib/definitions";
+
 export function IntentScoreInfo() {
   return (
     <div className="space-y-2">
@@ -41,9 +43,9 @@ export function IntentScoreInfo() {
         </li>
       </ul>
       <p className="text-muted-foreground">
-        <span className="font-medium text-foreground">20+</span> unlocks identity resolution ·{" "}
-        <span className="font-medium text-foreground">40+</span> flags a hot lead (instant alert) ·{" "}
-        <span className="font-medium text-foreground">60+</span> triggers social intelligence.
+        <span className="font-medium text-foreground">{RESOLUTION_FLOOR}+</span> unlocks identity resolution ·{" "}
+        <span className="font-medium text-foreground">{HIGH_INTENT}+</span> flags a hot lead (instant alert) ·{" "}
+        <span className="font-medium text-foreground">{DEEP_SIGNAL}+</span> triggers social intelligence.
       </p>
     </div>
   );

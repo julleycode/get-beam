@@ -17,6 +17,7 @@ from apps.api.services.team import accessible_sites
 from apps.api.agents.prompt_safety import clean_text
 from apps.api.agents.workspace_tools import build_ask_tools, site_snapshot
 from apps.api.config import settings
+from apps.api.definitions.intent_bands import RESOLUTION_FLOOR
 from apps.api.dependencies import get_current_user, verify_site_access
 from apps.api.models.database import get_db
 from apps.api.models.draft import Draft, DraftStatus
@@ -64,9 +65,10 @@ _TOOL_PREAMBLE = (
 )
 
 _RULES = (
-    "PRODUCT RULES: Identity is resolved only for visitors with intent score "
-    ">= 40. Segmentation becomes worthwhile once ~10+ enriched visitors "
-    "accumulate. Campaign status flows draft -> approved -> active -> "
+    "PRODUCT RULES: Identity resolution normally needs an intent score of at "
+    f"least {RESOLUTION_FLOOR}. Some visitors are waived below it; the visitor's "
+    "skip reason says why one was not resolved. Segmentation becomes worthwhile "
+    "once ~10+ enriched visitors accumulate. Campaign status flows draft -> approved -> active -> "
     "completed; emails send only while a campaign is 'active' (human-approval "
     "gate), capped at 50/hour per site. Social reply drafts sit in 'pending' "
     "until the user approves them."
@@ -81,7 +83,7 @@ async def _site_line(db: AsyncSession, site: Site) -> str:
         f'- Site "{snap["name"]}" ({snap["url"]}): '
         f"{snap['total_visitors']} visitors, {snap['identified']} identified, "
         f"{snap['enriched']} enriched, {snap['ready_to_identify']} ready to "
-        f"identify (intent>=40), {snap['enriched_unsegmented']} enriched-but-unsegmented, "
+        f"identify, {snap['enriched_unsegmented']} enriched-but-unsegmented, "
         f"{snap['segments']} segments; campaigns: {camp['draft']} draft, "
         f"{camp['active']} active, {camp['completed']} completed; "
         f"pixel {'installed' if snap['pixel_installed'] else 'NOT installed'}."

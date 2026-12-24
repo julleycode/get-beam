@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { api, AgentTimelineEntry, OsintAccount, SocialPost, VisitorDetail } from "@/lib/api";
 import { aiSourceLabel } from "@/lib/ai-sources";
+import { DISPLAY_STRONG, HIGH_INTENT, RESOLUTION_FLOOR } from "@/lib/definitions";
 import { icpFitLabel, icpFitTooltip } from "@/lib/icp-fit-copy";
 import { cn } from "@/lib/utils";
 import { CardGridSkeleton, PageHeaderSkeleton, StatGridSkeleton } from "@/components/skeletons";
@@ -77,9 +78,9 @@ function IntentRing({ score }: { score: number }) {
   const circ = 2 * Math.PI * r;
   const pct = Math.max(0, Math.min(100, score));
   const stroke =
-    score >= 70 ? "stroke-intent-high" : score >= 40 ? "stroke-warning" : "stroke-muted-foreground";
+    score >= DISPLAY_STRONG ? "stroke-intent-high" : score >= HIGH_INTENT ? "stroke-warning" : "stroke-muted-foreground";
   const text =
-    score >= 70 ? "text-intent-high" : score >= 40 ? "text-warning" : "text-muted-foreground";
+    score >= DISPLAY_STRONG ? "text-intent-high" : score >= HIGH_INTENT ? "text-warning" : "text-muted-foreground";
   return (
     <div className="flex flex-col items-center gap-1">
       <div className="relative h-16 w-16">
@@ -916,7 +917,7 @@ export default function VisitorDetailPage() {
                 <p className="text-sm font-medium">This visitor is anonymous</p>
                 <p className="max-w-sm text-xs text-muted-foreground">
                   {visitor.coverage_note ||
-                    "Not enough intent signal to resolve an identity yet. Intent 40+ unlocks resolution."}
+                    `Not enough intent signal to resolve an identity yet. Intent ${RESOLUTION_FLOOR}+ normally unlocks resolution.`}
                 </p>
               </div>
             </Section>

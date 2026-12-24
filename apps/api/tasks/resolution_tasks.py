@@ -5,6 +5,7 @@ import asyncio
 import structlog
 from sqlalchemy import select
 
+from apps.api.definitions.intent_bands import DEEP_SIGNAL
 from apps.api.models.database import async_session
 from apps.api.models.site import Site
 from apps.api.models.visitor import Visitor
@@ -136,13 +137,13 @@ async def _process_site(db, site_id: str) -> tuple[int, int]:
                 identified.resolution_provider
             ):
                 await increment_usage(db, str(site_user_id))
-            # Cascade enrichment: PDL → Proxycurl → Twitter (auto)
+            # Cascade enrichment: PDL → Apollo → Twitter (auto)
             profile = await enricher.enrich_tier1(visitor, identified)
             if profile:
                 enriched += 1
 
                 # ── Social Intelligence: fetch context for high-intent visitors ──
-                if visitor.intent_score >= 60:
+                if visitor.intent_score >= DEEP_SIGNAL:
                     try:
                         social_context = await social_intel.fetch_social_context(
                             profile,

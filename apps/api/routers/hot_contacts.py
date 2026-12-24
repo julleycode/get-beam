@@ -1,4 +1,4 @@
-"""Hot imported contacts (identity-honesty Phase 6) — read-only dashboard feed.
+"""Recently active contacts (identity-honesty Phase 6) — read-only dashboard feed.
 
 DELIBERATELY A SEPARATE ROUTER FILE from ``routers/contacts.py`` (Phase 4).
 That file already registers ``GET /{site_id}/contacts/{visitor_id}``; a
@@ -35,30 +35,30 @@ logger = structlog.get_logger()
 router = APIRouter()
 
 
-class HotContact(BaseModel):
+class RecentlyActiveContact(BaseModel):
     visitor_id: str
     email: str | None
     full_name: str | None
     last_activity_at: str | None
 
 
-class HotContactsSummary(BaseModel):
+class RecentlyActiveContactsSummary(BaseModel):
     """"N of your M imported contacts active this week."""
 
     active_count: int
     total_count: int
     window_days: int
-    contacts: list[HotContact]
+    contacts: list[RecentlyActiveContact]
 
 
-@router.get("/{site_id}/contacts/hot", response_model=HotContactsSummary)
+@router.get("/{site_id}/contacts/hot", response_model=RecentlyActiveContactsSummary)
 async def get_hot_imported_contacts(
     site_id: str,
     days: int = Query(DEFAULT_ACTIVITY_WINDOW_DAYS, ge=1, le=90),
     limit: int = Query(MAX_HOT_CONTACTS_RETURNED, ge=1, le=MAX_HOT_CONTACTS_RETURNED),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> HotContactsSummary:
+) -> RecentlyActiveContactsSummary:
     """Imported contacts with real activity in the last ``days`` days.
 
     Site ownership goes through the shared ``verify_site_access`` dependency
@@ -67,12 +67,12 @@ async def get_hot_imported_contacts(
     """
     await verify_site_access(db, site_id, user, min_role="viewer")
     summary = await hot_contacts_summary(db, site_id, days=days, limit=limit)
-    return HotContactsSummary(
+    return RecentlyActiveContactsSummary(
         active_count=summary["active_count"],
         total_count=summary["total_count"],
         window_days=summary["window_days"],
         contacts=[
-            HotContact(
+            RecentlyActiveContact(
                 visitor_id=c["visitor_id"],
                 email=c["email"],
                 full_name=c["full_name"],

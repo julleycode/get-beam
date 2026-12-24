@@ -16,13 +16,11 @@ import structlog
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.definitions.intent_bands import HIGH_INTENT
 from apps.api.models.draft import Draft, DraftStatus
 from apps.api.models.visitor import Visitor
 
 logger = structlog.get_logger()
-
-# Same intent bar as the resolution sweep + hot-alert: a "qualified" lead.
-HIGH_INTENT = 40
 
 
 def derive_rates(visitors: int, identified: int, high_intent: int, acted_high: int) -> dict:

@@ -23,7 +23,7 @@ _DEFAULT_PRICES: dict[str, float] = {
     "apollo": 0.0,           # free tier
     "ipinfo": 0.0,           # free tier
     # Enrichment cascade
-    "proxycurl": 0.01,       # LinkedIn profile
+    "proxycurl": 0.01,       # historical — provider dead 2025-07-04
     "twitter": 0.0,          # bearer-token free tier
     # OSINT
     "osint-industries": 1.0,  # $1 / credit

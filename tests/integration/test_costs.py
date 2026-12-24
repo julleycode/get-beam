@@ -74,7 +74,7 @@ async def cost_setup(test_client, test_db):
     # Owned (free) identity resolutions — $0, served from Beam's own data.
     test_db.add(_log(site_id, "form_capture", "identity", True, 0.0, now))
     test_db.add(_log(site_id, "svid_reconcile", "identity", True, 0.0, now))
-    test_db.add(_log(site_id, "proxycurl", "enrichment", True, 0.01, now))
+    test_db.add(_log(site_id, "apollo", "enrichment", True, 0.01, now))
     test_db.add(_log(site_id, "osint-industries", "osint", True, 1.0, now, units=1))
     test_db.add(_log(site_id, "pdl", "identity", True, 0.01, old))  # excluded at days=30
     await test_db.commit()

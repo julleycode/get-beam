@@ -119,18 +119,18 @@ export interface ImportedContactList {
 // Phase 6 — "N of your M imported contacts active this week". Activity is
 // resolved through the merged-child pointer server-side; the phantom's own
 // last_seen is meaningless here.
-export interface HotImportedContact {
+export interface RecentlyActiveContact {
   visitor_id: string;
   email: string | null;
   full_name: string | null;
   last_activity_at: string | null;
 }
 
-export interface HotImportedContactsSummary {
+export interface RecentlyActiveContactsSummary {
   active_count: number;
   total_count: number;
   window_days: number;
-  contacts: HotImportedContact[];
+  contacts: RecentlyActiveContact[];
 }
 
 // ── Blog CMS types ──────────────────────────────────────
