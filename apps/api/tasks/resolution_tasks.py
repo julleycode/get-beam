@@ -13,6 +13,7 @@ from apps.api.services.auto_drafter import AutoDrafter
 from apps.api.services.billing import check_usage_allowed, increment_usage
 from apps.api.services.celery_app import celery_app
 from apps.api.services.enricher import Enricher
+from apps.api.services.identity_classification import is_unconfirmed_capture
 from apps.api.services.identity_resolver import IdentityResolver
 from apps.api.services.resolution_eligibility import (
     ai_attributable_visitor_filter,
@@ -131,7 +132,9 @@ async def _process_site(db, site_id: str) -> tuple[int, int]:
         if identified:
             resolved += 1
             # Increment billing usage counter after successful resolution
-            if site_user_id is not None:
+            if site_user_id is not None and not is_unconfirmed_capture(
+                identified.resolution_provider
+            ):
                 await increment_usage(db, str(site_user_id))
             # Cascade enrichment: PDL → Proxycurl → Twitter (auto)
             profile = await enricher.enrich_tier1(visitor, identified)

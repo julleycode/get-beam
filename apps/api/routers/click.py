@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.models.database import get_db
 from apps.api.models.site import Site
-from apps.api.models.visitor_email import VisitorEmail
+from apps.api.models.visitor_email import VisitorEmail, mark_verified
 from apps.api.services.link_decorator import decode_bid
 from apps.api.services.rate_limiter import limiter
 
@@ -250,16 +250,17 @@ async def click_redirect(
             from apps.api.services.pii_crypto import email_hash, encrypt_pii
 
             await db.execute(
-                pg_insert(VisitorEmail)
-                .values(
-                    site_id=site_id,
-                    visitor_id=visitor_id,
-                    email=email,
-                    source="email_click",
-                    email_ciphertext=encrypt_pii(email),
-                    email_bidx=email_hash(email),
+                mark_verified(
+                    pg_insert(VisitorEmail).values(
+                        site_id=site_id,
+                        visitor_id=visitor_id,
+                        email=email,
+                        source="email_click",
+                        server_verified=True,
+                        email_ciphertext=encrypt_pii(email),
+                        email_bidx=email_hash(email),
+                    )
                 )
-                .on_conflict_do_nothing(constraint="uq_visitor_email_site_vid_email")
             )
             await db.commit()
             logger.info(

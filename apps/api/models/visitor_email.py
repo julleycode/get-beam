@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, String, Text, UniqueConstraint, Index, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Boolean, DateTime, Index, String, Text, UniqueConstraint, func, text
+from sqlalchemy.dialects.postgresql import UUID, Insert
 from sqlalchemy.orm import Mapped, mapped_column
 
 from apps.api.models.database import Base
@@ -28,6 +28,16 @@ VISITOR_EMAIL_SOURCES: frozenset[str] = frozenset({
     "url_param",     # ?email= URL param (pixel — first-party-capture Phase 1)
     "other",         # normalization fallback for any unrecognized value
 })
+
+
+# Sources only the server can establish. A browser claiming one is mislabelled.
+SERVER_ONLY_SOURCES = frozenset({"utm", "manual", "email_click"})
+
+
+def browser_source(raw: str | None) -> str:
+    """``normalize_source`` for a label that came from the browser."""
+    src = normalize_source(raw)
+    return "other" if src in SERVER_ONLY_SOURCES else src
 
 
 def normalize_source(raw: str | None) -> str:
@@ -61,9 +71,23 @@ class VisitorEmail(Base):
     visitor_id: Mapped[str] = mapped_column(String(100), nullable=False)
     email: Mapped[str] = mapped_column(String(320), nullable=False)
     source: Mapped[str] = mapped_column(String(20), default="form")
+    # True only when the server established the address itself (a token it
+    # decrypted, a click it redirected). False for anything a browser asserted.
+    server_verified: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     # Phase 05 (encrypt PII at rest) — added nullable, not yet read/written.
     # email_ciphertext holds the Fernet-encrypted address; email_bidx is the
     # HMAC blind index used for equality/uniqueness lookups once we cut over.
     email_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
     email_bidx: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+def mark_verified(stmt: Insert) -> Insert:
+    """Upsert for a server-established address: a browser may have claimed the
+    same one first, and that row must not hide the proof."""
+    return stmt.on_conflict_do_update(
+        constraint="uq_visitor_email_site_vid_email",
+        set_={"server_verified": True, "source": stmt.excluded.source},
+    )

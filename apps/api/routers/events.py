@@ -837,9 +837,9 @@ async def _process_signal_events(
                 # newsletter/identify/mailto_click/url_param). Sanitized, capped,
                 # and normalized to the canonical source enum (AC13) — an
                 # unrecognized value becomes "other", never free text.
-                from apps.api.models.visitor_email import normalize_source
+                from apps.api.models.visitor_email import browser_source
 
-                src = normalize_source(event.source)
+                src = browser_source(event.source)
                 emails_to_upsert.append({
                     "site_id": batch.site_id,
                     "visitor_id": batch.visitor_id,
@@ -868,6 +868,7 @@ async def _process_signal_events(
                         "visitor_id": batch.visitor_id,
                         "email": decoded_email,
                         "source": "utm",
+                        "server_verified": True,
                     })
                     logger.info(
                         "utm_bid_identified",
@@ -954,6 +955,7 @@ async def _process_signal_events(
 
     # Phase 05 (5b): dual-write encrypted columns. This is a CORE insert, so the
     # ORM mapper-event hooks don't fire — populate ciphertext + blind index here.
+    from apps.api.models.visitor_email import mark_verified
     from apps.api.services.pii_crypto import email_hash, encrypt_pii
 
     for row in emails_to_upsert:
@@ -967,6 +969,8 @@ async def _process_signal_events(
                     constraint="uq_visitor_email_site_vid_email"
                 )
             )
+            if row.get("server_verified"):
+                stmt = mark_verified(pg_insert(VisitorEmail).values(**row))
             await db.execute(stmt)
         except Exception as exc:
             logger.warning(

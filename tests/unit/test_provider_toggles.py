@@ -90,6 +90,7 @@ class TestCapturedEmailPdlGate:
         resolver._graph_node_by_email = AsyncMock(return_value=None)  # P6 dep
         resolver._save_identified = AsyncMock(return_value="FORM_CAPTURE")
         with patch("apps.api.services.identity_resolver.settings") as s:
+            s.browser_capture_review_enabled = False
             s.enrich_captured_email_pdl = enrich_flag
             result = await resolver._check_prior_signals(visitor)
         return resolver, result

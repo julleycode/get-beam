@@ -24,6 +24,7 @@ from apps.api.models.site import Site
 from apps.api.models.visitor import Visitor
 from apps.api.services.billing import check_usage_allowed, increment_usage
 from apps.api.services.enricher import Enricher
+from apps.api.services.identity_classification import is_unconfirmed_capture
 from apps.api.services.identity_resolver import IdentityResolver
 from apps.api.services.resolution_eligibility import (
     ai_attributable_visitor_filter,
@@ -175,7 +176,8 @@ async def run_resolution_for_site(
             )
             if identified:
                 counters["resolved"] += 1
-                await increment_usage(db, site.user_id)
+                if not is_unconfirmed_capture(identified.resolution_provider):
+                    await increment_usage(db, site.user_id)
                 profile = await enricher.enrich_tier1(visitor, identified)
                 if profile:
                     counters["enriched"] += 1

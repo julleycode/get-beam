@@ -39,7 +39,9 @@ from apps.api.services.company_resolver import (
 )
 from apps.api.services.identity_classification import (
     PAID_PERSON_GRAPH_PROVIDERS,
-    is_graph_candidate_provider,
+    BROWSER_CAPTURE_PROVIDER,
+    is_unconfirmed_capture,
+    starts_as_candidate,
     is_verified_identity,
     name_email_consistent,
 )
@@ -233,6 +235,21 @@ class IdentityResolver(
             logger.warning("suppression_email_check_failed", error=str(exc))
             return False
 
+    async def _server_verified(
+        self, site_id: str, visitor_ids: list[str], email: str
+    ) -> bool:
+        """Whether the server, not a browser, tied this address to the visitor."""
+        from apps.api.models.visitor_email import VisitorEmail
+
+        rows = await self.db.execute(
+            select(VisitorEmail.server_verified).where(
+                VisitorEmail.site_id == site_id,
+                VisitorEmail.visitor_id.in_(visitor_ids),
+                VisitorEmail.email == email,
+            )
+        )
+        return any(rows.scalars())
+
     async def _is_erased(self, email: str) -> bool:
         """True if this person was erased platform-wide. Fails closed."""
         from apps.api.services.graph_erasure import GRAPH_WRITE_BLOCKING_SCOPES
@@ -386,16 +403,33 @@ class IdentityResolver(
             svid_c = getattr(visitor, "server_visitor_id", None)
             if svid_c and svid_c != visitor.visitor_id:
                 vid_candidates.append(svid_c)
+            review = settings.browser_capture_review_enabled
+            capture_order = [VisitorEmail.server_verified.desc()] if review else []
             email_result = await self.db.execute(
                 select(VisitorEmail.email)
                 .where(
                     VisitorEmail.site_id == visitor.site_id,
                     VisitorEmail.visitor_id.in_(vid_candidates),
                 )
-                .order_by(VisitorEmail.created_at.desc())
+                .order_by(*capture_order, VisitorEmail.created_at.desc())
                 .limit(1)
             )
             captured_email = email_result.scalar_one_or_none()
+            if captured_email and review and not await self._server_verified(
+                visitor.site_id, vid_candidates, captured_email
+            ):
+                # Already waiting for review, or a graph guess that a browser
+                # claim must not upgrade.
+                if deterministic_only:
+                    captured_email = None
+                else:
+                    # No graph lookup: a stranger's POST must not read a name out
+                    # of the cross-customer graph.
+                    return await self._save_identified(
+                        visitor,
+                        {"email": captured_email, "confidence_score": 0.5},
+                        BROWSER_CAPTURE_PROVIDER,
+                    )
 
             if captured_email:
                 logger.info(
@@ -1241,7 +1275,7 @@ class IdentityResolver(
         # how high its confidence_score is. Only deterministic first-party signals
         # and human confirmation produce a flat "identified".
         visitor.identity_status = (
-            "candidate" if is_graph_candidate_provider(provider) else "identified"
+            "candidate" if starts_as_candidate(provider) else "identified"
         )
         await self._log_owned_resolution(visitor, provider)
         # Read the ids off the instance BEFORE the commit attempt. rollback()
@@ -1315,7 +1349,7 @@ class IdentityResolver(
             ):
                 row.do_not_email = False
             visitor.identity_status = (
-                "candidate" if is_graph_candidate_provider(provider) else "identified"
+                "candidate" if starts_as_candidate(provider) else "identified"
             )
             try:
                 await self.db.commit()
@@ -1347,10 +1381,27 @@ class IdentityResolver(
 
         return identified
 
+    async def share_confirmed_capture(
+        self, visitor: Visitor, identified: IdentifiedVisitor
+    ) -> None:
+        """The graph write (and co-op credit) held back until a human confirmed."""
+        data = {
+            "email": identified.email,
+            "full_name": identified.full_name,
+            "confidence_score": identified.confidence_score,
+        }
+        wrote = await self._upsert_beam_identity(visitor, data, "form_capture")
+        if wrote and settings.identity_coop_enabled:
+            from apps.api.services.identity_coop import maybe_record_contribution
+
+            await maybe_record_contribution(self.db, visitor, data, "form_capture")
+
     async def _upsert_beam_identity(
         self, visitor: Visitor, data: dict, provider: str
     ) -> bool:
         """Write (fingerprint, email) to graph. True iff a row was really written."""
+        if is_unconfirmed_capture(provider):
+            return False
         fp = getattr(visitor, "fingerprint", None)
         email = data.get("email")
         if not fp or not email:

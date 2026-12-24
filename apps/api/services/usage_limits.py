@@ -17,6 +17,7 @@ from apps.api.models.api_key import UserApiKey
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.site import Site
 from apps.api.models.visitor import IdentifiedVisitor, ResolutionLog
+from apps.api.services.identity_classification import BROWSER_CAPTURE_PROVIDER
 from apps.api.services.redis_client import get_redis
 
 logger = structlog.get_logger()
@@ -96,6 +97,11 @@ async def get_identify_usage(db: AsyncSession, site_id: str) -> int:
         select(func.count()).select_from(IdentifiedVisitor).where(
             IdentifiedVisitor.site_id == site_id,
             IdentifiedVisitor.resolved_at >= today,
+            # Unconfirmed browser claims are free: a script could otherwise use up
+            # the day's allowance.
+            IdentifiedVisitor.resolution_provider.is_distinct_from(
+                BROWSER_CAPTURE_PROVIDER
+            ),
         )
     )
     return result.scalar() or 0

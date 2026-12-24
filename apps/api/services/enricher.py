@@ -34,6 +34,7 @@ from apps.api.models.api_key import UserApiKey
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services.gemini_client import GeminiError, gemini_generate
+from apps.api.services.identity_classification import is_unconfirmed_capture
 from apps.api.services.key_vault import decrypt_key
 from apps.api.services.redis_client import get_redis
 from apps.api.services.usage_logger import log_api_call
@@ -218,6 +219,8 @@ class Enricher:
         if not identified.email:
             logger.info("enrichment_skipped_no_email", visitor_id=visitor.visitor_id[:8])
             return None
+        if is_unconfirmed_capture(getattr(identified, "resolution_provider", None)):
+            return None  # never spend on a claim nobody has confirmed
 
         # Known-contact routing: if this email is already in the customer's CRM
         # list, they own its data — skip the paid enrichment waterfall entirely.

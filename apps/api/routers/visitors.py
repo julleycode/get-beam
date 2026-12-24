@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 import structlog
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
-from sqlalchemy import select, func, or_, update
+from sqlalchemy import delete, select, func, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import settings
@@ -15,6 +15,7 @@ from apps.api.models.visitor import (
     ResolutionLog,
     Visitor,
 )
+from apps.api.models.site import Site
 from apps.api.models.visitor_email import VisitorEmail
 from apps.api.dependencies import get_current_user, verify_site_access as _verify_site_access
 from apps.api.routers.visitors_helpers import (
@@ -46,7 +47,7 @@ from apps.api.services.agent_visitor_filters import human_only_visitor_filter
 from apps.api.services.billing import check_usage_allowed, increment_usage
 from apps.api.services.conviction import build_conviction
 from apps.api.services.enricher import Enricher
-from apps.api.services.identity_classification import identity_level
+from apps.api.services.identity_classification import identity_level, is_unconfirmed_capture
 from apps.api.services.identity_resolver import IdentityResolver
 from apps.api.services.known_hash import email_hash
 from apps.api.services.rate_limiter import limiter
@@ -66,6 +67,11 @@ from apps.api.services.usage_limits import (
 )
 
 logger = structlog.get_logger()
+
+_CONFIRM_FIRST = {
+    "status": "not_identified",
+    "message": "Confirm this person first. The email came from a form and nobody has checked it.",
+}
 
 router = APIRouter()
 
@@ -1008,6 +1014,8 @@ async def enrich_visitor(
             "status": "not_identified",
             "message": "Visitor must be identified (email/name) before enrichment.",
         }
+    if is_unconfirmed_capture(identified.resolution_provider):
+        return _CONFIRM_FIRST
 
     enrich_result = await db.execute(
         select(EnrichmentProfile).where(
@@ -1215,7 +1223,8 @@ async def resolve_one_visitor(
     identified = await IdentityResolver(db).resolve(visitor, force_retry=is_retry)
 
     if identified:
-        await increment_usage(db, site.user_id)
+        if not is_unconfirmed_capture(identified.resolution_provider):
+            await increment_usage(db, site.user_id)
         try:
             await Enricher(db).enrich_tier1(visitor, identified)
         except Exception as e:
@@ -1577,6 +1586,15 @@ async def reject_candidate(
         )
         .values(do_not_email=True)
     )
+    # Otherwise the next sweep reads the same claim and asks the same question.
+    if settings.browser_capture_review_enabled:
+        await db.execute(
+            delete(VisitorEmail).where(
+                VisitorEmail.site_id == site_id,
+                VisitorEmail.visitor_id == visitor_id,
+                VisitorEmail.server_verified.is_(False),
+            )
+        )
     await db.commit()
 
     logger.info("candidate_rejected", visitor_id=visitor_id[:8], site_id=site_id)
@@ -1598,18 +1616,31 @@ async def confirm_candidate(
     high, ever promotes a candidate on its own.
     """
     visitor = await _load_candidate_visitor(db, site_id, visitor_id, user)
+    identified = (
+        await db.execute(
+            select(IdentifiedVisitor).where(
+                IdentifiedVisitor.site_id == site_id,
+                IdentifiedVisitor.visitor_id == visitor_id,
+            )
+        )
+    ).scalar_one_or_none()
 
     confirmed_at = datetime.now(timezone.utc).replace(tzinfo=None)
     visitor.identity_status = "identified"
-    await db.execute(
-        update(IdentifiedVisitor)
-        .where(
-            IdentifiedVisitor.site_id == site_id,
-            IdentifiedVisitor.visitor_id == visitor_id,
-        )
-        .values(confirmed_at=confirmed_at)
+    capture = identified is not None and is_unconfirmed_capture(
+        identified.resolution_provider
     )
+    if identified is not None:
+        identified.confirmed_at = confirmed_at
+    if capture:
+        identified.resolution_provider = "form_capture"
     await db.commit()
+
+    if capture:
+        # What an identification normally does on the spot was held back until now.
+        site = (await db.execute(select(Site).where(Site.site_id == site_id))).scalar_one()
+        await increment_usage(db, site.user_id)
+        await IdentityResolver(db).share_confirmed_capture(visitor, identified)
 
     logger.info("candidate_confirmed", visitor_id=visitor_id[:8], site_id=site_id)
     return {
@@ -1755,6 +1786,8 @@ async def osint_scan_visitor(
             "status": "not_identified",
             "message": "Visitor must have an email before OSINT scanning.",
         }
+    if is_unconfirmed_capture(identified.resolution_provider):
+        return _CONFIRM_FIRST
 
     prof_result = await db.execute(
         select(EnrichmentProfile).where(
@@ -1842,6 +1875,8 @@ async def resolve_social_visitor(
     if not identified or not identified.email:
         return {"status": "not_identified",
                 "message": "Visitor must have an email before social resolution."}
+    if is_unconfirmed_capture(identified.resolution_provider):
+        return _CONFIRM_FIRST
 
     profile = (await db.execute(
         select(EnrichmentProfile).where(

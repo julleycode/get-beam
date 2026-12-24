@@ -936,6 +936,12 @@ class Settings(BaseSettings):
     # harm the erasure feature claims to prevent.
     identity_write_erasure_guard_enabled: bool = True
 
+    # Anyone can POST "this visitor typed this email" to the public ingest
+    # endpoint. When true, such a capture waits for a human to confirm it: until
+    # then it is not emailed, exported, shared across customers, or enriched.
+    # Cost: genuine form captures need that one click too.
+    browser_capture_review_enabled: bool = False
+
     # ─── Server-side AI-fetch capture beacon (Handoff Detection H5) ───
     # When true, POST /api/v1/agents/fetch-beacon accepts an authenticated
     # server-side beacon (from the getbeam.fyi edge middleware) that classifies

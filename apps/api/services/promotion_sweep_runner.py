@@ -91,6 +91,11 @@ async def run_promotion_sweep_once(db: AsyncSession) -> dict[str, int]:
         )
         .where(
             VisitorEmail.source == "utm",
+            *(
+                [VisitorEmail.server_verified.is_(True)]
+                if settings.browser_capture_review_enabled
+                else []
+            ),
             VisitorEmail.created_at >= cutoff,
             Visitor.identity_status.not_in(_TERMINAL_STATUSES),
         )
