@@ -13,7 +13,7 @@ metadata:
 
 **Date:** 12-10-26
 **Complexity:** COMPLEX
-**Status:** Phase 1 🔨 CODE DONE 24-12-26 (retired-vocabulary edits held); Phases 2 and 3 ⏳ PLANNED
+**Status:** Phase 1 🔨 CODE DONE 24-12-26 (retired-vocabulary edits held); Phase 2 🧪 TESTING 24-12-26 (founder check open); Phase 3 ⏳ PLANNED
 
 - Program type: PHASE PROGRAM (3 phases, strictly sequential, not parallel-safe)
 - Scope: cross-cutting — no feature folder; lives in `process/general-plans/active/definitions-registry-metrics-layer_10-10-26/`
@@ -452,7 +452,7 @@ PVL/EVL loop bookkeeping (`results.tsv`, iteration reports) also lives flat in t
 |---|---|
 | 0 — Pre-program (SPEC, INNOVATE, plans) | ✅ COMPLETE |
 | 1 — Definitions Registry | 🔨 CODE DONE 24-12-26 — five retired-vocabulary edits held until the operator's production legacy-status count |
-| 2 — Metrics Layer | ⏳ PLANNED |
+| 2 — Metrics Layer | 🧪 TESTING 24-12-26 — founder check and review decision open |
 | 3 — Daily Gate Counts Successes | ⏳ PLANNED — entry-gated on Step 0 (founder) |
 
 Status values: ⏳ PLANNED | 🔨 CODE DONE | 🧪 TESTING | ✅ VERIFIED (tested AND user confirmed working) | 🚧 BLOCKED | ✅ COMPLETE
@@ -538,6 +538,8 @@ Never hand an executor "the whole program". EXECUTE always receives exactly one 
 ## Current Execution State
 
 24-12-26: Phase 1 executed with user approval, retired-vocabulary edits held back (`process/general-plans/backlog/definitions-registry-phase-1-residuals_NOTE_24-12-26.md`). Next: the operator's production count. The state below predates this.
+
+24-12-26: Phase 2 executed. Open before it is VERIFIED: the founder's look at the labels (G2-12) and the decision in `harness/phase-2/review-decision.json`. Phase 3 stays on hold.
 
 Last updated: 13-10-26 (after PVL supplement cycle 2)
 Completed phases: Phase 0 (Planning)
