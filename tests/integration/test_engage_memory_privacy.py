@@ -30,9 +30,14 @@ from apps.api.models.post import Post
 from apps.api.models.site import Site
 from apps.api.models.social_account import Platform, SocialAccount
 from apps.api.models.suppression import SuppressionEntry
+from apps.api.models.database import Base
 from apps.api.models.user import User
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
+from apps.api.services import engage_memory
 from apps.api.services import graph_erasure as ge
+from apps.api.services import pii_crypto, platforms, sync
+from apps.api.services.engage_metrics_poll import run_engage_metrics_poll
+from apps.api.services.engage_outcome_sweep import run_engage_outcome_sweep
 from apps.api.services.engage_memory import derive_author_bidx, record_engage_outcome
 from apps.api.services.engage_track_record import compute_track_record
 from apps.api.services.pii_crypto import email_hash
@@ -113,12 +118,15 @@ async def _draft(
 async def _visitor(
     s: AsyncSession,
     site_id: str,
-    handle: str,
+    handle: str | None,
     *,
     email: str | None = None,
     do_not_resolve: bool = False,
 ) -> str:
-    """An identified visitor whose enrichment names the social handle."""
+    """An identified visitor whose enrichment names the social handle.
+
+    ``handle=None`` is a visitor who was identified but never enriched.
+    """
     vid = f"v-{uuid.uuid4().hex[:10]}"
     s.add(
         Visitor(
@@ -136,7 +144,8 @@ async def _visitor(
             site_id=site_id, visitor_id=vid, email=email or f"{handle}@example.com"
         )
     )
-    s.add(EnrichmentProfile(site_id=site_id, visitor_id=vid, twitter_handle=handle))
+    if handle:
+        s.add(EnrichmentProfile(site_id=site_id, visitor_id=vid, twitter_handle=handle))
     await s.flush()
     return vid
 
@@ -150,6 +159,53 @@ async def _reply(s: AsyncSession, draft: Draft, **kw) -> bool:
         platform_ref=kw.pop("platform_ref", f"m-{uuid.uuid4().hex[:10]}"),
         observed_at=_NOW,
         **kw,
+    )
+
+
+async def _observe(s: AsyncSession, monkeypatch, drafts, *, body: str = "hi") -> None:
+    """Run the real metrics poll and reply sweep with one new reply per draft.
+
+    Only the X client is faked. Raises if either producer recorded nothing.
+    """
+    for draft in drafts:
+        draft.platform_comment_id = f"c-{draft.id.hex}"
+    await s.commit()
+    ids = [d.platform_comment_id for d in drafts]
+
+    class FakeX:
+        async def fetch_reply_mentions(self, token, *, limit):
+            return [
+                {
+                    "id": f"in-{uuid.uuid4().hex[:10]}",
+                    "author_id": "third-party",
+                    "text": body,
+                    "referenced_tweets": [{"type": "replied_to", "id": i}],
+                }
+                for i in ids
+            ]
+
+        async def get_tweets_metrics(self, token, batch):
+            return {i: {"like_count": 1} for i in batch}
+
+    async def token(db, account):
+        return "token"
+
+    monkeypatch.setattr(settings, "engage_outcome_capture_enabled", True)
+    monkeypatch.setattr(platforms, "get_platform_service", lambda platform: FakeX())
+    monkeypatch.setattr(sync, "_get_fresh_token", token)
+    assert await run_engage_metrics_poll(s) == len(ids)
+    assert await run_engage_outcome_sweep(s) == len(ids)
+
+
+async def _contact_keys(s: AsyncSession, draft: Draft) -> list[str | None]:
+    return list(
+        (
+            await s.execute(
+                select(EngageOutcome.contact_bidx).where(
+                    EngageOutcome.draft_id == draft.id
+                )
+            )
+        ).scalars()
     )
 
 
@@ -338,6 +394,105 @@ async def test_erased_contact_is_never_keyed_again(sessions):
         assert await _memory_handles(s, "target", "control") == {"control"}
 
 
+async def _erase_by_email_only(s: AsyncSession, email: str) -> uuid.UUID:
+    """Erase through a second site that knows the person's email but no handle."""
+    _, site, _ = await _owner(s, "byemail")
+    vid = await _visitor(s, site.site_id, None, email=email)
+    await s.commit()
+    req = await ge.enqueue_erasure(s, site_id=site.site_id, visitor_id=vid)
+    assert req.author_bidx_list is None, "the request must start without a handle key"
+    return req.id
+
+
+@pytest.mark.parametrize("old_targets", [False, True])
+async def test_contact_erased_by_email_is_never_keyed_again(
+    sessions, monkeypatch, old_targets
+):
+    """The handle key is known only through memory, which the sweep deletes.
+
+    ``old_targets``: enqueued by a process still running the previous release, so
+    neither the engage targets nor the migration's backfill reached it.
+    """
+    async with sessions() as s:
+        _, _, target, _, control = await _two_contacts(s, "mail")
+        req_id = await _erase_by_email_only(s, "target@example.com")
+        if old_targets:
+            await s.execute(
+                update(ErasureRequest).values(
+                    targets=["beam_identity_graph", "identity_signals"]
+                )
+            )
+            await s.commit()
+    await ge.run_graph_erasure_sweep()
+    async with sessions() as s:
+        req = await s.get(ErasureRequest, req_id)
+        assert req.status == "done"
+        drafts = [await s.get(Draft, d.id) for d in (target, control)]
+        await _observe(s, monkeypatch, drafts)
+        assert await _contact_keys(s, target) == [None] * 3
+        control_keys = await _contact_keys(s, control)
+        assert len(control_keys) == 3 and all(control_keys)
+        assert req.author_bidx_list == [derive_author_bidx(Platform.twitter, "target")]
+        assert await _memory_handles(s, "target", "control") == {"control"}
+
+
+async def test_erasure_keys_survive_a_rolled_back_attempt(sessions, monkeypatch):
+    """Keys and deletes commit together: a failed attempt saves neither, and the
+    retry saves each key once even when the request already carried one."""
+    known = derive_author_bidx(Platform.twitter, "old_handle")
+    key = derive_author_bidx(Platform.twitter, "target")
+    async with sessions() as s:
+        await _two_contacts(s, "retry")
+        req_id = await _erase_by_email_only(s, "target@example.com")
+        await s.execute(update(ErasureRequest).values(author_bidx_list=[known, key]))
+        await s.execute(
+            update(EngageContactMemory)
+            .where(EngageContactMemory.author_bidx == key)
+            .values(author_bidx="renamed")
+        )
+        await s.commit()
+
+    real = ge._engage_outcomes_unlink_stmt
+    monkeypatch.setattr(
+        ge, "_engage_outcomes_unlink_stmt", lambda keys: text("SELECT 1/0")
+    )
+    async with sessions() as s:
+        assert await ge._process_claimed(s, await ge._claim_next(s)) is False
+    async with sessions() as s:
+        req = await s.get(ErasureRequest, req_id)
+        assert (req.status, req.author_bidx_list) == ("pending", [known, key])
+        rows = (await s.execute(select(EngageContactMemory.author_bidx))).scalars()
+        assert "renamed" in set(rows), "the delete was not rolled back"
+
+    monkeypatch.setattr(ge, "_engage_outcomes_unlink_stmt", real)
+    await ge.run_graph_erasure_sweep()
+    async with sessions() as s:
+        req = await s.get(ErasureRequest, req_id)
+        assert (req.status, req.author_bidx_list) == ("done", [known, key, "renamed"])
+
+
+async def test_erased_contact_lookup_can_use_its_index(sessions):
+    """This lookup runs on every outcome write."""
+    async with sessions() as s:
+        await s.execute(text("SET LOCAL enable_seqscan = off"))
+        captured = []
+        real = s.execute
+
+        async def spy(stmt, *a, **k):
+            captured.append(stmt)
+            return await real(stmt, *a, **k)
+
+        s.execute = spy
+        await engage_memory._erasure_requested(s, "k")
+        s.execute = real
+        sql = captured[0].compile(dialect=s.bind.dialect)
+        params = tuple(sql.params[name] for name in sql.positiontup)
+        conn = await s.connection()
+        result = await conn.exec_driver_sql(f"EXPLAIN {sql}", params)
+        plan = "\n".join(result.scalars())
+        assert "ix_erasure_requests_author_bidx_list" in plan, plan
+
+
 async def test_repoll_does_not_backfill_a_historical_row(sessions, monkeypatch):
     async with sessions() as s:
         draft = await _draft(s, await _owner(s, "nobf"), "someone")
@@ -354,20 +509,43 @@ async def test_repoll_does_not_backfill_a_historical_row(sessions, monkeypatch):
 # ─────────────────────────── write gates (AC-6 / AC-7) ───────────────────────────
 
 
-async def test_inbound_reply_body_not_persisted(sessions):
+async def test_inbound_reply_body_not_persisted(sessions, monkeypatch, caplog):
+    """The real reply sweep is handed a body; it must reach no table and no log."""
     sentinel = "PRIVATE-BODY-SENTINEL"
     async with sessions() as s:
         owner = await _owner(s, "f5")
         await _visitor(s, owner[1].site_id, "someone")
-        await _reply(s, await _draft(s, owner, "someone", body=sentinel))
-        await s.commit()
-        for table in ("engage_contact_memory", "engage_outcomes"):
-            rows = (await s.execute(text(f"SELECT t::text FROM {table} t"))).scalars()
+        draft = await _draft(s, owner, "someone")
+        with capture_logs() as logs:
+            await _observe(s, monkeypatch, [draft], body=sentinel)
+        assert "engage_outcome_sweep_done" in {e["event"] for e in logs}
+        assert sentinel not in str(logs) and sentinel not in caplog.text
+        for table in Base.metadata.tables:
+            rows = (await s.execute(text(f'SELECT t::text FROM "{table}" t'))).scalars()
             dumped = list(rows)
-            assert dumped, f"{table} is empty — the check would be vacuous"
-            assert not any(sentinel in r for r in dumped)
-            # Nor the handle or address in the clear.
-            assert not any("someone" in r for r in dumped)
+            assert not any(sentinel in r for r in dumped), table
+            if table in ("engage_contact_memory", "engage_outcomes"):
+                assert dumped, f"{table} is empty — the check would be vacuous"
+                # Nor the handle or address in the clear.
+                assert not any("someone" in r for r in dumped)
+
+
+@pytest.mark.parametrize("key", ["", "not-a-fernet-key"])
+async def test_no_memory_is_written_when_the_handle_cannot_be_encrypted(
+    sessions, monkeypatch, key
+):
+    """encrypt_pii hands the plaintext back when its key is missing or malformed."""
+    async with sessions() as s:
+        owner = await _owner(s, "nokey")
+        await _visitor(s, owner[1].site_id, "someone")
+        draft = await _draft(s, owner, "someone")
+        monkeypatch.setattr(settings, "pii_hmac_key", "still-set")
+        monkeypatch.setattr(settings, "pii_encryption_key", key)
+        monkeypatch.setattr(settings, "encryption_key", key)
+        monkeypatch.setattr(pii_crypto, "_fernet", None)
+        assert await _reply(s, draft) is True, "the outcome itself is still recorded"
+        rows = (await s.execute(select(EngageContactMemory.handle_ciphertext))).scalars()
+        assert list(rows) == []
 
 
 async def _accrues(s, tag: str, prepare) -> set[str]:
@@ -439,8 +617,6 @@ async def test_ambiguous_handle_fails_closed(sessions):
 
 
 async def test_memory_failure_never_costs_the_outcome_row(sessions, monkeypatch):
-    from apps.api.services import engage_memory
-
     async def boom(*a, **k):
         await a[0].execute(text("SELECT 1/0"))  # genuinely aborts the transaction
 

@@ -61,6 +61,12 @@ class ErasureRequest(Base):
     __table_args__ = (
         Index("idx_erasure_requests_status_created", "status", "created_at"),
         Index("idx_erasure_requests_site", "requesting_site_id"),
+        # engage_memory._erasure_requested runs on every outcome write.
+        Index(
+            "ix_erasure_requests_author_bidx_list",
+            "author_bidx_list",
+            postgresql_using="gin",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(

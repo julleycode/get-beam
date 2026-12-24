@@ -483,27 +483,38 @@ def _engage_outcomes_unlink_stmt(author_bidxs: list[str]):
 
 
 async def _process_claimed(db: AsyncSession, claimed: dict) -> bool:
-    """Run one claimed row's destructive work. Never raises."""
+    """Run one claimed row's destructive work. Never raises.
+
+    Handle keys found through contact memory are saved back onto the request in
+    the SAME transaction as the deletes: ``engage_memory`` reads that column as the
+    do-not-key list, and the memory rows they came from are gone afterwards.
+    """
     bidx = claimed["email_bidx_list"]
     fps = claimed["fingerprint_list"]
-    author_bidxs = list(claimed.get("author_bidx_list") or [])
+    stored = list(claimed.get("author_bidx_list") or [])
+    # The engage targets always run: a process still on the previous release can
+    # enqueue the shorter list after the migration has extended the older rows.
+    targets = dict.fromkeys(
+        [*claimed["targets"], "engage_contact_memory", "engage_outcomes"]
+    )
     try:
-        if bidx or fps or author_bidxs:
+        if bidx or fps or stored:
             # Boundary 2: ONE explicit transaction, tombstone-first, no
             # intervening commit. The `async with` makes that structurally
             # obvious at the call site rather than prose-only.
             async with db.begin():
+                # Read first, whatever the target order: the deletes below remove
+                # the rows this lookup depends on.
+                found = await _author_bidxs_for_emails(db, bidx) if bidx else []
+                author_bidxs = list(dict.fromkeys([*stored, *found]))
                 if bidx:
                     await db.execute(_tombstone_stmt(bidx))
-                for target in claimed["targets"]:
+                for target in targets:
                     if target == "beam_identity_graph":
                         await db.execute(_graph_delete_stmt(bidx, fps))
                     elif target == "engage_contact_memory":
-                        # Before the delete: these rows are the lookup's source.
-                        author_bidxs += await _author_bidxs_for_emails(db, bidx)
                         await db.execute(_engage_memory_delete_stmt(bidx, author_bidxs))
                     elif target == "engage_outcomes":
-                        author_bidxs += await _author_bidxs_for_emails(db, bidx)
                         if author_bidxs:
                             await db.execute(_engage_outcomes_unlink_stmt(author_bidxs))
                     elif target == "identity_signals":
@@ -513,6 +524,12 @@ async def _process_claimed(db: AsyncSession, claimed: dict) -> bool:
                             await db.execute(_identity_signals_delete_stmt(bidx))
                     else:
                         logger.warning("erasure_unknown_target", target=target)
+                if author_bidxs != stored:
+                    await db.execute(
+                        update(ErasureRequest)
+                        .where(ErasureRequest.id == claimed["id"])
+                        .values(author_bidx_list=author_bidxs)
+                    )
 
         await db.execute(
             update(ErasureRequest)

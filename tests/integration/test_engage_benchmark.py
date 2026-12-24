@@ -43,17 +43,19 @@ async def _site(
     strategy: str = "direct",
     when: datetime = _IN_WEEK,
     measured: bool = True,
+    owner_id: uuid.UUID | None = None,
     **consent: bool,
 ) -> str:
     """One site with one send and one replying contact inside `when`'s week."""
-    user = User(id=uuid.uuid4(), email=f"{uuid.uuid4().hex[:10]}@test.com")
-    s.add(user)
-    await s.flush()
+    if owner_id is None:
+        owner_id = uuid.uuid4()
+        s.add(User(id=owner_id, email=f"{owner_id.hex[:10]}@test.com"))
+        await s.flush()
     slug = f"b_{uuid.uuid4().hex[:10]}"
     s.add(
         Site(
             site_id=slug,
-            user_id=user.id,
+            user_id=owner_id,
             name=slug,
             url="https://b.example.com",
             category=category,
@@ -63,7 +65,7 @@ async def _site(
     await s.flush()
     draft = Draft(
         id=uuid.uuid4(),
-        user_id=user.id,
+        user_id=owner_id,
         type=DraftType.comment,
         platform=Platform.twitter,
         ai_content="reply",
@@ -130,6 +132,25 @@ async def test_engage_benchmark_k_floor_writes_no_row_below_5(sessions):
         assert (row.contributing_site_count, row.sends) == (5, 5)
         assert (row.sample_contacts, row.positive_contacts) == (5, 5)
         assert (row.period_start, row.period_end) == (_START, _END)
+
+
+async def test_floor_counts_owners_not_sites(sessions):
+    """An owner of four sites could subtract them and read the fifth's numbers."""
+    async with sessions() as s:
+        [first] = await _consenting(s, 1)
+        owner_id = (
+            await s.execute(select(Site.user_id).where(Site.site_id == first))
+        ).scalar_one()
+        await _consenting(s, 3, owner_id=owner_id)
+        await _consenting(s, 3)  # 7 sites, 4 owners
+        assert await bench.aggregate_engage_benchmarks(s) == 0
+        assert await _rows(s) == []
+
+        await _consenting(s, 1)
+        assert await bench.aggregate_engage_benchmarks(s) == 1
+        [row] = await _rows(s)
+        # The column still means what it says: sites, not owners.
+        assert (row.contributing_site_count, row.sends) == (8, 8)
 
 
 async def test_nonconsenting_site_leaves_no_trace(sessions):

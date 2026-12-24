@@ -5,7 +5,8 @@ engage-learning-agent Phase 2. Five additive objects:
 1. ``engage_contact_memory`` — per-contact facts (PII, erasable).
 2. ``engage_benchmarks`` — k-anonymous cross-tenant aggregates (no PII).
 3. ``sites.engage_learning_contribution_enabled`` — its own consent, default OFF.
-4. ``erasure_requests.author_bidx_list`` — social-handle keys collected at enqueue.
+4. ``erasure_requests.author_bidx_list`` — social-handle keys, GIN-indexed because
+   every outcome write looks a contact up in it.
 5. ``engage_outcomes.contact_bidx`` — for NEW rows only. Never backfilled: minting
    a key for someone whose erasure already completed would re-create erased PII.
 
@@ -146,11 +147,20 @@ def upgrade() -> None:
             "author_bidx_list", postgresql.ARRAY(sa.String(length=64)), nullable=True
         ),
     )
+    op.create_index(
+        "ix_erasure_requests_author_bidx_list",
+        "erasure_requests",
+        ["author_bidx_list"],
+        postgresql_using="gin",
+    )
     op.execute(BACKFILL_TARGETS_SQL)
 
 
 def downgrade() -> None:
     op.execute(_UNDO_BACKFILL_SQL)
+    op.drop_index(
+        "ix_erasure_requests_author_bidx_list", table_name="erasure_requests"
+    )
     op.drop_column("erasure_requests", "author_bidx_list")
     op.drop_index("ix_engage_outcomes_contact_bidx", table_name="engage_outcomes")
     op.drop_column("engage_outcomes", "contact_bidx")

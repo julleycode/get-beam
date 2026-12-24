@@ -10,7 +10,8 @@ this many responded, pooled over N sites, for this week".
   differencing two values near the k-floor could expose one tenant.
 * Nothing references a person, so GDPR erasure has nothing to sweep here.
 
-``contributing_site_count`` is an anonymity parameter, not a statistic. It must
+``contributing_site_count`` counts sites. The k-floor is applied to distinct site
+owners, which are not stored, so this can be larger than what the floor saw. It must
 never appear on a tenant-visible surface.
 """
 

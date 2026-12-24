@@ -146,12 +146,19 @@ async def _remember_contact(
             if await _visitor_do_not_resolve(db, email):
                 return False
 
+            # Without a usable key encrypt_pii returns its input unchanged. Other
+            # callers rely on that; here it would store the handle in the clear.
+            plain = normalize_handle(handle)
+            ciphertext = encrypt_pii(plain)
+            if not ciphertext or ciphertext == plain:
+                return False
+
             stmt = pg_insert(EngageContactMemory).values(
                 id=uuid.uuid4(),
                 site_id=site_id,
                 platform=ERASABLE_PLATFORM,
                 author_bidx=author_bidx,
-                handle_ciphertext=encrypt_pii(normalize_handle(handle)),
+                handle_ciphertext=ciphertext,
                 email_bidx=email_hash(email),
                 fact_kind=fact_kind,
                 observation_count=1,

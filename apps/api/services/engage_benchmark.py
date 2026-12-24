@@ -8,8 +8,10 @@ reuses. The invariants, all load-bearing:
   purposes and are never read here.
 * **No trace.** A site that has not consented is never fetched, counted or logged.
 * **k-floor.** A (category, approach) pool with fewer than
-  ``ENGAGE_BENCHMARK_K_FLOOR`` sites that actually supplied data is discarded —
-  never written as a partial row.
+  ``ENGAGE_BENCHMARK_K_FLOOR`` distinct OWNERS that actually supplied data is
+  discarded — never written as a partial row. Owners, not sites: someone with
+  several sites could subtract their own and read what is left.
+  ``contributing_site_count`` still records sites, so it can exceed the owners.
 * **No deltas.** Only the last COMPLETED ISO week is written, once. A published
   row is never revised, so two versions of it cannot be differenced to isolate a
   site that joined or left in between.
@@ -66,7 +68,7 @@ async def aggregate_engage_benchmarks(db: AsyncSession) -> int:
 
     sites = (
         await db.execute(
-            select(Site.site_id, Site.category).where(
+            select(Site.site_id, Site.category, Site.user_id).where(
                 Site.engage_learning_contribution_enabled.is_(True)
             )
         )
@@ -77,14 +79,17 @@ async def aggregate_engage_benchmarks(db: AsyncSession) -> int:
 
     start, end = last_completed_week(datetime.now(timezone.utc))
     pools: dict[tuple[str, str], dict[str, int]] = {}
-    for site_id, category in sites:
+    owners: dict[tuple[str, str], set] = {}
+    for site_id, category, owner_id in sites:
         for stats in await compute_track_record(db, site_id, since=start, until=end):
             # Closed vocabulary only: nothing tenant-authored may cross over. A
             # site with nothing measured must not help a pool clear the floor.
             if stats.strategy not in DRAFT_STRATEGIES or stats.sample_size == 0:
                 continue
+            key = (normalize_category(category), stats.strategy)
+            owners.setdefault(key, set()).add(owner_id)
             pool = pools.setdefault(
-                (normalize_category(category), stats.strategy),
+                key,
                 {
                     "sends": 0,
                     "sample_contacts": 0,
@@ -99,7 +104,7 @@ async def aggregate_engage_benchmarks(db: AsyncSession) -> int:
 
     written = 0
     for (category_normalized, strategy), pool in sorted(pools.items()):
-        if pool["contributing_site_count"] < ENGAGE_BENCHMARK_K_FLOOR:
+        if len(owners[category_normalized, strategy]) < ENGAGE_BENCHMARK_K_FLOOR:
             continue
         result = await db.execute(
             pg_insert(EngageBenchmark)

@@ -388,13 +388,12 @@ async def test_t_u8_boundary2_single_transaction_tombstone_first_happy_path():
 
     inside = db.recorded[: db.recorded.index("erasure_status_update")]
     assert inside == [
+        # Memory is read before anything is deleted; outcomes are unlinked, never deleted.
+        "engage_memory_select",
         "tombstone_insert",
         "graph_delete",
         "identity_signals_delete",
-        # Memory is read before it is deleted; outcomes are unlinked, never deleted.
-        "engage_memory_select",
         "engage_memory_delete",
-        "engage_memory_select",
         "engage_outcomes_update",
     ], (
         f"wrong Boundary-2 statement order / extra statement between: {inside}"
