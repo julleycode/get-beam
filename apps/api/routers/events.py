@@ -582,8 +582,8 @@ async def ingest_events(
                     if len(_beam_tags) >= _MAX_BEAM_TAGS_PER_BATCH:
                         break
         if _beam_tags:
-            from apps.api.models.engage_outcome import record_outcome
             from apps.api.models.engagement_attribution import EngagementAttribution
+            from apps.api.services.engage_memory import record_engage_outcome
             from apps.api.services.engagement_tracker import EngagementTracker
 
             _tracker = EngagementTracker(db)
@@ -604,7 +604,7 @@ async def ingest_events(
                 ).scalar_one_or_none()
                 if _attr is None or _attr.draft_id is None:
                     continue
-                await record_outcome(
+                await record_engage_outcome(
                     db,
                     draft_id=_attr.draft_id,
                     site_id=batch.site_id,

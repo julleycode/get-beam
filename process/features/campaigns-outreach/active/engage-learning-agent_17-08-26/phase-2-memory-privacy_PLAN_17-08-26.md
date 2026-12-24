@@ -201,25 +201,25 @@ Strategy selection and the pure autonomy gate belong to Phase 3a; the send path,
 
 ### Step A — Schema and models (AC-5, AC-6)
 
-- [ ] A0. **(C-A1)** Add `blind_index(value: str) -> str` to `apps/api/services/pii_crypto.py` — HMAC over
+- [x] A0. **(C-A1)** Add `blind_index(value: str) -> str` to `apps/api/services/pii_crypto.py` — HMAC over
   the raw value using the same `_hmac_key()`, WITHOUT `normalize_email` (which `email_hash` applies).
   `email_hash` stays untouched. Unit-gate that `blind_index` and `email_hash` agree on a normalized
   email input so the two key spaces are reconcilable.
-- [ ] A1. Create `apps/api/models/engage_contact_memory.py`: `id` UUID PK; `site_id` FK (site-scoped);
+- [x] A1. Create `apps/api/models/engage_contact_memory.py`: `id` UUID PK; `site_id` FK (site-scoped);
   `platform` enum; `author_bidx` String = `blind_index(f"{platform}:{author_identifier}")`;
   `handle_ciphertext` (ciphertext ONLY — never plaintext); `email_bidx` String **nullable**
   (**D-O7 second erasure match path**, populated when the contact is identity-linked);
   `fact_kind` String(32) from a closed vocabulary; numeric/boolean fact fields; `last_observed_at`;
   `created_at`/`updated_at`. **No third-party body/text column may exist.**
-- [ ] A1b. **(C-A2) Name the `author_identifier` source and its limit explicitly.** The only social
+- [x] A1b. **(C-A2) Name the `author_identifier` source and its limit explicitly.** The only social
   identifiers stored in this repo are `Post.author_username` and `EnrichmentProfile.twitter_handle` —
   both MUTABLE handles. Therefore: `author_identifier = Post.author_username`, and **handle-rename
   drift is a documented known limit** (after a rename the old blind index stops matching, so an erasure
   request may miss pre-rename rows). Record it in the module docstring AND as a backlog stub. Do not
   let a test suite that always uses a stable handle imply otherwise.
-- [ ] A2. Unique index on `(site_id, platform, author_bidx, fact_kind)`; index on `author_bidx` alone
+- [x] A2. Unique index on `(site_id, platform, author_bidx, fact_kind)`; index on `author_bidx` alone
   and on `email_bidx` alone so the erasure sweep can match without a site filter.
-- [ ] A2b. **(N5/N6 transfer from Phase 1) Add `engage_outcomes.contact_bidx`.** Phase 1 deliberately
+- [x] A2b. **(N5/N6 transfer from Phase 1) Add `engage_outcomes.contact_bidx`.** Phase 1 deliberately
   ships `engage_outcomes` WITHOUT this column because the `blind_index()` helper (A0) and the whole
   erasure machinery are Phase-2-owned — adding it in Phase 1 would have been a circular dependency
   AND un-erasable PII. Phase 2 therefore adds, in ONE change: (i) nullable `contact_bidx` String on
@@ -233,17 +233,17 @@ Strategy selection and the pure autonomy gate belong to Phase 3a; the send path,
   stmt alongside the memory table's (B1/B5/B6 cover both tables). No PII-derived column ships without
   an erasure path in the same phase — that is the umbrella's hard constraint.
   Phase 3a's DISTINCT-contact positive-rate depends on this item.
-- [ ] A3. Create `apps/api/models/engage_benchmark.py` mirroring `campaign_benchmark`: normalized
+- [x] A3. Create `apps/api/models/engage_benchmark.py` mirroring `campaign_benchmark`: normalized
   category, strategy, pooled counts, `contributing_site_count`, period bounds. **No tenant identifier
   column.**
-- [ ] A4. Add `Site.engage_learning_contribution_enabled: Mapped[bool]` default False,
+- [x] A4. Add `Site.engage_learning_contribution_enabled: Mapped[bool]` default False,
   `server_default="false"`, nullable=False.
-- [ ] A4b. **(F-B3)** Add `ErasureRequest.author_bidx_list: Mapped[list[str] | None]` ARRAY column,
+- [x] A4b. **(F-B3)** Add `ErasureRequest.author_bidx_list: Mapped[list[str] | None]` ARRAY column,
   mirroring `fingerprint_list` (`erasure_request.py:68`) exactly — same nullability, same ARRAY type.
-- [ ] A5. **(F-B3 + N5/N6)** The migration covers FIVE objects: the 2 new tables, the `Site` column,
+- [x] A5. **(F-B3 + N5/N6)** The migration covers FIVE objects: the 2 new tables, the `Site` column,
   the `erasure_requests.author_bidx_list` ALTER, **and the `engage_outcomes.contact_bidx` ALTER (A2b)**. Re-derive the live head; never hardcode
   `down_revision`; pin the DSN per D-O10.
-- [ ] A5b. **(C-B4) `targets` snapshot decision — recorded, not left open.** `ErasureRequest.targets`
+- [x] A5b. **(C-B4) `targets` snapshot decision — recorded, not left open.** `ErasureRequest.targets`
   defaults to `list(ERASURE_TARGETS)` at ENQUEUE, so requests enqueued before this phase ships but
   drained after would never erase memory rows. **Decision: backfill.** The migration sets
   **(F3-3) `targets = targets || '{engage_contact_memory,engage_outcomes}'`** — BOTH new target names,
@@ -252,43 +252,43 @@ Strategy selection and the pure autonomy gate belong to Phase 3a; the send path,
   for exactly the requests open during the deploy. F4d asserts both.
   Rows already `done`/`failed` are left alone (they predate any memory row, so there is nothing to erase).
   Gate this in the migration round-trip test.
-- [ ] A6. Live round-trip up → down → up against a **disposable** `postgres:16-alpine` container.
-- [ ] A7. Add `# noqa: F401 — register for create_all` imports for both new models to `apps/api/main.py`
+- [x] A6. Live round-trip up → down → up against a **disposable** `postgres:16-alpine` container.
+- [x] A7. Add `# noqa: F401 — register for create_all` imports for both new models to `apps/api/main.py`
   (E2 — the integration lane's only table-registration mechanism, `tests/conftest.py:123`).
 
 ### Step B — Erasure: enqueue-time key + dispatch branch (AC-5) — the F-B1/F-B2 fix
 
 Implement the `fingerprint_list` design **verbatim** (D-O7). Four coordinated edits, none optional:
 
-- [ ] B1. **(F3-2) Add BOTH new targets to `ERASURE_TARGETS`:** `"engage_contact_memory"` AND
+- [x] B1. **(F3-2) Add BOTH new targets to `ERASURE_TARGETS`:** `"engage_contact_memory"` AND
   `"engage_outcomes"`. A2b registers the second one; B5/B6 below must cover it too, or the sweep hits
   the `else` at `graph_erasure.py:395-396`, logs `erasure_unknown_target`, deletes nothing, and commits
   `status="done"`.
-- [ ] B2. **Collect at ENQUEUE, never at sweep time.** In `graph_erasure._collect_match_keys`
+- [x] B2. **Collect at ENQUEUE, never at sweep time.** In `graph_erasure._collect_match_keys`
   (`graph_erasure.py:122`), additionally collect the contact's `author_bidx` values (and `email_bidx`
   where identity-linked) for the visitor being erased. This MUST run before the caller's synchronous
   DELETE loop — the function already carries that ORDERING-CRITICAL contract.
-- [ ] B2b. **(F2-2) Pin the reverse derivation EXACTLY — key-space divergence is silent and total.**
+- [x] B2b. **(F2-2) Pin the reverse derivation EXACTLY — key-space divergence is silent and total.**
   The enqueue path is: visitor → `EnrichmentProfile.twitter_handle` (`enrichment.py:31`) →
   `blind_index(f"{platform}:{handle}")`. **The `platform` token MUST be the byte-identical literal the
   write side uses in A1.** If the write side emits `twitter:jdoe` and enqueue emits `x:jdoe`, nothing
   ever matches, every erasure silently misses, and `status="done"` is still written. Define the
   literal ONCE as a module constant and import it on both sides — do not spell it twice.
-- [ ] B2c. **(C2-4) LinkedIn scope, stated.** `EnrichmentProfile` stores `linkedin_url`, not a
+- [x] B2c. **(C2-4) LinkedIn scope, stated.** `EnrichmentProfile` stores `linkedin_url`, not a
   LinkedIn handle, so there is no symmetric derivation. **v1 social-key erasure covers X/Twitter
   only.** Record a backlog stub for LinkedIn social-key erasure; do not silently imply coverage.
-- [ ] B3. Persist them: `graph_erasure.py:212` already writes `fingerprint_list=fingerprints or None`;
+- [x] B3. Persist them: `graph_erasure.py:212` already writes `fingerprint_list=fingerprints or None`;
   add `author_bidx_list=author_bidxs or None` alongside.
-- [ ] B4. **(C2-1) Extend `_claim_next` — ordering is load-bearing.** The RETURNING clause
+- [x] B4. **(C2-1) Extend `_claim_next` — ordering is load-bearing.** The RETURNING clause
   (`graph_erasure.py:302-306`) currently returns `(id, attempts, email_bidx_list, fingerprint_list,
   targets)` and the claimed dict reads `claimed[4]` for `targets`. **Append `author_bidx_list` AFTER
   `targets` and read it as `claimed[5]`.** Inserting it before `targets` silently breaks `claimed[4]`
   and every erasure loses its target list.
-- [ ] B5. Add `_engage_memory_delete_stmt` matching `author_bidx = func.any(:author_bidx_list)` OR
+- [x] B5. Add `_engage_memory_delete_stmt` matching `author_bidx = func.any(:author_bidx_list)` OR
   `email_bidx = func.any(:email_bidx_list)` — mirroring how `_graph_delete_stmt`
   (**`graph_erasure.py:347-358`** — C2-3 citation fix; `:378` is `fps = claimed["fingerprint_list"]`
   inside `_process_claimed`) consumes `fingerprint_list`.
-- [ ] B5b. **(F3-2) Add the SECOND delete statement — `_engage_outcomes_unlink_stmt`.** Semantics
+- [x] B5b. **(F3-2) Add the SECOND delete statement — `_engage_outcomes_unlink_stmt`.** Semantics
   differ deliberately from the memory table: `engage_outcomes` rows are non-PII analytics facts whose
   only PII-derived field is `contact_bidx`, and deleting them would destroy the track records Phase 3a/3b
   depend on. So the erasure action is an **UNLINK, not a delete**:
@@ -296,7 +296,7 @@ Implement the `fingerprint_list` design **verbatim** (D-O7). Four coordinated ed
   **This is CROSS-TENANT by design** — the sweep ignores `source_site_id` throughout (that is why it
   exists), so the unlink applies to every tenant's rows for that person. Stated deliberately, not
   inherited by accident. Row deletion remains the action for `engage_contact_memory`.
-- [ ] B5c. **(F2-1; renumbered from a duplicate B5b at cycle-4 C4-1) Widen the outer dispatch guard — this is a separate defect one level up from B6.**
+- [x] B5c. **(F2-1; renumbered from a duplicate B5b at cycle-4 C4-1) Widen the outer dispatch guard — this is a separate defect one level up from B6.**
   `graph_erasure.py:380` gates the ENTIRE dispatch block (tombstone + the whole
   `for target in claimed["targets"]` loop) on `if bidx or fps:`. A request carrying a populated
   `author_bidx_list` but an EMPTY `email_bidx_list` and EMPTY `fingerprint_list` skips the block
@@ -304,122 +304,122 @@ Implement the `fingerprint_list` design **verbatim** (D-O7). Four coordinated ed
   prevent, reproduced in the enclosing function. Change to `if bidx or fps or author_bidxs:`.
   **Without this, the whole redesign is defeated for precisely the contacts it protects** — social
   contacts with no email link, which C2c itself calls "the majority social case".
-- [ ] B6. **(F3-2) Add TWO dispatch branches to `_process_claimed`** (lines 387–396):
+- [x] B6. **(F3-2) Add TWO dispatch branches to `_process_claimed`** (lines 387–396):
   `elif target == "engage_contact_memory"` → `_engage_memory_delete_stmt`, and
   `elif target == "engage_outcomes"` → `_engage_outcomes_unlink_stmt`. A target registered in B1 with no
   matching branch falls to the `else` at `:395-396`, logs `erasure_unknown_target`, deletes nothing, and
   still commits `status="done"` — and F4b/F4h would then fail at EXECUTE, meaning the plan would have
   instructed EXECUTE to build something that cannot pass its own gate.
-- [ ] B7. Regression: existing `beam_identity_graph` + `identity_signals` erasure behavior unchanged.
+- [x] B7. Regression: existing `beam_identity_graph` + `identity_signals` erasure behavior unchanged.
 
 ### Step C — The write choke point (AC-7)
 
-- [ ] C1. Create `apps/api/services/engage_memory.py` with `record_engage_outcome(db, …) -> bool`,
+- [x] C1. Create `apps/api/services/engage_memory.py` with `record_engage_outcome(db, …) -> bool`,
   mirroring `identity_signals.record_signal()`: evaluate gates FIRST, then silently skip (return False) —
   never raise, never partially write.
-- [ ] C2. **(C-C1) Suppression gate — exact call named:**
+- [x] C2. **(C-C1) Suppression gate — exact call named:**
   `is_email_suppressed_any(db, email, ("do_not_email", "erased"))`
   (`suppression.py:28`; `VALID_SCOPES = {"all","do_not_sell","do_not_process","do_not_email","erased"}`).
   The `"erased"` scope is mandatory: an erased person must never re-accrue memory. The single-scope
   `is_email_suppressed(db, email, scope)` is NOT sufficient.
-- [ ] C2b. **(C-C2) Contact → email join — defined, not asserted.** Path:
+- [x] C2b. **(C-C2) Contact → email join — defined, not asserted.** Path:
   `Post.author_username` → `EnrichmentProfile.twitter_handle` (`models/enrichment.py:31`, **non-unique**)
   → the linked visitor's email. Because the handle column is non-unique, a multi-row match is treated as
   **unresolvable → fail-closed (no memory row written)**, never as "pick the first".
-- [ ] C2c. **Unlinkable contacts (the majority social case) FAIL CLOSED for the suppression gate**: no
+- [x] C2c. **Unlinkable contacts (the majority social case) FAIL CLOSED for the suppression gate**: no
   email link ⇒ suppression cannot be evaluated ⇒ no memory row. Record this as a documented coverage
   limit; it is the safe direction and keeps AC-7 non-vacuous.
-- [ ] C3. Gate order: (a) suppression per C2/C2b/C2c; (b) `do_not_resolve` sticky on the visitor record;
+- [x] C3. Gate order: (a) suppression per C2/C2b/C2c; (b) `do_not_resolve` sticky on the visitor record;
   (c) `engage_memory_enabled` flag ON. Blocked → **write nothing at all**, not even a skipped-contact
   counter (privacy invariant: leave no trace).
-- [ ] C4. This function is the ONLY code path that writes `engage_contact_memory`. Add a structural
+- [x] C4. This function is the ONLY code path that writes `engage_contact_memory`. Add a structural
   grep gate asserting no other module performs an insert/add/merge on the model.
-- [ ] C5. `engage_outcomes` (non-PII, Beam's own post facts) stay gated by flag only — they do NOT pass
+- [x] C5. `engage_outcomes` (non-PII, Beam's own post facts) stay gated by flag only — they do NOT pass
   through these contact gates.
-- [ ] C6. **(C-E2)** Config block declares BOTH `engage_memory_enabled: bool = False` **and**
+- [x] C6. **(C-E2)** Config block declares BOTH `engage_memory_enabled: bool = False` **and**
   `engage_benchmark_enabled: bool = False` (the `campaign_benchmark` precedent has its own flag).
 
 ### Step D — Computed site/playbook track record (AC-8)
 
-- [ ] D1. Create `apps/api/services/engage_track_record.py` with `compute_track_record(db, site_id, …)` —
+- [x] D1. Create `apps/api/services/engage_track_record.py` with `compute_track_record(db, site_id, …)` —
   a `GROUP BY site_id, strategy` aggregate over `engage_outcomes`, computed at read/gate time. **No
   materialized stats table, no bulk write.** Uses `ix_engage_outcomes_site_strategy_created`.
   `playbook == Draft.strategy` (pinned in Phase 1 A2). **Rows with NULL `site_id` are excluded**
   (Phase 1 A1c fail-closed).
-- [ ] D2. Return sends, replies-back, positive-outcome count, positive rate, and sample size per
+- [x] D2. Return sends, replies-back, positive-outcome count, positive rate, and sample size per
   strategy. **Positive = `reply_received` OR `attributed_visit`** (likes alone are never positive).
   Define this ONCE here; Phase 3a imports it rather than redefining it.
-- [ ] D3. **(D-O8)** Positive-rate uses DISTINCT-CONTACT counting over `engage_outcomes.contact_bidx`
+- [x] D3. **(D-O8)** Positive-rate uses DISTINCT-CONTACT counting over `engage_outcomes.contact_bidx`
   — **(C3-2) the column THIS phase adds in item A2b**, not Phase 1 (cycle-2 moved it here with its
   erasure registration). Rows with NULL `contact_bidx` are counted in the
   denominator but cannot contribute more than one distinct contact — document the resulting slight
   conservatism.
-- [ ] D3b. **(D-O8) Segment dimension DROPPED from v1.** Gate keying is **playbook × site only**. No
+- [x] D3b. **(D-O8) Segment dimension DROPPED from v1.** Gate keying is **playbook × site only**. No
   segment data source exists anywhere in the repo. Record as an explicit **SPEC deviation known-gap**
   with a backlog stub; Phase 3a's gate and Phase 3b's driver key the same way.
-- [ ] D4. **(F-D1 + C2-2)** Add `GET /api/v1/engagement/{site_id}/track-record` to the EXISTING
+- [x] D4. **(F-D1 + C2-2)** Add `GET /api/v1/engagement/{site_id}/track-record` to the EXISTING
   `apps/api/routers/engagement.py` (already mounted at `main.py:559`). **Do NOT create
   `routers/engage.py`** — it would need a new mount that no checklist item provides.
   **Tenant-scope via `apps.api.dependencies.verify_site_access` (`dependencies.py:30`)** — it returns
   the Site or raises 404 (never 403), exactly matching this plan's Public Contracts claim.
   `routers/engagement.py` imports only `get_current_user` today and has NO site-access check of its
   own (`/track` even accepts an unverified body `site_id`), so the helper must be imported explicitly.
-- [ ] D4b. Add response models to `apps/api/schemas/engage.py`.
-- [ ] D5. Add `api.getEngageTrackRecord` in `apps/web/src/lib/api.ts` and render a per-playbook
+- [x] D4b. Add response models to `apps/api/schemas/engage.py`.
+- [x] D5. Add `api.getEngageTrackRecord` in `apps/web/src/lib/api.ts` and render a per-playbook
   track-record panel in the dashboard engage surface. This UI ships in Phase 2 — **before** Phase 3b's
   gate — so the owner can always see the evidence that will later authorize autonomy.
 
 ### Step E — Cross-tenant learning (AC-9, AC-10)
 
-- [ ] E1. Create `apps/api/services/engage_benchmark.py` replicating `campaign_benchmark.py` posture:
+- [x] E1. Create `apps/api/services/engage_benchmark.py` replicating `campaign_benchmark.py` posture:
   reuse `normalize_category`; `ENGAGE_BENCHMARK_K_FLOOR = 5`; a category pooling <5 distinct consenting
   sites produces NO row (discarded, never a suppressed/partial row).
-- [ ] E2. Consent basis is the NEW flag ONLY. A site with `contribution_enabled` and/or
+- [x] E2. Consent basis is the NEW flag ONLY. A site with `contribution_enabled` and/or
   `benchmark_contribution_enabled` ON but `engage_learning_contribution_enabled` OFF contributes nothing.
-- [ ] E3. Non-consenting sites' rows are NEVER FETCHED. No skipped-site counter, no keyed trace anywhere.
-- [ ] E4. No period-over-period delta is computed or exposed anywhere in the module.
-- [ ] E5. The cross-boundary payload structurally contains no contact PII, no tenant identifier, no reply
+- [x] E3. Non-consenting sites' rows are NEVER FETCHED. No skipped-site counter, no keyed trace anywhere.
+- [x] E4. No period-over-period delta is computed or exposed anywhere in the module.
+- [x] E5. The cross-boundary payload structurally contains no contact PII, no tenant identifier, no reply
   text — assert on the model's column set, not on a sample row.
-- [ ] E6. **(F-E1/D-O3)** Register `engage_benchmark_aggregate` in `apps/api/jobs/scheduler.py`
+- [x] E6. **(F-E1/D-O3)** Register `engage_benchmark_aggregate` in `apps/api/jobs/scheduler.py`
   **append-only, own job id only** — this is now licensed by the umbrella registry
   (scheduler.py is SHARED-append-only across all three phases). Literal `jitter` +
   `misfire_grace_time`; advisory-locked with a NEW unique `_LOCK_KEY`; gated on
   `engage_benchmark_enabled`; short-circuits when no site consents.
-- [ ] E7. Re-derive `tests/unit/test_scheduler_job_config.py` inventory counts in the same change
+- [x] E7. Re-derive `tests/unit/test_scheduler_job_config.py` inventory counts in the same change
   (read the live values first — do not trust a number written here).
 
 ### Step F — Tests
 
-- [ ] F1. `tests/unit/test_engage_memory_schema.py::test_engage_memory_schema_has_no_third_party_body_field`
+- [x] F1. `tests/unit/test_engage_memory_schema.py::test_engage_memory_schema_has_no_third_party_body_field`
   (AC-6) — structural column-set assertion over BOTH `engage_contact_memory` and `engage_outcomes`.
-- [ ] F2. `…::test_erasure_targets_includes_engage_memory` (AC-5). **Marked in-file as necessary-but-not-
+- [x] F2. `…::test_erasure_targets_includes_engage_memory` (AC-5). **Marked in-file as necessary-but-not-
   sufficient** — it proves tuple membership only; F4/F4b prove deletion.
-- [ ] F2b. `…::test_blind_index_helper_agrees_with_email_hash_on_normalized_input` (C-A1).
-- [ ] F3. `…::test_cross_tenant_payload_contains_no_pii_fields` (AC-10).
-- [ ] F4. `tests/integration/test_engage_memory_privacy.py::test_erasure_sweep_deletes_engage_memory`
+- [x] F2b. `…::test_blind_index_helper_agrees_with_email_hash_on_normalized_input` (C-A1).
+- [x] F3. `…::test_cross_tenant_payload_contains_no_pii_fields` (AC-10).
+- [x] F4. `tests/integration/test_engage_memory_privacy.py::test_erasure_sweep_deletes_engage_memory`
   (AC-5) — non-vacuous control row survives.
-- [ ] F4b. **(E4/F-B1) `…::test_erasure_sweep_never_logs_unknown_target`** — assert BOTH that the target
+- [x] F4b. **(E4/F-B1) `…::test_erasure_sweep_never_logs_unknown_target`** — assert BOTH that the target
   row is gone AND that `erasure_unknown_target` was NOT logged. A `status="done"` request that deleted
   nothing must FAIL this test.
-- [ ] F4c. `…::test_erasure_matches_via_enqueue_collected_author_bidx` (F-B2) — the request row carries a
+- [x] F4c. `…::test_erasure_matches_via_enqueue_collected_author_bidx` (F-B2) — the request row carries a
   populated `author_bidx_list`; the identified-visitor join source is deleted BEFORE the sweep runs;
   the memory row is still erased.
-- [ ] F4d. **(C-B4/A5b + cycle-4 C4-2)** `…::test_pending_request_backfill_erases_memory_and_unlinks_outcomes`
+- [x] F4d. **(C-B4/A5b + cycle-4 C4-2)** `…::test_pending_request_backfill_erases_memory_and_unlinks_outcomes`
   — a request enqueued with the OLD `targets` list, backfilled by the migration, must prove BOTH halves:
   (i) the `engage_contact_memory` row is **erased**, AND (ii) the `engage_outcomes.contact_bidx` is
   **unlinked** (set NULL, row surviving). A5b and the Verification Evidence row both claim "asserts
   BOTH"; the earlier F4d text asserted only the memory half, so the claim was not honored at the
   referenced item — the same failure mode that produced cycle-3's F3-2.
-- [ ] F4e. **(F2-1)** `…::test_erasure_deletes_memory_for_author_bidx_only_request` — a request whose
+- [x] F4e. **(F2-1)** `…::test_erasure_deletes_memory_for_author_bidx_only_request` — a request whose
   ONLY match key is `author_bidx_list` (empty `email_bidx_list`, empty `fingerprint_list`) still
   erases. This is the majority social case and is currently dead code behind the `:380` guard.
-- [ ] F4f. **(F2-2)** `tests/unit/test_engage_memory_schema.py::test_write_and_enqueue_derivations_agree`
+- [x] F4f. **(F2-2)** `tests/unit/test_engage_memory_schema.py::test_write_and_enqueue_derivations_agree`
   — for a fixed `(platform, handle)` pair, the write-side key (A1) and the enqueue-side key (B2b) are
   byte-identical.
-- [ ] F4g. **(F2-2)** F4 and F4c MUST seed the memory row through the production write path
+- [x] F4g. **(F2-2)** F4 and F4c MUST seed the memory row through the production write path
   `record_engage_outcome()` — NOT by constructing the ORM object directly. A hand-built fixture would
   pass while production silently fails on a key-space mismatch.
-- [ ] F4h. **(N5/N6 + cycle-4 F4-1)** `…::test_erasure_unlinks_engage_outcomes_contact_bidx` — the
+- [x] F4h. **(N5/N6 + cycle-4 F4-1)** `…::test_erasure_unlinks_engage_outcomes_contact_bidx` — the
   erasure action for this table is an **UNLINK, not a delete** (B5b), so the gate name and its assertions
   must say unlink. The old name (`…_deletes_…`) was actively dangerous: test names drive
   implementations, so EXECUTE would likely have written a DELETE to satisfy it — destroying the
@@ -430,33 +430,33 @@ Implement the `fingerprint_list` design **verbatim** (D-O7). Four coordinated ed
   3. its non-PII columns (`outcome_type`, counts, `platform_ref`, `observed_at`) are **unchanged**;
   4. a **control contact's** `contact_bidx` on a different row is **untouched**.
   Without 1, 3 and 4 the gate passes vacuously against a table that was never written to.
-- [ ] F5. `…::test_inbound_reply_body_not_persisted` (AC-6) — distinctive body string in zero DB columns
+- [x] F5. `…::test_inbound_reply_body_not_persisted` (AC-6) — distinctive body string in zero DB columns
   across both tables.
-- [ ] F6. `…::test_memory_write_gates_do_not_resolve_and_suppression` (AC-7) — non-vacuous: an identical
+- [x] F6. `…::test_memory_write_gates_do_not_resolve_and_suppression` (AC-7) — non-vacuous: an identical
   un-held control contact in the SAME test must accrue a row.
-- [ ] F6b. `…::test_erased_scope_blocks_memory_accrual` (C-C1) — a contact suppressed under `"erased"`
+- [x] F6b. `…::test_erased_scope_blocks_memory_accrual` (C-C1) — a contact suppressed under `"erased"`
   (not `"do_not_email"`) accrues nothing.
-- [ ] F6c. `…::test_unlinkable_contact_fails_closed` (C-C2c) — no email link ⇒ no memory row.
-- [ ] F7. `…::test_site_playbook_track_record_matches_seeded_outcomes` (AC-8).
-- [ ] F7b. `…::test_track_record_endpoint_is_mounted_and_tenant_scoped` (F-D1) — hit the real URL;
+- [x] F6c. `…::test_unlinkable_contact_fails_closed` (C-C2c) — no email link ⇒ no memory row.
+- [x] F7. `…::test_site_playbook_track_record_matches_seeded_outcomes` (AC-8).
+- [x] F7b. `…::test_track_record_endpoint_is_mounted_and_tenant_scoped` (F-D1) — hit the real URL;
   a foreign `site_id` returns 404.
-- [ ] F7c. `…::test_distinct_contact_positive_rate` (D-O8) — 5 outcomes from ONE contact do not produce a
+- [x] F7c. `…::test_distinct_contact_positive_rate` (D-O8) — 5 outcomes from ONE contact do not produce a
   5-sample positive rate.
-- [ ] F8. `tests/integration/test_engage_benchmark.py::test_engage_sharing_requires_own_flag_not_coop_or_benchmark_flags`
+- [x] F8. `tests/integration/test_engage_benchmark.py::test_engage_sharing_requires_own_flag_not_coop_or_benchmark_flags`
   (AC-9). **(C-F1) Must carry a POSITIVE control** in the same test: a site with the new flag ON DOES
   contribute — otherwise a wholly broken pipeline passes.
-- [ ] F9. `…::test_engage_benchmark_k_floor_writes_no_row_below_5` (with a k=5 positive control),
+- [x] F9. `…::test_engage_benchmark_k_floor_writes_no_row_below_5` (with a k=5 positive control),
   `…::test_nonconsenting_site_leaves_no_trace`, and `…::test_no_deltas_exposed` (AC-10).
   **(C-F1) `test_no_deltas_exposed` assertion shape is defined here:** assert the module's public
   surface exposes no function whose name or return contains a period-over-period comparison, AND that
   `EngageBenchmark.__table__.columns` contains no prior-period/delta column. It does not assert on a
   sample row.
-- [ ] F10. **Flag-ON gates (MANDATORY):** run F4, F4b, F4c, **F4d, F4e, F4h**, F6, F7, F8, F9 with
+- [x] F10. **Flag-ON gates (MANDATORY):** run F4, F4b, F4c, **F4d, F4e, F4h**, F6, F7, F8, F9 with
   `engage_memory_enabled=True`
   and `engage_benchmark_enabled=True`, plus the consent flag ON via fixture where relevant, against real
   PG+Redis. Flag-OFF-only evidence is vacuous.
-- [ ] F11. Flag-OFF control: memory writes are no-ops and the benchmark job produces zero rows.
-- [ ] F12. Regression: full unit lane green **including re-derived scheduler counts**; existing erasure,
+- [x] F11. Flag-OFF control: memory writes are no-ops and the benchmark job produces zero rows.
+- [x] F12. Regression: full unit lane green **including re-derived scheduler counts**; existing erasure,
   suppression, and campaign-benchmark integration tests unchanged.
 
 ---
@@ -598,7 +598,7 @@ $DOCKER stop engage-mig-p2
 - [ ] 2. INNOVATE — approach confirmed against locked D5/D6 + D-O7/D-O8; Decision Summary written
 - [x] 3. PLAN-SUPPLEMENT — PVL cycle 1 supplement applied 17-08-26 (F-B1…F-E1, C-A1…C-OV1, V2, V8); Inner Loop Refresh Note written
 - [ ] 4. PVL — vc-validate-agent: full V1–V7; re-run from V1 after this supplement
-- [ ] 5. EXECUTE — all checklist items done; per-section gates green
+- [x] 5. EXECUTE — done 24-12-26; see phase-2-memory-privacy_REPORT_17-08-26.md (deviations listed there)
 - [ ] 6. EVL — independent vc-tester re-run; follow-up stubs registered
 - [ ] 7. UPDATE PROCESS — phase report written; umbrella state updated; commit done
 

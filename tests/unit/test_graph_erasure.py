@@ -81,6 +81,10 @@ def _work_session(delete_raises: bool = False) -> MagicMock:
             label = "identity_signals_delete"
         elif "erasure_requests" in text:
             label = "erasure_status_update"
+        elif "engage_" in text:
+            verb = text.split(None, 1)[0].lower()
+            table = "memory" if "engage_contact_memory" in text else "outcomes"
+            label = f"engage_{table}_{verb}"
         calls.append(label)
         return _scalar_result(None)
 
@@ -97,6 +101,7 @@ def _claimed(attempts: int = 1) -> dict:
         "attempts": attempts,
         "email_bidx_list": [email_hash(EMAIL)],
         "fingerprint_list": ["fp-abc"],
+        "author_bidx_list": ["author-1"],
         "targets": list(ERASURE_TARGETS),
     }
 
@@ -221,7 +226,12 @@ def test_t_u4_single_blind_index_implementation():
 
 def test_t_u5_status_and_target_constants():
     assert ERASURE_STATUSES == ("pending", "processing", "done", "failed")
-    assert ERASURE_TARGETS == ("beam_identity_graph", "identity_signals")
+    assert ERASURE_TARGETS == (
+        "beam_identity_graph",
+        "identity_signals",
+        "engage_contact_memory",
+        "engage_outcomes",
+    )
 
 
 @pytest.mark.asyncio
@@ -258,7 +268,9 @@ async def test_t_u5d_claim_increments_attempts_and_captures_returning():
     select_result = _scalar_result(rid)
     update_result = MagicMock()
     update_result.first = MagicMock(
-        return_value=(rid, 3, ["bidx-1"], ["fp-1"], ["beam_identity_graph"])
+        return_value=(
+            rid, 3, ["bidx-1"], ["fp-1"], ["beam_identity_graph"], ["author-1"]
+        )
     )
     db.execute = AsyncMock(side_effect=[select_result, update_result])
     db.commit = AsyncMock()
@@ -267,6 +279,9 @@ async def test_t_u5d_claim_increments_attempts_and_captures_returning():
 
     assert claimed["attempts"] == 3
     assert claimed["email_bidx_list"] == ["bidx-1"]
+    # Read by position: a column inserted before `targets` would shift both.
+    assert claimed["targets"] == ["beam_identity_graph"]
+    assert claimed["author_bidx_list"] == ["author-1"]
     rendered = str(db.execute.await_args_list[1].args[0])
     assert "attempts" in rendered
     # The claim query must never filter on the forensic marker (E-2: scoped to
@@ -288,7 +303,7 @@ async def test_t_u6_claim_commits_before_any_destructive_statement():
     rid = uuid.uuid4()
     select_result = _scalar_result(rid)
     update_result = MagicMock()
-    update_result.first = MagicMock(return_value=(rid, 1, [], [], ["x"]))
+    update_result.first = MagicMock(return_value=(rid, 1, [], [], ["x"], None))
 
     async def _execute(stmt, *a, **kw):
         order.append("execute")
@@ -372,7 +387,15 @@ async def test_t_u8_boundary2_single_transaction_tombstone_first_happy_path():
     assert aexit.await_args.args[0] is None, "the happy path exited with an exception"
 
     inside = db.recorded[: db.recorded.index("erasure_status_update")]
-    assert inside == ["tombstone_insert", "graph_delete", "identity_signals_delete"], (
+    assert inside == [
+        # Memory is read before anything is deleted; outcomes are unlinked, never deleted.
+        "engage_memory_select",
+        "tombstone_insert",
+        "graph_delete",
+        "identity_signals_delete",
+        "engage_memory_delete",
+        "engage_outcomes_update",
+    ], (
         f"wrong Boundary-2 statement order / extra statement between: {inside}"
     )
     # H6 positive assertion: the identity_signals DELETE for the erased bidx was

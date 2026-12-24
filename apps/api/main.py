@@ -50,6 +50,8 @@ from apps.api.models.ad_audience_link import AdAudienceLink  # noqa: F401 — re
 from apps.api.models.agent_profile import AgentProfile  # noqa: F401 — register for create_all
 from apps.api.models.site_tombstone import SiteTombstone  # noqa: F401 — register for create_all
 from apps.api.models.engage_outcome import EngageOutcome  # noqa: F401 — register for create_all
+from apps.api.models.engage_contact_memory import EngageContactMemory  # noqa: F401 — register for create_all
+from apps.api.models.engage_benchmark import EngageBenchmark  # noqa: F401 — register for create_all
 from apps.api.models.job_change_event import JobChangeEvent  # noqa: F401 — register for create_all
 from apps.api.models.paid_request import PaidRequest  # noqa: F401 — register for create_all
 from apps.api.models.agent_lead import AgentLead  # noqa: F401 — register for create_all

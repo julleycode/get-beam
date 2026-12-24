@@ -70,6 +70,15 @@ def email_hash(email: str) -> str:
     ).hexdigest()
 
 
+def blind_index(value: str) -> str:
+    """HMAC-SHA256 hex digest of ``value`` exactly as given (generic blind index).
+
+    Same key as :func:`email_hash` but NO normalization — callers own the canonical
+    form. ``blind_index(normalize_email(e)) == email_hash(e)``.
+    """
+    return hmac.new(_hmac_key(), value.encode(), hashlib.sha256).hexdigest()
+
+
 def encrypt_pii(plaintext: Optional[str]) -> Optional[str]:
     """Encrypt a PII value for storage. None/empty → None. No key → passthrough."""
     if not plaintext:

@@ -306,6 +306,21 @@ async def _engage_metrics_poll_job() -> None:
         logger.exception("engage_metrics_poll_crashed")
 
 
+async def _engage_benchmark_aggregate_job() -> None:
+    """Periodic job: publish last week's k-anonymous engagement benchmark.
+
+    aggregate_engage_benchmarks owns the lock, the flag short-circuit and the
+    consent filter; each completed week is written once and never revised.
+    """
+    try:
+        from apps.api.services.engage_benchmark import aggregate_engage_benchmarks
+
+        async with async_session() as db:
+            await aggregate_engage_benchmarks(db)
+    except Exception:
+        logger.exception("engage_benchmark_aggregate_crashed")
+
+
 async def _intent_signal_sweep_job() -> None:
     """Periodic job: live commercial-page intent alerts + spike detection (H3).
 
@@ -911,6 +926,18 @@ def start_scheduler() -> None:
         replace_existing=True,
         jitter=75,
         misfire_grace_time=600,
+    )
+    # engage-learning-agent Phase 2. Every 6h rather than weekly: an interval job
+    # restarts its clock on every deploy, and re-running a published week is a
+    # no-op. Flag-gated inside the body, so the job count is flag-independent.
+    scheduler.add_job(
+        _engage_benchmark_aggregate_job,
+        "interval",
+        hours=6,
+        id="engage_benchmark_aggregate",
+        replace_existing=True,
+        jitter=120,
+        misfire_grace_time=3600,
     )
     scheduler.add_job(
         _cadence_bot_flag_sweep_job,

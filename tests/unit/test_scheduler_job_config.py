@@ -177,7 +177,12 @@ class TestAC13IntervalJobHardening:
         assert [c for c in cron if "jitter" in _kwargs(c)] == []
 
     def test_the_asserted_set_is_derived_not_hardcoded(self):
-        """E20 arithmetic: 28 total / 24 interval / 3 cron — all AST-derived.
+        """E20 arithmetic: 29 total / 25 interval / 4 cron — all AST-derived.
+
+        Was 28/24/4; +1 interval job for engage_benchmark_aggregate
+        (engage-learning-agent Phase 2 — weekly k-anonymous engagement benchmark;
+        flag-gated OFF on engage_benchmark_enabled INSIDE the body, so the count is
+        the same whether the flag is on or off).
 
         Re-derived 17-08-26 against the live scheduler in the same change that
         added the jobs (engage-learning-agent Phase 1), per this gate's own
@@ -243,8 +248,8 @@ class TestAC13IntervalJobHardening:
         """
         calls = _add_job_calls()
         interval = [c for c in calls if _is_interval(c)]
-        assert len(calls) == 28, f"expected 28 add_job calls, found {len(calls)}"
-        assert len(interval) == 24, (
-            f"expected 24 interval calls, found {len(interval)}; if a job was "
+        assert len(calls) == 29, f"expected 29 add_job calls, found {len(calls)}"
+        assert len(interval) == 25, (
+            f"expected 25 interval calls, found {len(interval)}; if a job was "
             "added or removed, update E20's arithmetic — do not relax this gate"
         )

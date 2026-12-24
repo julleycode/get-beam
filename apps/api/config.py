@@ -1647,6 +1647,21 @@ class Settings(BaseSettings):
     # remaining backlog — never loops unbounded.
     engage_metrics_poll_max_calls_per_sweep: int = 10
 
+    # ─── Engage memory (Phase 2) ───
+    # Per-contact memory + the contact key on new outcome rows. PII, default OFF.
+    # Has no effect unless engage_outcome_capture_enabled is also ON, because the
+    # outcome producers are what feed it.
+    engage_memory_enabled: bool = False
+    # Weekly k-anonymous cross-tenant benchmark. Default OFF. Each site must ALSO
+    # opt in via sites.engage_learning_contribution_enabled.
+    engage_benchmark_enabled: bool = False
+
+    # ─── Engage learning (Phase 3a) ───
+    # Let measured outcomes choose the preferred reply approach for drafts. A human
+    # still approves every draft. Default OFF. Needs engage_outcome_capture_enabled
+    # and engage_memory_enabled to have data: without contact keys no rate is known.
+    engage_outcome_learning_enabled: bool = False
+
     # ─── Rate limits ───
     default_daily_resolution_budget: int = 50   # Free tier: 50 visitor identifications/day per site (BYOK = unlimited)
     # Days a failed paid-provider attempt locks the visitor against retry.

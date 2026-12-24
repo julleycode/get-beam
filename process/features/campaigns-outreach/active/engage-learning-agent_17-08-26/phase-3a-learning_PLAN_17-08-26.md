@@ -166,15 +166,15 @@ context/doc surface.
 
 *(Carried over from the former Phase 3 Step A — zero validator findings in 3 cycles. NOT verbatim: A2/A4/A5/A6/A7 carry cross-reference corrections, A5 substantively so, plus the cycle-5 threshold-argument change to A1/A3. Full deviation list in the Inner Loop Refresh Note.)*
 
-- [ ] A1. Create `apps/api/services/engage_autonomy.py` with
+- [x] A1. Create `apps/api/services/engage_autonomy.py` with
   `autonomy_gate(stats, min_outcomes: int, min_positive_rate: float) -> AutonomyDecision`.
   **(cycle-4 3a-C1/FAIL 3a-1) The thresholds are EXPLICIT FUNCTION ARGUMENTS — 3a reads no config at
   all.** Inputs are ONLY the outcome-history aggregate and the two numeric thresholds. **No model
   output, no confidence field, no draft object, and no `settings` import may appear in the signature or
   the module.** The caller (3b's driver) supplies the thresholds from its own config block.
-- [ ] A2. Return `{allowed: bool, reason: str, sample_n: int, positive_rate: float}` — these four values
+- [x] A2. Return `{allowed: bool, reason: str, sample_n: int, positive_rate: float}` — these four values
   flow VERBATIM into the audit row that Phase 3b writes.
-- [ ] A3. **(cycle-4 3a-C1 + FAIL 3a-1) NO config keys in this phase.** The two tuning values
+- [x] A3. **(cycle-4 3a-C1 + FAIL 3a-1) NO config keys in this phase.** The two tuning values
   (`engage_autonomy_min_outcomes` default 20, `engage_autonomy_min_positive_rate` default 0.4) live in
   **Phase 3b's** config block, with the gate's first caller — alongside the two kill-switch flags and the
   ceiling. Two reasons: (i) a threshold with no caller is dead config; (ii) putting `engage_autonomy_*`
@@ -182,49 +182,49 @@ context/doc surface.
   matched them. 3a's config block therefore carries exactly ONE key,
   `engage_outcome_learning_enabled` (item B5). Document the defaults here as the values 3b must use,
   and mark them placeholder-conservative, tune-from-observed.
-- [ ] A4. Positive outcome = `reply_received` OR `attributed_visit`. Likes alone never unlock autonomy.
+- [x] A4. Positive outcome = `reply_received` OR `attributed_visit`. Likes alone never unlock autonomy.
   **Import the definition from Phase 2's `engage_track_record`** — do not redefine it.
   `playbook == Draft.strategy`, pinned here; gate keying is **playbook × site only**
   (segment dropped per D-O8).
-- [ ] A5. Positive-rate uses DISTINCT-CONTACT counting over `engage_outcomes.contact_bidx`.
+- [x] A5. Positive-rate uses DISTINCT-CONTACT counting over `engage_outcomes.contact_bidx`.
   **Dependency note (N5/N6):** `contact_bidx` is added by **Phase 2** (item A2b), not Phase 1 — the
   blind-index helper and the erasure registration land together there. If 3a executes before Phase 2,
   implement the DISTINCT-contact path against the column contract and gate it as a Phase-2-dependent
   leg; do not invent a substitute key.
-- [ ] A6. Zero history → `allowed=False, reason="insufficient_history"` (the AC-12 cold-start guarantee
+- [x] A6. Zero history → `allowed=False, reason="insufficient_history"` (the AC-12 cold-start guarantee
   that Phase 3b proves end-to-end).
-- [ ] A7. Structural purity: the module imports no model, no session, and no mutable global config
+- [x] A7. Structural purity: the module imports no model, no session, and no mutable global config
   (roster-ranking AST-purity precedent). Asserted by an explicit test in Step G (G17), not merely
   declared here.
-- [ ] A8. **(Split addition)** Assert the gate ships UNREACHABLE: no module under `apps/api` imports
+- [x] A8. **(Split addition)** Assert the gate ships UNREACHABLE: no module under `apps/api` imports
   `engage_autonomy` in this phase. Gate it (G24). Phase 3b's driver is the first and only caller.
 
 ### Step B — Outcome-driven strategy selection (AC-13)
 
 *(Carried over verbatim from the former Phase 3 Step B — zero validator findings in 3 cycles; no deviations.)*
 
-- [ ] B1. Add pure `select_strategy_from_outcomes(stats) -> str | None` in `services/ai_reply.py`.
+- [x] B1. Add pure `select_strategy_from_outcomes(stats) -> str | None` in `services/ai_reply.py`.
   Deterministic and seedable.
-- [ ] B2. Consult it from `determine_draft_mode` ONLY when `engage_outcome_learning_enabled` is ON;
+- [x] B2. Consult it from `determine_draft_mode` ONLY when `engage_outcome_learning_enabled` is ON;
   otherwise fall through to the existing `_get_preferred_strategy` unchanged.
-- [ ] B3. The outcome signal outranks the human approve/edit/reject signal once the outcome sample clears
+- [x] B3. The outcome signal outranks the human approve/edit/reject signal once the outcome sample clears
   a small floor; below that floor the approval signal still wins.
-- [ ] B4. `voice_examples` is NOT rebuilt; existing explore→exploit behavior is regression-gated.
-- [ ] B5. Config: `engage_outcome_learning_enabled: bool = False`.
+- [x] B4. `voice_examples` is NOT rebuilt; existing explore→exploit behavior is regression-gated.
+- [x] B5. Config: `engage_outcome_learning_enabled: bool = False`.
 
 ### Step G — Tests
 
-- [ ] G1. `tests/unit/test_engage_autonomy.py::test_autonomy_gate_pure_function_of_outcome_history`
+- [x] G1. `tests/unit/test_engage_autonomy.py::test_autonomy_gate_pure_function_of_outcome_history`
   — exhaustive: below-N, at-N-below-R, at-N-at-R. (Proves the FUNCTION; AC-11's end-to-end falsifier
   runs in Phase 3b through the driver.)
-- [ ] G4. `tests/unit/test_engage_strategy_selection.py::test_approach_selection_shifts_with_outcome_history`
+- [x] G4. `tests/unit/test_engage_strategy_selection.py::test_approach_selection_shifts_with_outcome_history`
   (AC-13) — deterministic seed; assert the selection distribution moves toward the winner.
-- [ ] G4b. `…::test_selection_unchanged_when_learning_flag_off` — flag-OFF control; existing
+- [x] G4b. `…::test_selection_unchanged_when_learning_flag_off` — flag-OFF control; existing
   `_get_preferred_strategy` behavior is byte-identical.
-- [ ] G4c. `…::test_approval_signal_wins_below_outcome_floor` (B3 boundary).
-- [ ] G17. `…::test_autonomy_gate_module_is_pure` — AST/import assertion that `engage_autonomy.py`
+- [x] G4c. `…::test_approval_signal_wins_below_outcome_floor` (B3 boundary).
+- [x] G17. `…::test_autonomy_gate_module_is_pure` — AST/import assertion that `engage_autonomy.py`
   imports no model, session, or mutable global config.
-- [ ] G24. **(Split addition; rewritten per cycle-4 FAIL 3a-1)**
+- [x] G24. **(Split addition; rewritten per cycle-4 FAIL 3a-1)**
   `tests/unit/test_engage_autonomy.py::test_autonomy_gate_has_no_production_caller` — **the pytest test
   is the authoritative gate**; it asserts on the IMPORT, not on the substring. The old substring form
   (`grep -rn "engage_autonomy" apps/api`) was guaranteed to go RED on a correct implementation, because
@@ -235,9 +235,9 @@ context/doc surface.
   `tests/`. The shell form below is an advisory cross-check only, never the gate:
   `grep -rn "from apps.api.services.engage_autonomy\|import engage_autonomy" apps/api --include="*.py"`
   → expect no match.
-- [ ] G25. Flag-ON leg (MANDATORY): run G4 and G4c with `ENGAGE_OUTCOME_LEARNING_ENABLED=true`.
+- [x] G25. Flag-ON leg (MANDATORY): run G4 and G4c with `ENGAGE_OUTCOME_LEARNING_ENABLED=true`.
   Flag-OFF-only evidence is vacuous — this repo has shipped two silent no-ops behind exactly that.
-- [ ] G16. Regression: full unit lane green; `voice_examples` behavior unchanged;
+- [x] G16. Regression: full unit lane green; `voice_examples` behavior unchanged;
   `is_emailable_identity` unchanged.
 
 ---
@@ -329,7 +329,7 @@ Ports 5433/6379 are irrelevant here.
 - [ ] 2. INNOVATE — approach confirmed against locked D7 + the split rationale; Decision Summary written
 - [x] 3. PLAN-SUPPLEMENT — created 17-08-26 by the PVL cycle-4 split; Steps A+B carried over faithfully; Inner Loop Refresh Note written
 - [ ] 4. PVL — vc-validate-agent: full V1–V7 (this plan has never been validated as a standalone artifact)
-- [ ] 5. EXECUTE — all checklist items done; per-section gates green
+- [x] 5. EXECUTE — done 24-12-26; see phase-3a-learning_REPORT_17-08-26.md (deviations listed there)
 - [ ] 6. EVL — independent vc-tester re-run; follow-up stubs registered
 - [ ] 7. UPDATE PROCESS — phase report written; umbrella state updated; commit done
 

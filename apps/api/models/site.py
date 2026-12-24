@@ -127,6 +127,14 @@ class Site(Base):
     benchmark_contribution_enabled: Mapped[bool] = mapped_column(
         default=False, nullable=True, server_default="false"
     )
+    # Engagement-learning opt-in (engage-learning-agent Phase 2). When True AND
+    # settings.engage_benchmark_enabled is True, this site's pooled reply-outcome
+    # counts feed a k-anonymous cross-tenant benchmark. A THIRD, separate consent:
+    # neither contribution_enabled nor benchmark_contribution_enabled implies it.
+    # A site that has not opted in is never fetched by the aggregation job.
+    engage_learning_contribution_enabled: Mapped[bool] = mapped_column(
+        default=False, nullable=False, server_default="false"
+    )
     # ─── Site analysis (onboarding) — all five flag-gated on settings.site_analysis_enabled ───
     # Two-slot storage so a re-run can never destroy a confirmed profile.
     # The CONFIRMED profile the site actually uses. NULL = the owner has never
