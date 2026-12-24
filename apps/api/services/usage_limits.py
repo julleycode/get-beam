@@ -25,7 +25,6 @@ BYOK_REQUIRED_PROVIDERS: set[str] = {
     "anthropic",
     "openrouter",
     "rb2b",
-    "proxycurl",
     "twitter",
     "facebook",
 }

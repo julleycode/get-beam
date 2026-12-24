@@ -13,7 +13,6 @@ ALLOWED_PROVIDERS = {
     "capturify",
     "customers_ai",
     # Enrichment
-    "proxycurl",
     "hunter",
     "apollo",
     "ipinfo",
@@ -28,7 +27,7 @@ ALLOWED_PROVIDERS = {
 
 
 class ApiKeyCreate(BaseModel):
-    provider: str = Field(..., description="API provider: 'proxycurl', 'twitter', or 'openrouter'")
+    provider: str = Field(..., description="API provider (see ALLOWED_PROVIDERS)")
     api_key: str = Field(..., min_length=1, description="The API key value")
 
 

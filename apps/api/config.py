@@ -195,7 +195,6 @@ class Settings(BaseSettings):
     # ─── External APIs (EasyTrack) ───
     people_data_labs_api_key: str = ""
     fullcontact_api_key: str = ""  # deprecated — FullContact moved to B2B enterprise
-    proxycurl_api_key: str = ""
     anthropic_api_key: str = ""  # legacy — replaced by Gemini (see gemini_api_key)
     gemini_api_key: str = ""  # Google Gemini — deep research (Google Search grounding) + segmentation/campaigns
     gemini_model: str = "gemini-2.5-flash"  # free tier + grounding; 3.x needs billing
@@ -1166,7 +1165,7 @@ class Settings(BaseSettings):
     hunter_enabled: bool = True
     apollo_enabled: bool = True
 
-    # Skip PAID enrichment (PDL/Proxycurl/Twitter) for a resolved visitor whose
+    # Skip PAID enrichment (PDL/Twitter) for a resolved visitor whose
     # email is already in the customer's uploaded CRM list (known_contacts) — they
     # own that person's data, so enriching them again just burns provider credits.
     # Default on (cost saving); set false to always enrich.

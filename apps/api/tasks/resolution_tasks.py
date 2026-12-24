@@ -133,7 +133,7 @@ async def _process_site(db, site_id: str) -> tuple[int, int]:
             # Increment billing usage counter after successful resolution
             if site_user_id is not None:
                 await increment_usage(db, str(site_user_id))
-            # Cascade enrichment: PDL → Proxycurl → Twitter (auto)
+            # Cascade enrichment: PDL → Apollo → Twitter (auto)
             profile = await enricher.enrich_tier1(visitor, identified)
             if profile:
                 enriched += 1

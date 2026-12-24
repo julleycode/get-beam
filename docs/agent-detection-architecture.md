@@ -89,7 +89,7 @@ Hai khái niệm **tách bạch**:
 | **Attribution** (AI nào / công ty nào) | **Hoạt động** khi có click | `ai_source` trên visitor; marker F2 → `agent_handoff_links` method=`marker`, confidence=`high` |
 | **Identity** (tên/email người cụ thể) | **Queue đã ưu tiên; kết quả identify còn OPS** | Marker **không** gọi write path identity (separation cố ý). Visitor có `ai_source`/handoff được qualify + rank trước trong `resolution_runner`. `identified_visitors` vẫn cần provider keys. |
 
-Marker chỉ ghi attribution (`ai_source`, handoff link) — không ghi identity. `resolution_eligibility.py` + `resolution_runner.py` ưu tiên visitor AI-attributable (`ai_source` hoặc same-site handoff) trước `intent_score` (shipped `7b1ed33`). Provider keys (PDL/Proxycurl/FullContact) trống → resolution vẫn không identify được dù attribution đúng.
+Marker chỉ ghi attribution (`ai_source`, handoff link) — không ghi identity. `resolution_eligibility.py` + `resolution_runner.py` ưu tiên visitor AI-attributable (`ai_source` hoặc same-site handoff) trước `intent_score` (shipped `7b1ed33`). Provider keys (PDL/FullContact) trống → resolution vẫn không identify được dù attribution đúng.
 
 Kỳ vọng đúng: *"ChatGPT đọc pricing cho công ty X"* (cấp công ty), hiếm khi *"John Smith hỏi
 ChatGPT"* trừ khi người đó tự submit email.
@@ -160,7 +160,7 @@ Phiên kiểm chứng trên môi trường lab (`retired Beam Lab`) với ChatGP
 | Identity resolution queue | DONE / OPS | **DONE (`7b1ed33`):** ưu tiên `ai_source`/handoff trước intent. OPEN ops: provider keys → `identified_visitors` |
 | `agent_fetch_events.verification_method` | MEDIUM | Sweep IP chỉ cập nhật `agent_visits`, không `agent_fetch_events` |
 | Beacon không có IP | MEDIUM | Public site không beacon → ChatGPT-User ua-only |
-| Provider keys trống | OPS | PDL/Proxycurl/FullContact chưa cấu hình |
+| Provider keys trống | OPS | PDL/FullContact chưa cấu hình |
 | F14 Web Bot Auth | — | Chưa implement, không có active plan |
 | `pytest -n` parallel | LOW | Shared DB `drop_all` fixture — không an toàn chạy song song |
 | `ENCRYPTION_KEY` trùng trong `.env` | LOW | Vệ sinh ops |

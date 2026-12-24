@@ -23,13 +23,6 @@ const PROVIDERS = [
     color: "text-primary",
   },
   {
-    id: "proxycurl",
-    name: "Proxycurl",
-    description: "LinkedIn profile enrichment",
-    docsUrl: "https://nubela.co/proxycurl",
-    color: "text-info",
-  },
-  {
     id: "twitter",
     name: "Twitter / X",
     description: "Twitter bio & followers",
@@ -47,7 +40,7 @@ export function ApiKeysCard() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const [apiKeys, setApiKeys] = useState<ApiKeyInfo[]>([]);
   const [showAddKey, setShowAddKey] = useState(false);
-  const [addProvider, setAddProvider] = useState("proxycurl");
+  const [addProvider, setAddProvider] = useState("openrouter");
   const [addKeyValue, setAddKeyValue] = useState("");
   const [addingKey, setAddingKey] = useState(false);
   const [keyError, setKeyError] = useState("");
@@ -78,6 +71,8 @@ export function ApiKeysCard() {
       cancelled = true;
     };
   }, [isLoaded, isSignedIn, getToken]);
+
+  const available = PROVIDERS.filter((p) => !apiKeys.some((k) => k.provider === p.id));
 
   async function handleAddKey() {
     if (!addKeyValue.trim()) return;
@@ -110,7 +105,7 @@ export function ApiKeysCard() {
         <CardTitle className="text-base">API Keys (BYOK)</CardTitle>
         <CardDescription>
           Add your API keys to power AI replies (OpenRouter) and deep enrichment
-          (LinkedIn, Twitter). Keys are encrypted at rest.
+          (Twitter). Keys are encrypted at rest.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -162,13 +157,11 @@ export function ApiKeysCard() {
                 onChange={(e) => setAddProvider(e.target.value)}
                 className="w-full px-3 py-2 bg-muted rounded-md text-sm border border-border"
               >
-                {PROVIDERS.filter((p) => !apiKeys.find((k) => k.provider === p.id)).map(
-                  (p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}: {p.description}
-                    </option>
-                  )
-                )}
+                {available.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}: {p.description}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="space-y-2">
@@ -203,8 +196,11 @@ export function ApiKeysCard() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setShowAddKey(true)}
-            disabled={apiKeys.length >= PROVIDERS.length}
+            onClick={() => {
+              setAddProvider(available[0].id);
+              setShowAddKey(true);
+            }}
+            disabled={available.length === 0}
           >
             + Add API Key
           </Button>

@@ -73,7 +73,7 @@ retarget-agent/
 ### 0.3 External API Accounts Needed (Sign Up Before Coding)
 1. People Data Labs (identity resolution + enrichment): https://www.peopledatalabs.com/ (free tier: 100 records/month)
 2. FullContact (identity resolution fallback): https://www.fullcontact.com/ (free tier: 100 matches/month)
-3. Proxycurl (LinkedIn enrichment): https://nubela.co/proxycurl/ (free tier: 10 credits)
+3. ~~Proxycurl (LinkedIn enrichment)~~ — shut down 2025-07-04, removed
 4. Anthropic Claude API: https://console.anthropic.com/
 5. Resend (email sending): https://resend.com/ (free tier: 100 emails/day)
 6. Upstash (Redis + Kafka): https://upstash.com/ (free tier available)
@@ -391,11 +391,7 @@ Step 1: People Data Labs Person Enrichment API
     → Returns: LinkedIn URL, Twitter/X handle, job title, company, industry, interests
     → Cost: ~0.01 to 0.05 USD per lookup
 
-Step 2: Proxycurl (LinkedIn only, for high intent visitors with intent_score >= 70)
-    → Input: LinkedIn URL from Step 1
-    → Returns: Full profile data, recent posts, connections count, headline
-    → Cost: ~0.01 USD per lookup
-    → ONLY for visitors worth the extra cost
+Step 2: removed — was Proxycurl (LinkedIn), which shut down 2025-07-04
 
 Step 3: Twitter/X API (if handle found, for visitors with intent_score >= 60)
     → Input: Twitter handle
@@ -423,7 +419,7 @@ CREATE TABLE enrichment_profiles (
     github_url VARCHAR(500),
     personal_website VARCHAR(500),
     
-    -- LinkedIn Details (from Proxycurl)
+    -- LinkedIn Details (historical, from Proxycurl; no longer written)
     linkedin_headline VARCHAR(500),
     linkedin_summary TEXT,
     linkedin_follower_count INTEGER,
@@ -927,7 +923,7 @@ Do NOT build these yet. They are distractions:
 | Identity resolution match rate below 5% | High | Critical | Set expectations in onboarding. Show "identified X of Y visitors" prominently. Let users provide their own email lists to supplement. |
 | API costs exceed revenue per customer | High | Critical | Aggressive intent score filtering. Daily budget caps. Monitor unit economics weekly. |
 | Emails land in spam | Medium | High | Use Resend (good deliverability). Start with low volume. Warm up gradually. Include unsubscribe. |
-| LinkedIn blocks scraping | Medium | Medium | Use Proxycurl (compliant API). Never auto send LinkedIn messages. |
+| LinkedIn blocks scraping | Medium | Medium | No LinkedIn enrichment since Proxycurl shut down (2025-07-04). Never auto send LinkedIn messages. |
 | Customer sites have < 500 visitors/month | High | Medium | Set minimum traffic requirement in onboarding. Be honest: "This product works best with 1000+ monthly visitors." |
 | Users don't approve campaigns (friction) | Medium | Medium | Make approval flow dead simple. One click approve. Show preview of exactly what will be sent. |
 
