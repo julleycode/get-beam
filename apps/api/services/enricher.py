@@ -44,6 +44,24 @@ logger = structlog.get_logger()
 _TRANSIENT_HTTP_STATUSES = {429, 500, 502, 503, 504}
 
 
+# PDL's canonical job_title_levels values, least to most senior (PDL's order).
+_PDL_SENIORITY_ORDER = (
+    "unpaid", "training", "entry", "manager", "senior",
+    "partner", "director", "vp", "owner", "cxo",
+)
+
+
+def _most_senior_level(levels: object) -> str | None:
+    """Return the most senior known level in PDL's ``job_title_levels`` list.
+
+    Returns None for missing, non-list, or unrecognized values.
+    """
+    if not isinstance(levels, list):
+        return None
+    known = [lvl for lvl in levels if isinstance(lvl, str) and lvl in _PDL_SENIORITY_ORDER]
+    return max(known, key=_PDL_SENIORITY_ORDER.index, default=None)
+
+
 def _is_transient_http_error(exc: BaseException) -> bool:
     """Return True for retryable httpx errors (timeouts, connection errors, 5xx/429)."""
     if isinstance(exc, httpx.TimeoutException):
@@ -531,7 +549,7 @@ class Enricher:
                     "company_domain": p.get("job_company_website"),
                     "company_size": p.get("job_company_size"),
                     "industry": p.get("industry"),
-                    "seniority_level": p.get("job_title_role"),
+                    "seniority_level": _most_senior_level(p.get("job_title_levels")),
                     "linkedin_url": p.get("linkedin_url"),
                     "twitter_handle": (p.get("twitter_url", "") or "").rstrip("/").split("/")[-1] or None,
                     "facebook_url": p.get("facebook_url"),
