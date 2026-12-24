@@ -12,7 +12,20 @@ export const START_DEADLINE_MS = 90_000;
 export const START_COOLDOWN_MS = 10_000;
 /** How long the old process gets to finish its requests after SIGTERM. */
 export const STOP_GRACE_MS = 40_000;
+/** How long destroy() may take before a tick stops waiting for it. */
+export const DESTROY_TIMEOUT_MS = 10_000;
+/** One /health call to a process that is still booting. */
 export const PROBE_TIMEOUT_MS = 1_000;
+/** One /health call to a process that has been up: it may just be busy. */
+export const HEALTH_TIMEOUT_MS = 10_000;
+/** This many failed cron ticks in a row mean the API hangs. */
+export const HEALTH_FAILURES_BEFORE_RESTART = 3;
+/** How long to wait for the report of an exit that already happened. */
+export const EXIT_REPORT_MS = 1_000;
+/** An unexpected exit sooner than this after becoming healthy is an early one. */
+export const EARLY_EXIT_MS = 2 * 60 * 1000;
+/** Longest wait between crashes. Below the cron interval, so each tick can try. */
+export const MAX_CRASH_BACKOFF_MS = 40_000;
 export const PROBE_INTERVAL_MS = 250;
 export const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -22,6 +35,14 @@ const CLEAN_EXIT_CODES = new Set([0, 143]);
 const HASH_KEY = "envHash";
 
 export type BeamEnv = { BEAM_API: DurableObjectNamespace<BeamApi> } & Record<string, unknown>;
+
+/** One container process, from start (or adoption) to exit. */
+interface Run {
+  exited: Promise<void>;
+  healthySince?: number;
+  /** This object asked for the exit, so it is not a crash. */
+  stopRequested: boolean;
+}
 
 class StartFailed extends Error {}
 
@@ -44,6 +65,12 @@ async function settlesWithin(work: Promise<unknown>, ms: number): Promise<boolea
   }
 }
 
+/** No wait after a single early exit, then 10 s, 20 s and 40 s. */
+function crashBackoffMs(earlyExits: number): number {
+  if (earlyExits < 2) return 0;
+  return Math.min(START_COOLDOWN_MS * 2 ** (earlyExits - 2), MAX_CRASH_BACKOFF_MS);
+}
+
 function exitCodeOf(error: unknown): number | undefined {
   const code = (error as { exitCode?: unknown } | null)?.exitCode;
   if (typeof code === "number") return code;
@@ -60,8 +87,12 @@ export class BeamApi extends DurableObject<BeamEnv> {
   private starting: Promise<void> | undefined;
   private stopping: Promise<void> | undefined;
   private ticking: Promise<void> | undefined;
-  private exited: Promise<void> | undefined;
+  private run: Run | undefined;
   private cooldownUntil = 0;
+  private earlyExits = 0;
+  private healthFailures = 0;
+  /** The API answered a request since the current health check began. */
+  private answered = false;
 
   constructor(ctx: DurableObjectState, env: BeamEnv) {
     super(ctx, env);
@@ -76,12 +107,17 @@ export class BeamApi extends DurableObject<BeamEnv> {
 
   override async fetch(request: Request): Promise<Response> {
     if (this.serviceState() === "stop") return unavailable(request, 60);
-    if (!(await this.waitUntilReady(REQUEST_WAIT_MS))) return unavailable(request, 10);
+    if (!(await this.waitUntilReady(REQUEST_WAIT_MS))) {
+      const cooldownSeconds = Math.ceil((this.cooldownUntil - Date.now()) / 1000);
+      return unavailable(request, Math.max(10, cooldownSeconds));
+    }
     try {
       // Only the scheme changes. The request goes through untouched and unread,
       // and is sent once: a POST must never be delivered twice.
       const url = request.url.replace(/^https:/, "http:");
-      return await this.container().getTcpPort(PORT).fetch(url, request);
+      const response = await this.container().getTcpPort(PORT).fetch(url, request);
+      this.answered = true;
+      return response;
     } catch (error) {
       this.ready = false; // probe again before the next request
       log("error", "container_request_failed", { error: (error as Error)?.name ?? "unknown" });
@@ -109,8 +145,31 @@ export class BeamApi extends DurableObject<BeamEnv> {
     if (container.running) {
       const current = await this.ctx.storage.get<string>(HASH_KEY);
       if (current !== (await hashEnv(config.env))) await this.stop("config_changed");
+      else if (this.ready) await this.restartIfHung(container);
     }
     if (!(await this.waitUntilReady(START_DEADLINE_MS))) log("error", "container_not_ready");
+  }
+
+  /**
+   * `running` only says that the process exists. Restart it when it answered
+   * neither /health nor any request during the check, several ticks in a row.
+   */
+  private async restartIfHung(container: Container): Promise<void> {
+    this.answered = false;
+    const healthy = await this.isHealthy(container, HEALTH_TIMEOUT_MS);
+    if (!this.ready || !container.running) return; // it exited; the caller restarts it
+    if (healthy || this.answered) {
+      this.healthFailures = 0;
+      return;
+    }
+    this.healthFailures += 1;
+    const failures = this.healthFailures;
+    if (failures < HEALTH_FAILURES_BEFORE_RESTART) {
+      log("error", "container_health_check_failed", { failures });
+      return;
+    }
+    log("error", "container_unresponsive_restarting", { failures });
+    await this.stop("unresponsive");
   }
 
   private container(): Container {
@@ -139,7 +198,11 @@ export class BeamApi extends DurableObject<BeamEnv> {
   }
 
   private async waitUntilReady(waitMs: number): Promise<boolean> {
-    if (this.ready && this.container().running) return true;
+    const container = this.container();
+    if (this.ready && container.running) return true;
+    // `running` can turn false just before the exit is reported, and only the
+    // report says whether to back off.
+    if (!container.running && this.run) await settlesWithin(this.run.exited, EXIT_REPORT_MS);
     if (!this.starting) {
       if (Date.now() < this.cooldownUntil) return false;
       this.starting = this.start()
@@ -162,6 +225,7 @@ export class BeamApi extends DurableObject<BeamEnv> {
   private async start(): Promise<void> {
     if (this.stopping) await this.stopping;
     const container = this.container();
+    const probeTimeoutMs = container.running ? HEALTH_TIMEOUT_MS : PROBE_TIMEOUT_MS;
     if (!container.running) {
       const config = this.config();
       if (config.missing.length > 0) throw new StartFailed("required names missing");
@@ -175,27 +239,41 @@ export class BeamApi extends DurableObject<BeamEnv> {
     const deadline = Date.now() + START_DEADLINE_MS;
     while (Date.now() < deadline) {
       if (!container.running) throw new StartFailed("container exited while starting");
-      if (await this.isHealthy(container)) {
+      if (await this.isHealthy(container, probeTimeoutMs)) {
         this.ready = true;
+        this.healthFailures = 0;
+        if (this.run) this.run.healthySince ??= Date.now();
         log("info", "container_ready");
         return;
       }
       await sleep(PROBE_INTERVAL_MS);
     }
     // Do not leave a stuck process behind: the next attempt must start fresh.
-    await container.destroy("not healthy in time");
+    if (this.run) this.run.stopRequested = true;
+    await this.destroy(container, "not healthy in time");
     throw new StartFailed("not healthy in time");
   }
 
-  private async isHealthy(container: Container): Promise<boolean> {
+  private async destroy(container: Container, reason: string): Promise<void> {
+    if (!(await settlesWithin(container.destroy(reason), DESTROY_TIMEOUT_MS))) {
+      log("error", "container_destroy_timed_out");
+    }
+  }
+
+  /** Whether /health answers in time. The app does no database or Redis work there. */
+  private async isHealthy(container: Container, timeoutMs: number): Promise<boolean> {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), timeoutMs);
     try {
       const response = await container
         .getTcpPort(PORT)
-        .fetch("http://container/health", { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
+        .fetch("http://container/health", { signal: abort.signal });
       await response.body?.cancel();
       return response.ok;
     } catch {
-      return false; // not listening yet
+      return false; // not listening, or no answer in time
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -209,7 +287,8 @@ export class BeamApi extends DurableObject<BeamEnv> {
   }
 
   private watch(container: Container): void {
-    const exited: Promise<void> = container
+    const run: Run = { exited: Promise.resolve(), stopRequested: false };
+    run.exited = container
       .monitor()
       .then(
         () => 0,
@@ -224,16 +303,27 @@ export class BeamApi extends DurableObject<BeamEnv> {
         },
       )
       .then((code) => {
-        if (this.exited === exited) {
+        if (this.run === run) {
           this.ready = false;
-          this.exited = undefined;
+          this.run = undefined;
         }
         if (code !== undefined) {
           log(CLEAN_EXIT_CODES.has(code) ? "info" : "error", "container_exited", { code });
         }
+        if (!run.stopRequested) this.backOffAfterExit(run);
       });
-    this.exited = exited;
-    this.ctx.waitUntil(exited);
+    this.run = run;
+    this.ctx.waitUntil(run.exited);
+  }
+
+  /** Slows down restarts when the container keeps exiting early on its own. */
+  private backOffAfterExit(run: Run): void {
+    const healthyMs = run.healthySince === undefined ? 0 : Date.now() - run.healthySince;
+    this.earlyExits = healthyMs < EARLY_EXIT_MS ? this.earlyExits + 1 : 0;
+    const waitMs = crashBackoffMs(this.earlyExits);
+    if (waitMs === 0) return;
+    this.cooldownUntil = Math.max(this.cooldownUntil, Date.now() + waitMs);
+    log("error", "container_crash_backoff", { earlyExits: this.earlyExits, waitMs });
   }
 
   private async stop(reason: string): Promise<void> {
@@ -248,14 +338,15 @@ export class BeamApi extends DurableObject<BeamEnv> {
     this.ready = false;
     if (!container.running) return;
     log("info", "container_stopping", { reason });
-    if (!this.exited) this.watch(container);
-    const exited = this.exited;
+    if (!this.run) this.watch(container);
+    const run = this.run;
+    if (run) run.stopRequested = true;
     try {
       container.signal(SIGTERM);
     } catch {
       // Already gone; the wait below confirms it.
     }
-    const stopped = exited ? await settlesWithin(exited, STOP_GRACE_MS) : false;
-    if (!stopped || container.running) await container.destroy(reason);
+    const stopped = run ? await settlesWithin(run.exited, STOP_GRACE_MS) : false;
+    if (!stopped || container.running) await this.destroy(container, reason);
   }
 }
