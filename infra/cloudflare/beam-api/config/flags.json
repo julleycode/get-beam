@@ -55,5 +55,8 @@
   "SITE_ANALYSIS_ENABLED": "all",
   "ICP_FIT_ENABLED": "all",
   "CAMPAIGN_BENCHMARK_ENABLED": "all",
-  "ENGAGE_OUTCOME_CAPTURE_ENABLED": "all"
+  "ENGAGE_OUTCOME_CAPTURE_ENABLED": "all",
+  "ENGAGE_MEMORY_ENABLED": "off: stores contact data, and a contact who was never a visitor cannot yet ask for erasure by handle",
+  "ENGAGE_BENCHMARK_ENABLED": "all",
+  "ENGAGE_OUTCOME_LEARNING_ENABLED": "all"
 }
