@@ -32,7 +32,9 @@ def _resolver_with_phantom(monkeypatch, phantom: IdentifiedVisitor | None):
 
     async def _exec(stmt, *a, **k):
         m = MagicMock()
-        m.scalar_one_or_none.return_value = phantom
+        # The erasure guard asks the suppression list first; nobody is on it here.
+        suppression = "suppression" in str(stmt)
+        m.scalar_one_or_none.return_value = None if suppression else phantom
         m.scalars.return_value.all.return_value = []
         return m
 

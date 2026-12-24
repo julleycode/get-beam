@@ -7,6 +7,8 @@ feature: visitors-identity
 
 # PLAN — Cross-Tenant Erasure Phase 2, Track A
 
+> **Status 24-12-26: Track A done.** Manual identify and CSV import were already guarded on main; the provider path (`_save_identified`) now is too, and the operator lookup lists the sites that still hold the person. Track B (changing other tenants' existing rows) still waits for the legal answers to SPEC Open Questions 1, 3 and 4.
+
 > **Status reconciliation 14-11-26 (repo audit):** NOT executed — the plan is still at PVL cycle 2 `Gate: CONDITIONAL` and the audit found no Track A commit on main. KG-6 / KG-7 remain open. Related erasure fixes are in PR `fix/gdpr-erasure-gaps` (opened 14-11-26); re-validate this plan against that PR once it merges.
 
 **TL;DR:** One guard + one read-only audit extension. `_save_identified` currently inserts an

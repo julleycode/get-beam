@@ -628,7 +628,21 @@ async def lookup_graph_identity(
             )
         ).scalar_one_or_none() is not None
 
+    # Sites whose own records still name this person. A lower bound: rows whose
+    # blind index was never filled in cannot be matched.
+    holders: set[str] = set()
+    if bidx is not None:
+        for model in (IdentifiedVisitor, VisitorEmail):
+            holders.update(
+                (
+                    await db.execute(
+                        select(model.site_id).where(model.email_bidx == bidx).distinct()
+                    )
+                ).scalars()
+            )
+
     return {
+        "holding_site_ids": sorted(holders),
         "exists": bool(site_ids),
         "row_count": len(site_ids),
         "contributing_site_ids": sorted(set(site_ids)),

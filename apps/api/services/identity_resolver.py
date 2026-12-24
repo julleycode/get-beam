@@ -233,6 +233,19 @@ class IdentityResolver(
             logger.warning("suppression_email_check_failed", error=str(exc))
             return False
 
+    async def _is_erased(self, email: str) -> bool:
+        """True if this person was erased platform-wide. Fails closed."""
+        from apps.api.services.graph_erasure import GRAPH_WRITE_BLOCKING_SCOPES
+        from apps.api.services.suppression import is_email_suppressed_any
+
+        try:
+            return await is_email_suppressed_any(
+                self.db, email, GRAPH_WRITE_BLOCKING_SCOPES
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("identity_write_guard_failed", error=type(exc).__name__)
+            return True
+
     async def _identified_for_origin(
         self, site_id: str, origin_visitor_id: str
     ) -> IdentifiedVisitor | None:
@@ -1158,6 +1171,19 @@ class IdentityResolver(
                 provider=provider,
             )
             return None
+
+        # A provider can hand back someone who asked every site to forget them.
+        # Same guard as manual identify and CSV import; drops the whole match,
+        # since the name alone would still re-create the person.
+        if data.get("email") and settings.identity_write_erasure_guard_enabled:
+            if await self._is_erased(data["email"]):
+                logger.info(
+                    "identity_write_blocked_erased",
+                    source=provider,
+                    visitor_id=visitor.visitor_id[:8],
+                    site_id=visitor.site_id,
+                )
+                return None
 
         # Email dedup: if same (site_id, email) already identified under
         # a different visitor_id, link via canonical_visitor_id instead
