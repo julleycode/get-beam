@@ -77,10 +77,8 @@ async def demo_detect_platform(request: Request, body: DetectBody) -> dict:
 
 
 def _client_ip(request: Request) -> str:
-    fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.client.host if request.client else ""
+    """The caller's IP via the shared trust rules (never a raw X-Forwarded-For)."""
+    return resolve_client_ip(request)
 
 
 # Global daily cap on real-provider demo calls (identity graphs + LLM tokens),
@@ -334,9 +332,6 @@ async def demo_journey(request: Request, body: JourneyBody = JourneyBody()) -> d
 #   or the query string; ``CanaryPublicBody`` has exactly one field and Pydantic
 #   drops the rest. Accepting a caller-supplied IP would turn this into a free
 #   geolocation-lookup API for arbitrary addresses.
-#   It also does NOT use ``demo._client_ip`` (used by the older demo routes),
-#   which trusts the first X-Forwarded-For entry with no hop check and is
-#   therefore client-spoofable.
 # * The journey is SCOPED to ``settings.beam_self_site_id``. The neighbouring
 #   ``demo_journey`` matches ``Visitor.fingerprint`` with no site predicate and
 #   is cross-tenant by construction — the exact class of bug commit 7e798ab

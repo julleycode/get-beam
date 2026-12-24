@@ -121,6 +121,11 @@ class Settings(BaseSettings):
     # 5432 one until an operator raises it.
     db_pool_size: int = 3
     db_max_overflow: int = 2
+    # Run SQLAlchemy create_all at boot. True keeps today's behaviour. Set False
+    # where Alembic alone owns the schema (the Cloudflare container): create_all
+    # would silently create any table whose migration has not been applied yet,
+    # and that migration would then fail with "already exists".
+    db_create_all_on_boot: bool = True
 
     # ClickHouse
     clickhouse_host: str = "localhost"

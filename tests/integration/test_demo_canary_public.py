@@ -219,8 +219,7 @@ async def test_body_supplied_ip_is_ignored(test_client, flag_on, monkeypatch):
 async def test_x_forwarded_for_is_not_trusted(test_client, flag_on, monkeypatch):
     """trusted_proxy_hops defaults to 0, so XFF must be ignored entirely.
 
-    `demo._client_ip` (used by the older demo routes) takes XFF[0] verbatim; this
-    route uses `resolve_client_ip` precisely so that spoof does not work.
+    The route uses `resolve_client_ip` precisely so that spoof does not work.
     """
     seen: list[str] = []
 
