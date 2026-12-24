@@ -7,6 +7,7 @@ the erasure side derived different keys.
 The flags are switched ON per test. ``TestFlagOff`` holds the paired controls.
 """
 
+import asyncio
 import importlib.util
 import uuid
 from datetime import datetime, timezone
@@ -33,6 +34,7 @@ from apps.api.models.suppression import SuppressionEntry
 from apps.api.models.database import Base
 from apps.api.models.user import User
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
+from apps.api.models.visitor_email import VisitorEmail
 from apps.api.services import engage_memory
 from apps.api.services import graph_erasure as ge
 from apps.api.services import pii_crypto, platforms, sync
@@ -492,6 +494,268 @@ async def test_erased_contact_lookup_can_use_its_index(sessions):
         result = await conn.exec_driver_sql(f"EXPLAIN {sql}", params)
         plan = "\n".join(result.scalars())
         assert "ix_erasure_requests_author_bidx_list" in plan, plan
+
+
+# ───────────────────── erasure racing a producer (AC-5) ─────────────────────
+
+
+async def _request_erasure(s: AsyncSession, owner, vid: str, mode: str) -> None:
+    """``handle``: the asking site knows the handle. ``email``: it does not."""
+    if mode == "email":
+        await _erase_by_email_only(s, "target@example.com")
+    else:
+        await ge.enqueue_erasure(s, site_id=owner[1].site_id, visitor_id=vid)
+
+
+async def _until_blocked_or_done(s: AsyncSession, task: asyncio.Task) -> bool:
+    """True once `task` is waiting for a contact lock, False if it finished first."""
+    async with asyncio.timeout(20):
+        while not task.done():
+            waiting = await s.execute(
+                text(
+                    "SELECT count(*) FROM pg_locks l JOIN pg_database d "
+                    "ON d.oid = l.database WHERE d.datname = current_database() "
+                    "AND l.locktype = 'advisory' AND NOT l.granted"
+                )
+            )
+            if waiting.scalar_one():
+                return True
+            await asyncio.sleep(0)
+    return False
+
+
+@pytest.mark.parametrize("mode", ["email", "handle"])
+@pytest.mark.parametrize("requested", ["after_the_key_check", "after_the_write"])
+async def test_sweep_waits_for_an_uncommitted_producer(
+    sessions, monkeypatch, mode, requested
+):
+    """Without the wait, the sweep misses the rows and they outlive the erasure."""
+    monkeypatch.setattr(ge, "_LOCK_TIMEOUT_MS", 20_000)
+    async with sessions() as s, sessions() as producer, sessions() as watcher:
+        owner = await _owner(s, "race")
+        vid = await _visitor(s, owner[1].site_id, "target")
+        await _visitor(s, owner[1].site_id, "control")
+        target = await _draft(s, owner, "target")
+        control = await _draft(s, owner, "control")
+        await s.commit()
+
+        if requested == "after_the_key_check":
+            mint = engage_memory._mintable_author_bidx
+
+            async def mint_then_request(*args):
+                key = await mint(*args)
+                monkeypatch.setattr(engage_memory, "_mintable_author_bidx", mint)
+                await _request_erasure(s, owner, vid, mode)
+                return key
+
+            monkeypatch.setattr(
+                engage_memory, "_mintable_author_bidx", mint_then_request
+            )
+        assert await _reply(producer, target)
+        assert await _reply(producer, control)
+        if requested == "after_the_write":
+            await _request_erasure(s, owner, vid, mode)
+        assert all(await _contact_keys(producer, target)), "no key to race for"
+
+        sweep = asyncio.create_task(ge.run_graph_erasure_sweep())
+        blocked = await _until_blocked_or_done(watcher, sweep)
+        await producer.commit()
+        await sweep
+
+        assert await _contact_keys(watcher, target) == [None]
+        assert all(await _contact_keys(watcher, control))
+        assert await _memory_handles(watcher, "target", "control") == {"control"}
+        assert blocked, "the sweep did not wait for the producer"
+
+
+async def test_sweep_puts_a_busy_request_back_and_carries_on(sessions, monkeypatch):
+    """A stuck producer costs neither the attempt nor other people's erasures."""
+    monkeypatch.setattr(ge, "_LOCK_TIMEOUT_MS", 50)
+    async with sessions() as s, sessions() as producer:
+        owner, vid, target, other_vid, other = await _two_contacts(s, "busy")
+        assert await _reply(
+            producer, target, outcome_type="metrics_snapshot",
+            platform_ref="2026-08-17", counts={"like_count": 1},
+        )
+        for v in (vid, other_vid):
+            await ge.enqueue_erasure(s, site_id=owner[1].site_id, visitor_id=v)
+
+        assert await ge.run_graph_erasure_sweep() == 2
+        state = select(
+            ErasureRequest.status, ErasureRequest.attempts
+        ).order_by(ErasureRequest.created_at)
+        assert (await s.execute(state)).all() == [("pending", 0), ("done", 1)]
+        assert await _contact_keys(s, other) == [None]
+
+        await producer.commit()
+        assert await ge.run_graph_erasure_sweep() == 1
+        assert (await s.execute(state)).all() == [("done", 1), ("done", 1)]
+        assert await _contact_keys(s, target) == [None, None]
+
+
+@pytest.mark.parametrize("held", ["handle", "email"])
+async def test_producer_never_waits_for_a_sweep(sessions, held):
+    """Public ingest is a producer. While its contact is being erased it writes the
+    outcome at once and simply leaves the personal part out."""
+    async with sessions() as s, sessions() as eraser:
+        *_, target, _, control = await _two_contacts(s, "nowait")
+        key = (
+            derive_author_bidx(Platform.twitter, "target")
+            if held == "handle"
+            else email_hash("target@example.com")
+        )
+        await engage_memory.lock_contacts_for_erasure(eraser, [key])
+        await s.execute(text("SET lock_timeout = 1000"))  # a wait would raise
+        for draft in (target, control):
+            assert await _reply(s, draft), "the outcome itself is still recorded"
+        counts = dict(
+            (
+                await s.execute(
+                    select(
+                        EngageContactMemory.author_bidx,
+                        EngageContactMemory.observation_count,
+                    )
+                )
+            ).all()
+        )
+        assert counts[derive_author_bidx(Platform.twitter, "target")] == 1
+        assert counts[derive_author_bidx(Platform.twitter, "control")] == 2
+        if held == "handle":
+            assert None in await _contact_keys(s, target)
+        assert all(await _contact_keys(s, control))
+
+
+async def test_contact_locks_are_taken_in_one_order(sessions):
+    """Two sweeps sharing contacts must queue up, not deadlock."""
+    async with sessions() as s:
+        seen = []
+        real = s.execute
+
+        async def spy(stmt, *a, **k):
+            seen.extend(
+                v for v in stmt.compile().params.values() if isinstance(v, str)
+            )
+            return await real(stmt, *a, **k)
+
+        s.execute = spy
+        await engage_memory.lock_contacts_for_erasure(s, ["c", "a", "b", "a"])
+        assert seen == ["a", "b", "c"]
+
+
+async def test_sweep_commits_a_missing_tombstone_before_looking_up_handles(
+    sessions, monkeypatch
+):
+    """Enqueue's tombstone write is best-effort. If it failed, a producer that
+    learns the handle after the sweep's lookup must still be refused."""
+    async with sessions() as s, sessions() as producer:
+        owner = await _owner(s, "late")
+        draft = await _draft(s, owner, "target")
+        s.add(
+            ErasureRequest(
+                requesting_site_id=owner[1].site_id,
+                visitor_id="gone",
+                email_bidx_list=[email_hash("target@example.com")],
+            )
+        )
+        await s.commit()
+        real = ge._author_bidxs_for_emails
+
+        async def lookup_then_enrich(db, bidx):
+            found = await real(db, bidx)
+            assert found == []
+            await _visitor(producer, owner[1].site_id, "target")
+            await producer.commit()
+            assert await _reply(producer, draft)
+            await producer.commit()
+            return found
+
+        monkeypatch.setattr(ge, "_author_bidxs_for_emails", lookup_then_enrich)
+        await ge.run_graph_erasure_sweep()
+        assert (await s.execute(select(ErasureRequest.status))).scalar_one() == "done"
+        assert await _contact_keys(s, draft) == [None]
+
+
+# ─────────────── email-only erasure of a contact without memory ───────────────
+
+
+@pytest.mark.parametrize("address_in", ["identified_visitors", "visitor_emails"])
+async def test_email_erasure_finds_the_handle_through_another_sites_enrichment(
+    sessions, monkeypatch, address_in
+):
+    """Only likes were seen, so there are outcome keys but no memory to look in."""
+    async with sessions() as s:
+        owner = await _owner(s, "nomem")
+        drafts = []
+        for handle in ("target", "control"):
+            email = f"{handle}@example.com"
+            if address_in == "visitor_emails":
+                vid = await _visitor(
+                    s, owner[1].site_id, f"@{handle}", email=f"work-{email}"
+                )
+                s.add(
+                    VisitorEmail(
+                        site_id=owner[1].site_id, visitor_id=vid, email=email
+                    )
+                )
+            else:
+                await _visitor(s, owner[1].site_id, f"@{handle}", email=email)
+            drafts.append(await _draft(s, owner, handle.title()))
+            await _reply(
+                s, drafts[-1], outcome_type="metrics_snapshot",
+                platform_ref="2026-01-01", counts={"like_count": 1},
+            )
+        await s.commit()
+        assert not (await s.execute(select(EngageContactMemory))).scalars().all()
+        for draft in drafts:
+            assert all(await _contact_keys(s, draft))
+        req_id = await _erase_by_email_only(s, "target@example.com")
+    await ge.run_graph_erasure_sweep()
+    async with sessions() as s:
+        req = await s.get(ErasureRequest, req_id)
+        assert req.author_bidx_list == [derive_author_bidx(Platform.twitter, "target")]
+        target, control = [await s.get(Draft, d.id) for d in drafts]
+        await _observe(s, monkeypatch, [target, control])
+        assert await _contact_keys(s, target) == [None] * 3
+        assert all(await _contact_keys(s, control))
+        assert await _memory_handles(s, "target", "control") == {"control"}
+
+
+@pytest.mark.parametrize("when", ["before_the_sweep", "enriched_after_the_sweep"])
+async def test_contact_linked_to_an_erased_email_gets_no_first_key(sessions, when):
+    """No request names the handle yet, so only the email tombstone can refuse."""
+    async with sessions() as s:
+        owner = await _owner(s, "first")
+        if when == "before_the_sweep":
+            await _visitor(s, owner[1].site_id, "target")
+        await _erase_by_email_only(s, "target@example.com")
+        if when == "enriched_after_the_sweep":
+            await ge.run_graph_erasure_sweep()
+            # A site other than the engaging one, to prove the check is not scoped.
+            _, elsewhere, _ = await _owner(s, "elsewhere")
+            await _visitor(s, elsewhere.site_id, "@Target", email="target@example.com")
+        await _visitor(s, owner[1].site_id, "control")
+        target = await _draft(s, owner, "target")
+        control = await _draft(s, owner, "control")
+        for draft in (target, control):
+            assert await _reply(s, draft)
+        assert await _contact_keys(s, target) == [None]
+        assert all(await _contact_keys(s, control))
+        assert await _memory_handles(s, "target", "control") == {"control"}
+
+
+async def test_a_shared_handle_is_erased_for_everyone_behind_it(sessions):
+    async with sessions() as s:
+        owner = await _owner(s, "shared")
+        for email in ("target@example.com", "colleague@example.com"):
+            await _visitor(s, owner[1].site_id, "company", email=email)
+        draft = await _draft(s, owner, "company")
+        assert await _reply(s, draft)
+        assert all(await _contact_keys(s, draft))
+        await _erase_by_email_only(s, "target@example.com")
+    await ge.run_graph_erasure_sweep()
+    async with sessions() as s:
+        assert await _reply(s, draft)
+        assert await _contact_keys(s, draft) == [None, None]
 
 
 async def test_repoll_does_not_backfill_a_historical_row(sessions, monkeypatch):

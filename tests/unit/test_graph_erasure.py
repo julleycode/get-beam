@@ -70,7 +70,13 @@ def _work_session(delete_raises: bool = False) -> MagicMock:
     async def _execute(stmt, *a, **kw):
         label = type(stmt).__name__
         text = str(stmt)
-        if "suppression_list" in text:
+        if "lock_timeout" in text:
+            label = "lock_timeout"
+        elif "pg_advisory_xact_lock" in text:
+            label = "contact_lock"
+        elif "enrichment_profiles" in text:
+            label = "enrichment_select"
+        elif "suppression_list" in text:
             label = "tombstone_insert"
         elif "beam_identity_graph" in text:
             label = "graph_delete"
@@ -388,8 +394,14 @@ async def test_t_u8_boundary2_single_transaction_tombstone_first_happy_path():
 
     inside = db.recorded[: db.recorded.index("erasure_status_update")]
     assert inside == [
-        # Memory is read before anything is deleted; outcomes are unlinked, never deleted.
+        # Committed before the transaction, so no producer can miss it.
+        "tombstone_insert",
+        "lock_timeout",
+        # Emails, then the handles found through them, then every delete.
+        "contact_lock",
         "engage_memory_select",
+        "enrichment_select",
+        "contact_lock",
         "tombstone_insert",
         "graph_delete",
         "identity_signals_delete",
