@@ -30,6 +30,7 @@ FLAGS = (
     "cold_outbound_enabled",
     "company_exclusion_enabled",
     "enable_osint_scan",
+    "engage_memory_enabled",
     "cta_types_enabled",
     "gtm_plan_enabled",
     "onsite_greeting_enabled",

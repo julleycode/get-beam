@@ -584,6 +584,10 @@ async def ingest_events(
         if _beam_tags:
             from apps.api.models.engage_outcome import record_outcome
             from apps.api.models.engagement_attribution import EngagementAttribution
+            from apps.api.services.engage_memory import (
+                contact_for_draft,
+                record_engage_outcome,
+            )
             from apps.api.services.engagement_tracker import EngagementTracker
 
             _tracker = EngagementTracker(db)
@@ -604,7 +608,8 @@ async def ingest_events(
                 ).scalar_one_or_none()
                 if _attr is None or _attr.draft_id is None:
                     continue
-                await record_outcome(
+                _contact = await contact_for_draft(db, _attr.draft_id)
+                _new = await record_outcome(
                     db,
                     draft_id=_attr.draft_id,
                     site_id=batch.site_id,
@@ -612,7 +617,16 @@ async def ingest_events(
                     # The visit reference. Per-visitor rather than per-event so a
                     # returning visitor on the same tagged link is one outcome.
                     platform_ref=f"{_tag}:{batch.visitor_id}"[:128],
+                    contact_bidx=_contact.bidx if _contact else None,
                 )
+                if _new and _contact:
+                    await record_engage_outcome(
+                        db,
+                        site_id=batch.site_id,
+                        platform=_contact.platform,
+                        author_identifier=_contact.handle,
+                        fact_kind="attributed_visit",
+                    )
                 await db.commit()
     except Exception as exc:
         await db.rollback()

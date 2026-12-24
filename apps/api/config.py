@@ -1755,6 +1755,15 @@ class Settings(BaseSettings):
     # engage_outcome_capture_enabled and engage_memory_enabled are ON too.
     engage_outcome_learning_enabled: bool = False
 
+    # ─── Engage memory (Phase 2) ───
+    # engage_memory_enabled: remember, per contact, which replies got a reaction, key
+    # new outcome rows by contact, and serve the per-playbook track record.
+    # engage_benchmark_enabled: weekly cross-tenant aggregate; each site must also
+    # opt in through sites.engage_learning_contribution_enabled.
+    # Both need engage_outcome_capture_enabled to have anything to work on.
+    engage_memory_enabled: bool = False
+    engage_benchmark_enabled: bool = False
+
     # ─── Rate limits ───
     default_daily_resolution_budget: int = 50   # Free tier: 50 visitor identifications/day per site (BYOK = unlimited)
     # Days a failed paid-provider attempt locks the visitor against retry.

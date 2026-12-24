@@ -169,6 +169,41 @@ class TestSharedAccess:
         )
         assert resp.status_code == 404
 
+    @pytest.mark.asyncio
+    async def test_member_cannot_flip_engage_learning_consent(
+        self, test_client, test_db, shared
+    ):
+        """Same rule for the engage pooling opt-in; the owner still can."""
+        from apps.api.models.site import Site
+
+        async def _patch(who: str, enabled: bool):
+            return await test_client.patch(
+                f"/api/v1/sites/{shared['site_id']}",
+                json={"engage_learning_contribution_enabled": enabled},
+                headers=_auth(shared[f"{who}_token"]),
+            )
+
+        async def _stored() -> Site:
+            await test_db.rollback()
+            return (
+                await test_db.execute(
+                    select(Site)
+                    .where(Site.site_id == shared["site_id"])
+                    .execution_options(populate_existing=True)
+                )
+            ).scalar_one()
+
+        assert (await _patch("member", True)).status_code == 404
+        assert (await _stored()).engage_learning_contribution_enabled is False
+
+        resp = await _patch("owner", True)
+        assert resp.status_code == 200
+        assert resp.json()["engage_learning_contribution_enabled"] is True
+        site = await _stored()
+        assert site.engage_learning_contribution_enabled is True
+        assert not site.contribution_enabled
+        assert not site.benchmark_contribution_enabled
+
 
 class TestNoLeakPosture:
     @pytest.mark.asyncio

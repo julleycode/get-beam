@@ -123,6 +123,7 @@ class TestSchedulerInventory:
             "reengagement_sweep",
             "campaign_benchmark",
             "ad_insights_daily",
+            "engage_benchmark_aggregate",
         }
 
 
@@ -178,7 +179,10 @@ class TestAC13IntervalJobHardening:
         assert [c for c in cron if "jitter" in _kwargs(c)] == []
 
     def test_the_asserted_set_is_derived_not_hardcoded(self):
-        """E20 arithmetic: 30 total / 26 interval / 4 cron — all AST-derived.
+        """E20 arithmetic: 32 total / 26 interval / 6 cron — all AST-derived.
+
+        Was 31/26/5; +1 CRON job for engage_benchmark_aggregate (weekly pooled
+        reply-strategy counts; registered only under engage_benchmark_enabled).
 
         Re-derived 27-11-26 after merging conversion-apis (#11) + closed-won
         lookalikes (#12) onto main: both jobs present exactly once.
@@ -261,7 +265,7 @@ class TestAC13IntervalJobHardening:
         """
         calls = _add_job_calls()
         interval = [c for c in calls if _is_interval(c)]
-        assert len(calls) == 31, f"expected 31 add_job calls, found {len(calls)}"
+        assert len(calls) == 32, f"expected 32 add_job calls, found {len(calls)}"
         assert len(interval) == 26, (
             f"expected 26 interval calls, found {len(interval)}; if a job was "
             "added or removed, update E20's arithmetic — do not relax this gate"

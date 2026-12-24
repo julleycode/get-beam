@@ -365,12 +365,20 @@ async def delete_site(
             # Onboarding "not quite" answers tagged with this site carry a
             # device fingerprint + rendered location (GDPR erasure gap).
             "identity_feedback",
+            "engage_contact_memory",
         ):
             r = await db.execute(
                 sql_text(f"DELETE FROM {table} WHERE site_id = :sid"),
                 {"sid": site_id},
             )
             deleted[table] = r.rowcount
+
+        # engage_outcomes rows outlive the site (their site_id goes NULL), so the
+        # contact key has to be cleared while they can still be found.
+        await db.execute(
+            sql_text("UPDATE engage_outcomes SET contact_bidx = NULL WHERE site_id = :sid"),
+            {"sid": site_id},
+        )
 
         # beam_identity_graph references the site via source_site_id.
         r = await db.execute(
@@ -518,6 +526,18 @@ async def update_site(
             site_id=site.site_id,
             user_id=str(user.id),
             enabled=body.benchmark_contribution_enabled,
+        )
+
+    if body.engage_learning_contribution_enabled is not None:
+        # Same owner-only rule and audit line as the benchmark opt-in above.
+        if site.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Site not found")
+        site.engage_learning_contribution_enabled = body.engage_learning_contribution_enabled
+        logger.info(
+            "engage_learning_contribution_toggled",
+            site_id=site.site_id,
+            user_id=str(user.id),
+            enabled=body.engage_learning_contribution_enabled,
         )
 
     await db.commit()
