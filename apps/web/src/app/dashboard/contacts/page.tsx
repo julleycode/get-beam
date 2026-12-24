@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   api,
-  HotImportedContactsSummary,
+  RecentlyActiveContactsSummary,
   ImportContactsResult,
   ImportedContact,
 } from "@/lib/api";
@@ -42,7 +42,7 @@ export default function ImportedContactsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportContactsResult | null>(null);
-  const [hot, setHot] = useState<HotImportedContactsSummary | null>(null);
+  const [recentlyActive, setRecentlyActive] = useState<RecentlyActiveContactsSummary | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -57,11 +57,11 @@ export default function ImportedContactsPage() {
       // the user-facing error surface.
     }
     try {
-      setHot(await api.getHotImportedContacts(siteId));
+      setRecentlyActive(await api.getRecentlyActiveContacts(siteId));
     } catch {
       // The activity summary is additive — a failure here hides the widget
       // rather than breaking the import surface.
-      setHot(null);
+      setRecentlyActive(null);
     }
   }, [siteId]);
 
@@ -70,7 +70,7 @@ export default function ImportedContactsPage() {
     setResult(null);
     setContacts([]);
     setTotal(null);
-    setHot(null);
+    setRecentlyActive(null);
     load();
   }, [siteId, load]);
 
@@ -176,23 +176,23 @@ export default function ImportedContactsPage() {
 
       {siteId && <OutboundCard key={siteId} siteId={siteId} contactCount={total ?? 0} />}
 
-      {siteId && hot && hot.total_count > 0 && (
+      {siteId && recentlyActive && recentlyActive.total_count > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              {hot.active_count} of your {hot.total_count} imported contacts
+              {recentlyActive.active_count} of your {recentlyActive.total_count} imported contacts
               active this week
             </CardTitle>
             <CardDescription>
               An imported contact counts as active once one of their real visits
-              has been matched to them — in the last {hot.window_days} days.
+              has been matched to them — in the last {recentlyActive.window_days} days.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {hot.contacts.length === 0 ? (
+            {recentlyActive.contacts.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 None of your imported contacts have visited in the last{" "}
-                {hot.window_days} days yet.
+                {recentlyActive.window_days} days yet.
               </p>
             ) : (
               <table className="w-full text-sm">
@@ -204,7 +204,7 @@ export default function ImportedContactsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {hot.contacts.map((c) => (
+                  {recentlyActive.contacts.map((c) => (
                     <tr key={c.visitor_id} className="border-t">
                       <td className="py-2">{c.full_name || "—"}</td>
                       <td className="py-2">{c.email || "—"}</td>

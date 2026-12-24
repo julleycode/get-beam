@@ -5,6 +5,7 @@ from sqlalchemy import Boolean, String, Text, DateTime, Float, Integer, Index, a
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from apps.api.definitions.intent_bands import RESOLUTION_FLOOR
 from apps.api.models.database import Base
 
 
@@ -285,9 +286,9 @@ class ResolutionLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
-# Resolution-eligibility floor ONLY. The "hot / high-intent" DISPLAY label used by
-# kpi.py / hot_alert.py / conviction.py / timeseries.py stays at 40 — do not couple them.
-RESOLUTION_MIN_INTENT = 20
+# Resolution-eligibility floor ONLY. The "hot / high-intent" bar is a separate band
+# (HIGH_INTENT in apps/api/definitions/intent_bands.py) — do not couple them.
+RESOLUTION_MIN_INTENT = RESOLUTION_FLOOR
 
 
 def resolution_intent_filter(all_us_site_ids=(), no_floor_site_ids=()):

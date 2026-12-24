@@ -16,12 +16,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import settings
+from apps.api.definitions.intent_bands import DEEP_SIGNAL
 from apps.api.models.enrichment import EnrichmentProfile
 
 logger = structlog.get_logger()
 
 # Minimum intent score to fetch social context
-SOCIAL_CONTEXT_MIN_INTENT = 60
+SOCIAL_CONTEXT_MIN_INTENT = DEEP_SIGNAL
 
 # Simple topic keywords — no heavy NLP dependency
 _TOPIC_KEYWORDS: dict[str, list[str]] = {

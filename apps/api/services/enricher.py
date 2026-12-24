@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
 
 from apps.api.config import settings
+from apps.api.definitions.intent_bands import DEEP_SIGNAL
 from apps.api.models.api_key import UserApiKey
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
@@ -730,8 +731,7 @@ class Enricher:
         """
         if not settings.enable_content_reader:
             return
-        # Match the social-intelligence intent gate (SOCIAL_CONTEXT_MIN_INTENT).
-        if (visitor.intent_score or 0) < 60:
+        if (visitor.intent_score or 0) < DEEP_SIGNAL:
             return
 
         try:

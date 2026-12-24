@@ -296,7 +296,7 @@ _SKIP_REASON_MESSAGES: dict[str, str] = {
         f"Intent score is below {RESOLUTION_MIN_INTENT:g} — not eligible for identification yet."
     ),
     "no_ip_address": "No IP address captured for this visitor — can't run identity lookup.",
-    "recently_attempted": "Already attempted in the last 30 days. Will retry automatically after the cooldown.",
+    "recently_attempted": "Already attempted recently. Will retry automatically after the cooldown.",
     "provider_outage": "Identity providers were unreachable on the last attempt — not a no-match. This visitor is queued for an automatic retry and hasn't been written off.",
     "daily_budget_exhausted": "Daily identification budget used up for this site. Resets tomorrow (UTC). Add your own API keys in Settings to lift the daily cap.",
     "monthly_plan_limit_reached": "You've hit your plan's monthly identification limit. Upgrade to Pro (50/mo) or Max (unlimited) — or add your own API keys to unlock.",

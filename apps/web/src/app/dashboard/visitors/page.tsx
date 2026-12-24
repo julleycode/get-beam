@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { aiSourceLabel } from "@/lib/ai-sources";
+import { DISPLAY_STRONG, HIGH_INTENT } from "@/lib/definitions";
 import { SlidersHorizontal, SearchX, Target, ChevronDown } from "lucide-react";
 import { TableSkeleton } from "@/components/skeletons";
 import { ErrorBanner } from "@/components/error-banner";
@@ -49,8 +50,8 @@ import {
 } from "@/components/ui/dialog";
 
 function intentColor(score: number): string {
-  if (score >= 70) return "text-intent-high";
-  if (score >= 40) return "text-warning";
+  if (score >= DISPLAY_STRONG) return "text-intent-high";
+  if (score >= HIGH_INTENT) return "text-warning";
   return "text-muted-foreground";
 }
 

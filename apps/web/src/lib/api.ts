@@ -6,7 +6,7 @@ import type {
   KnownUploadResult,
   ImportContactsResult,
   ImportedContactList,
-  HotImportedContactsSummary,
+  RecentlyActiveContactsSummary,
   RequestLogEntry,
   RequestLogListResponse,
   RequestLogStats,
@@ -2074,8 +2074,8 @@ class ApiClient {
   }
 
   // Phase 6 — imported contacts with real activity in the last `days` days.
-  async getHotImportedContacts(siteId: string, days = 7) {
-    return this.request<HotImportedContactsSummary>(
+  async getRecentlyActiveContacts(siteId: string, days = 7) {
+    return this.request<RecentlyActiveContactsSummary>(
       `/api/v1/sites/${siteId}/contacts/hot?days=${days}`
     );
   }
@@ -2138,8 +2138,8 @@ export type {
   ImportContactsRejectedRow,
   ImportedContact,
   ImportedContactList,
-  HotImportedContact,
-  HotImportedContactsSummary,
+  RecentlyActiveContact,
+  RecentlyActiveContactsSummary,
   RequestLogEntry,
   RequestLogListResponse,
   RequestLogStats,
