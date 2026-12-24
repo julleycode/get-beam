@@ -90,6 +90,18 @@ benchmark job writes nothing even with its flag ON.
 - **Seen in passing:** `agent_leads` and `agent_tool_calls` have no RLS after a full migration
   run. `c5e0f2b8d163` created them after the RLS migration. Not fixed here.
 
+## Review Fixes (24-12-26, branch `engage-learning-fixes`)
+
+- **Erase by email (high).** Handle keys found through memory are now saved on the erasure
+  request in the same transaction as the deletes. Before, the next poll minted the key again.
+  The two engage targets now run even if the request's stored target list lacks them.
+- **Benchmark floor** counts distinct site owners. `contributing_site_count` still counts sites.
+- **Handle encryption.** `encrypt_pii` returns plaintext when its key is missing or malformed.
+  Memory now writes nothing in that case; other callers are unchanged.
+- **Reply-body test** now runs the real sweep with a body and checks every table and the logs.
+- **GIN index** on `erasure_requests.author_bidx_list`, added to `a7d3f9c15e28` (unreleased).
+- **Left open:** `backlog/engage-forged-positives-and-handle-only-erasure_NOTE_24-12-26.md`.
+
 ## Closeout Packet
 
 - **State:** Keep in active/testing.
