@@ -170,6 +170,8 @@ class SiteOut(BaseModel):
     # flagged as unusually high-activity are excluded from this site's
     # cross-visitor aggregates and sorted last for identity resolution.
     internal_damping_enabled: bool = False
+    # Opt-out from automatic re-identify attempts. Default False = included.
+    auto_reidentify_opt_out: bool = False
     # Identity co-op opt-in (identity-coop Phase 1). Default OFF; graph READ
     # access is never gated on it.
     contribution_enabled: bool = False
@@ -196,6 +198,7 @@ class SiteOut(BaseModel):
 
     @field_validator(
         "internal_damping_enabled",
+        "auto_reidentify_opt_out",
         "contribution_enabled",
         "benchmark_contribution_enabled",
         "greeting_enabled",
@@ -225,6 +228,7 @@ class SiteUpdate(BaseModel):
     hot_alert_enabled: bool | None = None
     tracking_enabled: bool | None = None
     internal_damping_enabled: bool | None = None
+    auto_reidentify_opt_out: bool | None = None
     consent_mode: str | None = None
     # Identity co-op opt-in. Setting this True REQUIRES ``terms_version`` to be the
     # currently-pinned ``settings.coop_terms_version`` (E4); the router 422s

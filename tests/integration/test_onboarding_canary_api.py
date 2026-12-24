@@ -777,7 +777,7 @@ _ROUTES = ["/api/v1/onboarding/canary", "/api/v1/demo/canary"]
 
 def _patch_geo(monkeypatch, geo, *, cross=None):
     """Patch both routers identically — D7 means there is no divergence to test."""
-    async def _fake(_ip):
+    async def _fake(_ip, *, public=False):
         return geo
 
     # onboarding binds the name at import; demo imports it lazily inside the

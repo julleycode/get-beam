@@ -195,6 +195,23 @@ class Visitor(Base):
     resolution_defer_count: Mapped[int] = mapped_column(
         Integer, default=0, server_default="0", nullable=False
     )
+    # Automatic re-identify ledger (services/reidentify_sweep_runner.py).
+    # count: lifetime automatic attempts, first identify included; never reset.
+    auto_reidentify_count: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
+    # Naive UTC. NULL = never evaluated.
+    auto_reidentify_next_at: Mapped[datetime | None] = mapped_column(
+        DateTime, nullable=True
+    )
+    # IPs already looked up for this visitor. NULL = history not collected yet.
+    auto_reidentify_tried_ips: Mapped[list[str] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
+    # Evaluations that had nothing worth paying for.
+    auto_reidentify_skip_count: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 

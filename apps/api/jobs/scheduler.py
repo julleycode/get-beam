@@ -505,6 +505,16 @@ async def _promotion_sweep_job() -> None:
         logger.exception("promotion_sweep_crashed")
 
 
+async def _reidentify_sweep_job() -> None:
+    """Periodic job: next automatic lookup for unresolved visitors that are due."""
+    try:
+        from apps.api.services.reidentify_sweep_runner import run_reidentify_sweep
+
+        await run_reidentify_sweep()
+    except Exception:
+        logger.exception("reidentify_sweep_crashed")
+
+
 async def _graph_erasure_sweep_job() -> None:
     """Periodic job: drain the cross-tenant identity-graph erasure queue.
 
@@ -1040,6 +1050,17 @@ def start_scheduler() -> None:
             # so promotion stays on time, but non-zero so replicas spread out.
             jitter=15,
             misfire_grace_time=60,
+        )
+    if settings.auto_reidentify_enabled:
+        scheduler.add_job(
+            _reidentify_sweep_job,
+            "interval",
+            minutes=settings.auto_reidentify_interval_minutes,
+            id="reidentify_sweep",
+            replace_existing=True,
+            next_run_time=datetime.now(timezone.utc) + timedelta(seconds=75),
+            jitter=120,
+            misfire_grace_time=600,
         )
     if settings.graph_erasure_sweep_enabled:
         scheduler.add_job(

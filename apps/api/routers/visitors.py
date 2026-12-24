@@ -9,6 +9,7 @@ from apps.api.config import settings
 from apps.api.models.api_usage import ApiUsageLog
 from apps.api.models.database import get_db
 from apps.api.models.enrichment import EnrichmentProfile
+from apps.api.models.site import Site
 from apps.api.models.user import User
 from apps.api.models.visitor import (
     IdentifiedVisitor,
@@ -51,6 +52,7 @@ from apps.api.services.identity_classification import identity_level, is_unconfi
 from apps.api.services.identity_resolver import IdentityResolver
 from apps.api.services.known_hash import email_hash
 from apps.api.services.rate_limiter import limiter
+from apps.api.services.resolution_claim import resolution_claim
 from apps.api.services.resolution_eligibility import (
     first_win_boost_site_ids,
     is_resolution_candidate,
@@ -1164,6 +1166,19 @@ async def resolve_one_visitor(
     visitor = result.scalar_one_or_none()
     if not visitor:
         raise HTTPException(status_code=404, detail="Visitor not found")
+
+    async with resolution_claim(db, visitor) as claimed:
+        if not claimed:
+            raise HTTPException(
+                status_code=409,
+                detail="An identity lookup is already running for this visitor. Try again in a minute.",
+            )
+        return await _resolve_claimed_visitor(db, site, visitor)
+
+
+async def _resolve_claimed_visitor(db: AsyncSession, site: Site, visitor: Visitor) -> dict:
+    """The per-row Identify itself, run while this request holds the claim."""
+    site_id, visitor_id = site.site_id, visitor.visitor_id
 
     # Already processed → don't re-run (no extra paid lookup), EXCEPT for an
     # `unresolvable` row: a human clicking Retry is deliberately re-running a

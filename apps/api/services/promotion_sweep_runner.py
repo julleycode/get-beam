@@ -119,7 +119,11 @@ async def run_promotion_sweep_once(db: AsyncSession) -> dict[str, int]:
     for visitor in visitors:
         counters["processed"] += 1
         try:
-            identified = await resolver.resolve(visitor)
+            # With automatic re-identify on, paid lookups belong to that sweep:
+            # falling through to them here would bypass its attempt cap.
+            identified = await resolver.resolve(
+                visitor, deterministic_only=settings.auto_reidentify_enabled
+            )
         except Exception as exc:
             logger.warning(
                 "promotion_sweep_visitor_error",

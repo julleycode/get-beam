@@ -16,6 +16,7 @@ from apps.api.services.celery_app import celery_app
 from apps.api.services.enricher import Enricher
 from apps.api.services.identity_classification import is_unconfirmed_capture
 from apps.api.services.identity_resolver import IdentityResolver
+from apps.api.services.resolution_claim import resolution_claim
 from apps.api.services.resolution_eligibility import (
     ai_attributable_visitor_filter,
     first_win_boost_site_ids,
@@ -117,66 +118,69 @@ async def _process_site(db, site_id: str) -> tuple[int, int]:
     auto_drafter = AutoDrafter(db) if site_user else None
 
     for visitor in visitors:
-        # ── Billing gate: skip resolution if monthly limit reached ──
-        if site_user_id is not None:
-            allowed = await check_usage_allowed(db, str(site_user_id))
-            if not allowed:
-                logger.info(
-                    "resolution_skipped_billing_limit",
-                    site_id=site_id,
-                    visitor_id=visitor.visitor_id,
-                    user_id=str(site_user_id),
-                )
+        async with resolution_claim(db, visitor) as claimed:
+            if not claimed:
                 continue
+            # ── Billing gate: skip resolution if monthly limit reached ──
+            if site_user_id is not None:
+                allowed = await check_usage_allowed(db, str(site_user_id))
+                if not allowed:
+                    logger.info(
+                        "resolution_skipped_billing_limit",
+                        site_id=site_id,
+                        visitor_id=visitor.visitor_id,
+                        user_id=str(site_user_id),
+                    )
+                    continue
 
-        identified = await resolver.resolve(visitor)
-        if identified:
-            resolved += 1
-            # Increment billing usage counter after successful resolution
-            if site_user_id is not None and not is_unconfirmed_capture(
-                identified.resolution_provider
-            ):
-                await increment_usage(db, str(site_user_id))
-            # Cascade enrichment: PDL → Apollo → Twitter (auto)
-            profile = await enricher.enrich_tier1(visitor, identified)
-            if profile:
-                enriched += 1
+            identified = await resolver.resolve(visitor)
+            if identified:
+                resolved += 1
+                # Increment billing usage counter after successful resolution
+                if site_user_id is not None and not is_unconfirmed_capture(
+                    identified.resolution_provider
+                ):
+                    await increment_usage(db, str(site_user_id))
+                # Cascade enrichment: PDL → Apollo → Twitter (auto)
+                profile = await enricher.enrich_tier1(visitor, identified)
+                if profile:
+                    enriched += 1
 
-                # ── Social Intelligence: fetch context for high-intent visitors ──
-                if visitor.intent_score >= DEEP_SIGNAL:
-                    try:
-                        social_context = await social_intel.fetch_social_context(
-                            profile,
-                            visitor_intent=visitor.intent_score,
-                        )
-                        if social_context.get("recent_posts"):
-                            await social_intel.store_social_context(profile, social_context)
+                    # ── Social Intelligence: fetch context for high-intent visitors ──
+                    if visitor.intent_score >= DEEP_SIGNAL:
+                        try:
+                            social_context = await social_intel.fetch_social_context(
+                                profile,
+                                visitor_intent=visitor.intent_score,
+                            )
+                            if social_context.get("recent_posts"):
+                                await social_intel.store_social_context(profile, social_context)
 
-                            # ── Auto-draft: generate engagement draft for site owner ──
-                            if auto_drafter and site_user:
-                                try:
-                                    enrichment_data = {
-                                        "full_name": identified.full_name,
-                                        "job_title": profile.job_title,
-                                    }
-                                    await auto_drafter.generate_for_visitor(
-                                        visitor=visitor,
-                                        enrichment_data=enrichment_data,
-                                        social_context=social_context,
-                                        user=site_user,
-                                    )
-                                except Exception as draft_err:
-                                    logger.warning(
-                                        "auto_draft_failed",
-                                        visitor_id=visitor.visitor_id,
-                                        error=str(draft_err),
-                                    )
-                    except Exception as social_err:
-                        logger.warning(
-                            "social_context_failed",
-                            visitor_id=visitor.visitor_id,
-                            error=str(social_err),
-                        )
+                                # ── Auto-draft: generate engagement draft for site owner ──
+                                if auto_drafter and site_user:
+                                    try:
+                                        enrichment_data = {
+                                            "full_name": identified.full_name,
+                                            "job_title": profile.job_title,
+                                        }
+                                        await auto_drafter.generate_for_visitor(
+                                            visitor=visitor,
+                                            enrichment_data=enrichment_data,
+                                            social_context=social_context,
+                                            user=site_user,
+                                        )
+                                    except Exception as draft_err:
+                                        logger.warning(
+                                            "auto_draft_failed",
+                                            visitor_id=visitor.visitor_id,
+                                            error=str(draft_err),
+                                        )
+                        except Exception as social_err:
+                            logger.warning(
+                                "social_context_failed",
+                                visitor_id=visitor.visitor_id,
+                                error=str(social_err),
+                            )
 
     logger.info(
         "site_resolution_complete",

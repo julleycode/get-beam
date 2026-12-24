@@ -433,6 +433,8 @@ async def update_site(
         site.auto_paused_at = None
     if body.internal_damping_enabled is not None:
         site.internal_damping_enabled = body.internal_damping_enabled
+    if body.auto_reidentify_opt_out is not None:
+        site.auto_reidentify_opt_out = body.auto_reidentify_opt_out
     if body.consent_mode is not None:
         site.consent_mode = body.consent_mode
     # Validated in SiteUpdate (http(s) only, no HTML-injection or

@@ -843,6 +843,19 @@ class Settings(BaseSettings):
     # cadence/bot layer instead). Operator-tunable; tune before enabling.
     outlier_traffic_damping_min_engagement_ratio: float = 0.1
 
+    # ─── Automatic re-identify of unresolved visitors ───
+    # Gives each unresolved visitor up to auto_reidentify_max_attempts lifetime
+    # lookups (the first identify counts), one per cadence, each on a different IP
+    # the visitor was seen on. DEFAULT OFF: it spends provider credits on every
+    # tracked site that has not opted out, whether or not auto-identify is on.
+    auto_reidentify_enabled: bool = False
+    auto_reidentify_interval_minutes: int = 60
+    auto_reidentify_max_attempts: int = 4
+    auto_reidentify_cadence_days: int = 7
+    # Share of a site's daily lookup budget the sweep may draw on. The rest stays
+    # reserved for first-time identifies.
+    auto_reidentify_budget_percent: int = 70
+
     # ─── Click→verified promotion sweep (identity-honesty Phase 5) ───
     # When an imported contact clicks their tokenized link, the pixel writes a
     # `visitor_emails` row with source="utm". This batch sweep promotes that

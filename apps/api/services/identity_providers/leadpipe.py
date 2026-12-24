@@ -11,6 +11,7 @@ from apps.api.services.identity_providers.base import (
     ProviderNotConfiguredError,
     ProviderUnavailableError,
     _http_retry,
+    query_ip,
 )
 from apps.api.services.identity_providers.matching import (
     REJECTION_IP_MISMATCH,
@@ -172,7 +173,7 @@ class LeadpipeMixin:
                     continue
 
                 lp_ip = lp_visitor.get("ip") or lp_visitor.get("ipAddress")
-                if not lp_ip or lp_ip != visitor.ip_address:
+                if not lp_ip or lp_ip != query_ip(self, visitor):
                     tally[REJECTION_IP_MISMATCH] += 1
                     continue
 

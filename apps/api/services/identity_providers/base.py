@@ -163,6 +163,14 @@ def _url_to_host(url: str | None) -> str | None:
     return host
 
 
+def query_ip(resolver, visitor) -> str | None:
+    """The IP this lookup is about: the one resolve() was told to use, else the
+    visitor's newest. A function, not a method, so a mixin works on its own."""
+    return getattr(resolver, "_active_override_ip", None) or getattr(
+        visitor, "ip_address", None
+    )
+
+
 class HttpRetryMixin:
     """Shared HTTP-status helper used by every provider mixin."""
 
