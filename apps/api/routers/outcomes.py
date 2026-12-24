@@ -53,6 +53,7 @@ from apps.api.schemas.outcomes import (
 )
 from apps.api.services.conversion_tracker import MAX_GOALS_PER_SITE, record_conversion
 from apps.api.services.key_vault import decrypt_key, encrypt_key, make_key_hint
+from apps.api.services.metrics import ConversionSummary, conversion_summary_by_site
 from apps.api.services.rate_limiter import limiter
 
 router = APIRouter()
@@ -219,29 +220,15 @@ async def outcomes_report(
     await verify_site_access(db, site_id, user, min_role="viewer")
     cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
 
-    totals_row = (
-        await db.execute(
-            select(
-                func.count(),
-                func.count().filter(Conversion.attribution == "campaign"),
-                func.coalesce(func.sum(Conversion.value_cents), 0),
-                func.coalesce(
-                    func.sum(Conversion.value_cents).filter(
-                        Conversion.attribution == "campaign"
-                    ),
-                    0,
-                ),
-            ).where(Conversion.site_id == site_id, Conversion.occurred_at >= cutoff)
-        )
-    ).one()
-    total_conversions = int(totals_row[0] or 0)
-    attributed = int(totals_row[1] or 0)
+    summary = (await conversion_summary_by_site(db, [site_id], since=cutoff)).get(
+        site_id, ConversionSummary()
+    )
     totals = OutcomeTotals(
-        conversions=total_conversions,
-        attributed=attributed,
-        organic=total_conversions - attributed,
-        revenue_cents=int(totals_row[2] or 0),
-        attributed_revenue_cents=int(totals_row[3] or 0),
+        conversions=summary.conversions,
+        attributed=summary.attributed,
+        organic=summary.conversions - summary.attributed,
+        revenue_cents=summary.revenue_cents,
+        attributed_revenue_cents=summary.attributed_revenue_cents,
     )
 
     # Per-goal breakdown — LEFT JOIN so zero-conversion goals still appear.

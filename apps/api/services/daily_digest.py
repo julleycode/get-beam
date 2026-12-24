@@ -28,13 +28,13 @@ from sqlalchemy import func, or_, select, text, update
 from apps.api.config import settings
 from apps.api.models.campaign import Campaign
 from apps.api.models.database import async_session
-from apps.api.models.draft import Draft, DraftStatus
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.site import Site
 from apps.api.models.user import User
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services.agent_visitor_filters import human_only_visitor_filter
 from apps.api.services.email_sender import EmailSender
+from apps.api.services.metrics import identified_since_by_site, pending_drafts_count
 from apps.api.services.pii_crypto import decrypt_pii
 
 logger = structlog.get_logger()
@@ -274,17 +274,11 @@ async def _site_day_stats(
             .where(*visitor_filters)
         )
     ).one()
-    identified = (
-        await db.execute(
-            select(func.count()).where(
-                IdentifiedVisitor.site_id == site_id,
-                IdentifiedVisitor.resolved_at >= cutoff,
-                # Agent-origin rows are never a real person — same guardrail the
-                # outreach path enforces via source_agent_visit_id.
-                IdentifiedVisitor.source_agent_visit_id.is_(None),
-            )
-        )
-    ).scalar() or 0
+    # Agent-origin rows are never a real person — same guardrail the outreach
+    # path enforces via source_agent_visit_id.
+    identified = await identified_since_by_site(
+        db, [site_id], since=cutoff, population="exclude_agent_origin"
+    )
     enriched = (
         await db.execute(
             select(func.count()).where(
@@ -295,7 +289,7 @@ async def _site_day_stats(
     ).scalar() or 0
     return DailyStats(
         new_visitors=int(visitor_row[0] or 0),
-        identified=int(identified),
+        identified=identified.get(site_id, 0),
         enriched=int(enriched),
         pageviews=int(visitor_row[1] or 0),
     )
@@ -311,13 +305,7 @@ async def _site_actions(db, site_id: str, user_id) -> list[ActionItem]:
     from apps.api.routers.visitors_helpers import _compute_visitor_stat_counts
 
     counts = await _compute_visitor_stat_counts(db, site_id)
-    pending_drafts = (
-        await db.execute(
-            select(func.count()).where(
-                Draft.user_id == user_id, Draft.status == DraftStatus.pending
-            )
-        )
-    ).scalar() or 0
+    pending_drafts = await pending_drafts_count(db, user_id)
     campaign_row = (
         await db.execute(
             select(
@@ -352,7 +340,7 @@ async def _site_actions(db, site_id: str, user_id) -> list[ActionItem]:
     if pending_drafts:
         items.append(
             ActionItem(
-                f"{plural(int(pending_drafts), 'reply draft')} waiting for approval",
+                f"{plural(pending_drafts, 'reply draft')} waiting for approval",
                 "Review",
                 "/dashboard/drafts",
             )

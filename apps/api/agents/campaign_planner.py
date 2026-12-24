@@ -13,6 +13,8 @@ from apps.api.models.site import Site
 from apps.api.services.campaign_email_edit import EDIT_KEY, past_edits_note
 from apps.api.services.cold_outreach import is_cold_segment
 from apps.api.services.gtm_plan import planner_context
+from apps.api.services.identity_classification import is_verified_identity
+from apps.api.services.metrics import ConversionSummary, conversion_summary_by_site
 
 logger = structlog.get_logger()
 
@@ -146,7 +148,7 @@ def _generic_copy_note(visitor_profiles: list[dict]) -> str:
     if not total:
         return ""
     candidates = sum(
-        1 for p in visitor_profiles if p.get("identity_status") != "identified"
+        1 for p in visitor_profiles if not is_verified_identity(p.get("identity_status"))
     )
     if candidates * 2 < total:  # majority-confirmed segment — draft as today
         return ""
@@ -179,7 +181,6 @@ async def _measured_stats_note(db: AsyncSession, site_id: str) -> str:
     from datetime import datetime, timedelta, timezone
 
     from apps.api.models.campaign import CampaignTouchpoint
-    from apps.api.models.outcome import Conversion
     from apps.api.services.campaign_stats import (
         OPEN_RATE_CAVEAT,
         clicked_count_expr,
@@ -203,15 +204,8 @@ async def _measured_stats_note(db: AsyncSession, site_id: str) -> str:
     sent, opened, clicked = (int(v or 0) for v in row)
     if sent == 0:
         return ""
-    conversions = len(
-        (
-            await db.execute(
-                select(Conversion.id).where(
-                    Conversion.site_id == site_id, Conversion.occurred_at >= cutoff
-                )
-            )
-        ).all()
-    )
+    summary = await conversion_summary_by_site(db, [site_id], since=cutoff)
+    conversions = summary.get(site_id, ConversionSummary()).conversions
     lines = (
         f"- Last 30 days: {sent} emails sent, "
         f"{opened / sent * 100:.1f}% opened, {clicked / sent * 100:.1f}% clicked.\n"

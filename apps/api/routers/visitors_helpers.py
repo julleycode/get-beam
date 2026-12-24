@@ -6,13 +6,20 @@ unchanged. The route module re-imports these names, so existing imports
 ai.py and tests) keep resolving.
 """
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
 
 import structlog
 from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import settings
+from apps.api.definitions.predicates import (
+    candidate_filter,
+    enriched_filter,
+    identified_filter,
+)
 from apps.api.models.database import async_session
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.known_contact import KnownContact
@@ -154,44 +161,48 @@ async def _build_visitor_filters(
     return filters
 
 
-async def _compute_visitor_stat_counts(db: AsyncSession, site_id: str) -> dict[str, int]:
-    """Count-based site stats in 2 queries instead of 7.
+class VisitorStatCounts(NamedTuple):
+    total: int = 0
+    identified: int = 0
+    candidates: int = 0
+    enriched: int = 0
+    could_enrich_more: int = 0
+    enriched_unsegmented: int = 0
+    eligible_for_resolution: int = 0
 
-    The six visitor-table counts are collapsed into a single table scan using
-    conditional aggregates (``COUNT(*) FILTER (WHERE ...)``). The enrichment-
-    profile count stays its own query because it targets a different table.
-    Results are identical to issuing each ``COUNT`` separately — the per-site
-    ``WHERE`` is applied once and every filtered aggregate is scoped under it.
+
+async def compute_visitor_stat_counts_by_site(
+    db: AsyncSession, sites: Sequence[tuple[str, str | None]]
+) -> dict[str, VisitorStatCounts]:
+    """Count-based stats for each ``(site_id, url)`` pair, zeros included.
+
+    Three queries however many sites: the first-win boost, one grouped scan with
+    a conditional aggregate per visitor count, and the enrichment-profile count,
+    which targets a different table.
     """
-    site_url = (
-        await db.execute(select(Site.url).where(Site.site_id == site_id))
-    ).scalar_one_or_none()
-    all_us_ids = [site_id] if site_resolves_all_us(site_url) else []
-    # First-win boost: while the site has fewer than settings.first_win_boost_count
+    if not sites:
+        return {}
+    site_ids = [site_id for site_id, _ in sites]
+    all_us_ids = [site_id for site_id, url in sites if site_resolves_all_us(url)]
+    # First-win boost: while a site has fewer than settings.first_win_boost_count
     # identified visitors ever, the intent floor is waived for it entirely.
-    boost_ids = await first_win_boost_site_ids(db, [site_id])
+    boost_ids = await first_win_boost_site_ids(db, site_ids)
 
-    row = (
+    rows = (
         await db.execute(
             select(
+                Visitor.site_id,
                 func.count().label("total"),
-                func.count()
-                .filter(Visitor.identity_status == "identified")
-                .label("identified"),
-                # Identity-honesty Phase 1 (B4) — explicit decision for this
-                # site: candidates get their own count on the per-site stats
-                # payload. `identified` keeps meaning CONFIRMED only; candidates
-                # are neither folded in nor dropped.
-                func.count()
-                .filter(Visitor.identity_status == "candidate")
-                .label("candidates"),
-                func.count()
-                .filter(Visitor.enrichment_status == "enriched")
-                .label("enriched"),
+                func.count().filter(identified_filter()).label("identified"),
+                # Identity-honesty Phase 1 (B4): candidates get their own count.
+                # `identified` keeps meaning CONFIRMED only; candidates are
+                # neither folded in nor dropped.
+                func.count().filter(candidate_filter()).label("candidates"),
+                func.count().filter(enriched_filter()).label("enriched"),
                 func.count()
                 .filter(
                     and_(
-                        Visitor.enrichment_status == "enriched",
+                        enriched_filter(),
                         Visitor.segmented == False,  # noqa: E712
                     )
                 )
@@ -209,34 +220,50 @@ async def _compute_visitor_stat_counts(db: AsyncSession, site_id: str) -> dict[s
                 )
                 .label("eligible_for_resolution"),
             )
-            .select_from(Visitor)
             # AC2 (GUARD #2): exclude synthetic agent-derived rows from every
-            # conditional-aggregate count (all 5 inherit this per-site WHERE).
-            .where(Visitor.site_id == site_id, human_only_visitor_filter())
+            # conditional-aggregate count (they all inherit this WHERE).
+            .where(Visitor.site_id.in_(site_ids), human_only_visitor_filter())
+            .group_by(Visitor.site_id)
         )
-    ).one()
+    ).all()
+    visitor_counts = {row.site_id: row for row in rows}
 
     # Could be enriched further (low completeness) — separate table.
-    could_enrich_more = (
+    enrich_rows = (
         await db.execute(
-            select(func.count())
-            .select_from(EnrichmentProfile)
+            select(EnrichmentProfile.site_id, func.count())
             .where(
-                EnrichmentProfile.site_id == site_id,
+                EnrichmentProfile.site_id.in_(site_ids),
                 EnrichmentProfile.enrichment_completeness < 0.6,
             )
+            .group_by(EnrichmentProfile.site_id)
         )
-    ).scalar() or 0
+    ).all()
+    could_enrich_more = {site_id: n for site_id, n in enrich_rows}
 
-    return {
-        "total": row.total or 0,
-        "identified": row.identified or 0,
-        "candidates": row.candidates or 0,
-        "enriched": row.enriched or 0,
-        "could_enrich_more": could_enrich_more,
-        "enriched_unsegmented": row.enriched_unsegmented or 0,
-        "eligible_for_resolution": row.eligible_for_resolution or 0,
-    }
+    stats = {}
+    for site_id in site_ids:
+        counts = VisitorStatCounts(could_enrich_more=could_enrich_more.get(site_id, 0))
+        if row := visitor_counts.get(site_id):
+            counts = counts._replace(
+                total=row.total,
+                identified=row.identified,
+                candidates=row.candidates,
+                enriched=row.enriched,
+                enriched_unsegmented=row.enriched_unsegmented,
+                eligible_for_resolution=row.eligible_for_resolution,
+            )
+        stats[site_id] = counts
+    return stats
+
+
+async def _compute_visitor_stat_counts(db: AsyncSession, site_id: str) -> dict[str, int]:
+    """One site's stats; all zeros for an unknown site."""
+    site_url = (
+        await db.execute(select(Site.url).where(Site.site_id == site_id))
+    ).scalar_one_or_none()
+    stats = await compute_visitor_stat_counts_by_site(db, [(site_id, site_url)])
+    return stats[site_id]._asdict()
 
 
 async def _resolution_skip_reason(
