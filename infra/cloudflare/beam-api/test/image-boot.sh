@@ -52,13 +52,16 @@ until [ "$(code "$base/health")" = "200" ]; do
 done
 echo "ok   healthy after $(($(date +%s) - start))s"
 
+# /health does not touch the database. Without this check, "no tables created"
+# would also be true for an API that never reached its database.
+check "/health/ready" "$(code "$base/health/ready")" 200
+
 if [ "$mode" = "empty-database" ]; then
   sleep 5
   check "tables created" "$(sql "select count(*) from information_schema.tables where table_schema='public'")" 0
   exit 0
 fi
 
-check "/health/ready" "$(code "$base/health/ready")" 200
 check "/pixel/tracker.js" "$(code "$base/pixel/tracker.js")" 200
 sql "insert into sites (id, site_id, user_id, name, url, pixel_verified, daily_resolution_budget)
      values (gen_random_uuid(), '$site', gen_random_uuid(), 'boot', 'https://shop.example', false, 50)"
