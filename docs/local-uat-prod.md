@@ -213,7 +213,6 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 | Migrations | Prefer already-applied on UAT; Dockerfile still runs `upgrade head` — **one deploy at a time** |
 | Feature flags | Default OFF in code; enable after migrate + smoke on **that** env |
 | Webhooks | Gumroad / SendGrid / OAuth redirect URIs must list **prod** URLs only on prod Clerk/providers |
-| Keep-warm | `.github/workflows/keep-warm.yml` pings prod Railway — keep UAT out of that cron |
 
 High-risk flags (enable only with checklist): `agent_detection_enabled`, `ad_audiences_enabled`, ingest abuse flags, `company_graph_enabled`, etc. See `process/context/all-context.md`.
 
