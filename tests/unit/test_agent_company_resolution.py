@@ -225,6 +225,7 @@ async def test_guard1_marker_set_atomically_in_save_identified():
 
     db = MagicMock()
     db.add = lambda o: added.append(o)
+    db.flush = AsyncMock()
     db.commit = AsyncMock()
     db.rollback = AsyncMock()
     db.execute = AsyncMock(side_effect=_exec)
@@ -256,6 +257,7 @@ async def test_human_path_leaves_marker_null():
     added: list = []
     db = MagicMock()
     db.add = lambda o: added.append(o)
+    db.flush = AsyncMock()
     db.commit = AsyncMock()
     db.rollback = AsyncMock()
     db.execute = AsyncMock(return_value=MagicMock())

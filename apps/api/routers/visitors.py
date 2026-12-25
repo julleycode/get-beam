@@ -58,6 +58,7 @@ from apps.api.services.enrichment_evidence import (
     COMPANY_FACT_FIELDS,
     current_email,
     load_evidence,
+    lock_visitor,
     visible_fields,
 )
 from apps.api.services.enrichment_evidence import record as record_evidence
@@ -65,6 +66,7 @@ from apps.api.services.identity_classification import identity_level, is_unconfi
 from apps.api.services.identity_resolver import IdentityResolver
 from apps.api.services.known_hash import email_hash
 from apps.api.services.person_caches import forget_keys, person_cache_keys
+from apps.api.services.person_change import settle_identity_change
 from apps.api.services.pii_crypto import email_hash as pii_email_hash
 from apps.api.services.rate_limiter import limiter
 from apps.api.services.reach_out_reasons import reasons_if_enabled
@@ -1588,7 +1590,9 @@ async def manual_identify_visitor(
                 status_code=422, detail="This email cannot be identified."
             )
 
-    # Upsert identified visitor
+    # Upsert identified visitor. Locked first, so an enrichment in progress finishes
+    # before we decide what the previous person leaves behind.
+    await lock_visitor(db, site_id, visitor_id)
     existing = await db.execute(
         select(IdentifiedVisitor).where(
             IdentifiedVisitor.site_id == site_id,
@@ -1597,6 +1601,9 @@ async def manual_identify_visitor(
     )
     identified = existing.scalar_one_or_none()
     if identified:
+        await settle_identity_change(
+            db, visitor, identified, email=body.email, full_name=body.full_name
+        )
         identified.email = body.email
         if body.full_name:
             identified.full_name = body.full_name
@@ -1616,8 +1623,6 @@ async def manual_identify_visitor(
     visitor.identity_status = "identified"
     await db.commit()
 
-    # Called even without company info: a new address means a new person, and the
-    # old one's provider values must go.
     recorded = await record_evidence(
         db,
         site_id=site_id,

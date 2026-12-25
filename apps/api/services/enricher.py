@@ -42,8 +42,8 @@ from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services.company_facts import add_company_facts
 from apps.api.services.daily_cap import claim_daily_call
 from apps.api.services.enrichment_evidence import (
+    current_email,
     encryption_ready,
-    lock_visitor,
     record,
     visible_fields,
 )
@@ -54,6 +54,11 @@ from apps.api.services.person_caches import (
     forget_if_erased,
     provider_cache_key,
     twitter_cache_key,
+)
+from apps.api.services.person_change import (
+    describes_someone_else,
+    forget_person,
+    still_current,
 )
 from apps.api.services.pii_crypto import decrypt_pii, encrypt_pii
 from apps.api.services.provider_mapping import (
@@ -348,7 +353,8 @@ class Enricher:
 
         Uses system API keys first, falls back to BYOK if available.
         """
-        if not identified.email:
+        email = identified.email
+        if not email:
             logger.info("enrichment_skipped_no_email", visitor_id=visitor.visitor_id[:8])
             return None
         if is_unconfirmed_capture(getattr(identified, "resolution_provider", None)):
@@ -374,12 +380,27 @@ class Enricher:
 
         # ── Steps 1 and 1b: PDL, then Apollo ──
         person_data, source, unavailable, missed = await self._find_person(
-            visitor, identified.email
+            visitor, email
         )
+
+        # Never leave a previous person's values under the new address, whether or
+        # not anybody knows the new one.
+        if not await still_current(self.db, visitor.site_id, visitor.visitor_id, email):
+            return await self._stop_not_current(visitor)
+        if await describes_someone_else(
+            self.db,
+            visitor.site_id,
+            visitor.visitor_id,
+            email=email,
+            full_name=identified.full_name,
+            found=person_data,
+            answered=bool(person_data) or (missed and not unavailable),
+        ):
+            await forget_person(self.db, visitor)
 
         # ── Step 1c: nobody found → free company-from-domain ──
         if not person_data:
-            person_data, source = _domain_enrichment(identified.email), "email_domain"
+            person_data, source = _domain_enrichment(email), "email_domain"
             if person_data:
                 logger.info(
                     "enrichment_domain_fallback",
@@ -402,7 +423,7 @@ class Enricher:
             visitor,
             person_data,
             source=source,
-            email=identified.email,
+            email=email,
             confidence_basis=PROVIDERS_UNAVAILABLE if retry_later else None,
         )
         # Release the visitor lock before any network call, here or in the caller.
@@ -412,7 +433,7 @@ class Enricher:
         await add_company_facts(
             self.db,
             visitor,
-            email=identified.email,
+            email=email,
             domain=person_data.get("company_domain"),
             cache_scope=await self.cache_scope(visitor),
         )
@@ -458,11 +479,11 @@ class Enricher:
             if osint_avatar:
                 profile.avatar_url = osint_avatar
 
-        # Erased during the calls above: there is no profile row left to update.
-        if not await lock_visitor(self.db, visitor.site_id, visitor.visitor_id):
-            logger.info("enrichment_visitor_gone", visitor_id=visitor.visitor_id[:8])
+        # Erased or identified as somebody else during the calls above: what they
+        # brought must not be saved.
+        if not await still_current(self.db, visitor.site_id, visitor.visitor_id, email):
             self.db.expunge(profile)
-            return None
+            return await self._stop_not_current(visitor)
 
         # ── Final: recalculate completeness with all cascade data ──
         completeness = self._profile_completeness(profile)
@@ -483,6 +504,11 @@ class Enricher:
             has_twitter=bool(profile.twitter_bio),
         )
         return profile
+
+    async def _stop_not_current(self, visitor: Visitor) -> None:
+        """Nothing to save: release the visitor lock and say why."""
+        logger.info("enrichment_not_current", visitor_id=visitor.visitor_id[:8])
+        await self.db.commit()
 
     async def _find_person(
         self, visitor: Visitor, email: str
@@ -545,6 +571,7 @@ class Enricher:
             logger.warning("tier2_no_profile", visitor_id=visitor.visitor_id[:8])
             return None
 
+        email = await current_email(self.db, visitor.site_id, visitor.visitor_id)
         # Fetch user's BYOK keys
         keys = await self._get_user_keys(user_id)
         if not keys:
@@ -562,6 +589,12 @@ class Enricher:
                 _apply_twitter(profile, twitter_data)
                 updated = True
 
+        if updated and not await still_current(
+            self.db, visitor.site_id, visitor.visitor_id, email
+        ):
+            self.db.expunge(profile)
+            await self._stop_not_current(visitor)
+            return None
         if updated:
             profile.enrichment_completeness = self._profile_completeness(profile)
             visitor.enrichment_status = "enriched"
@@ -1298,6 +1331,15 @@ OUTPUT FORMAT — keep it SHORT (max ~200 words total):
                 "message": "Deep research returned no results.",
             }
         research_text = research_text.strip()
+
+        if not await still_current(
+            self.db, visitor.site_id, visitor.visitor_id, identified.email
+        ):
+            await self._stop_not_current(visitor)
+            return {
+                "status": "error",
+                "message": "This visitor changed while we were researching. Try again.",
+            }
 
         if not profile:
             profile = EnrichmentProfile(

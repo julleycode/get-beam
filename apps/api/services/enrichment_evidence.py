@@ -14,7 +14,8 @@ Rules that are easy to break:
 - Core statements only inside the savepoint: a rollback expires ORM rows changed
   in it, and reading them afterwards fails.
 - A value belongs to the address it was looked up for. When a visitor turns out to
-  be somebody else, the old person's provider values are dropped, not outranked.
+  be somebody else, the old person's values are dropped, not outranked, and that
+  includes what the owner typed. ``person_change`` decides who is somebody else.
 """
 
 import json
@@ -58,6 +59,17 @@ PROFILE_FIELDS: tuple[str, ...] = (
     "github_url",
     "personal_website",
 )
+# Every profile column that describes the person, as it is when nothing is known.
+CLEARED_PROFILE: dict[str, Any] = {
+    **dict.fromkeys(PROFILE_FIELDS),
+    "linkedin_summary": None,
+    "linkedin_follower_count": None,
+    "twitter_bio": None,
+    "twitter_follower_count": None,
+    "twitter_recent_topics": [],
+    "avatar_url": None,
+    "social_context": None,
+}
 # Company facts live only here, never on the profile.
 COMPANY_FACT_FIELDS: tuple[str, ...] = (
     "company_headcount",
@@ -372,7 +384,7 @@ async def _store(
     known: dict[str, dict[str, Any]] = {}
     another_person = False
     for row in await _rows(db, **keys):
-        if row.source != "manual" and row.subject_bidx != subject:
+        if row.subject_bidx != subject:
             another_person = True
             continue
         if (value := _decode(row.field, row.value, row.value_ciphertext)) is not None:
@@ -383,13 +395,11 @@ async def _store(
             delete(_row).where(
                 _row.c.site_id == keys["site_id"],
                 _row.c.visitor_id == keys["visitor_id"],
-                _row.c.source != "manual",
                 _row.c.subject_bidx.is_distinct_from(subject),
             )
         )
-        for name in [f for f in columns if "manual" not in known.get(f, {})]:
-            updates[name] = None
-            del columns[name]
+        updates.update(CLEARED_PROFILE)
+        columns = {}
 
     if corroborated_change:
         # Headcount and funding describe the employer this person has left.
@@ -536,7 +546,7 @@ async def load_evidence(
     columns = await _columns(db, site_id, visitor_id)
     by_field: dict[str, list[dict[str, Any]]] = {}
     for row in await _rows(db, site_id, visitor_id):
-        if row.source != "manual" and row.subject_bidx != subject:
+        if row.subject_bidx != subject:
             continue
         value = _decode(row.field, row.value, row.value_ciphertext)
         if value is None:

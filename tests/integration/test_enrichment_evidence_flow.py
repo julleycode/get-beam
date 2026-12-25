@@ -251,7 +251,7 @@ async def _becomes(db, email: str) -> None:
 
 
 async def test_previous_person_evidence_is_dropped(db):
-    await _record(db, "manual", {"industry": "Typed by owner"})
+    await _record(db, "manual", {"industry": "Typed about the old person"})
     await _record(db, "pdl", {"company_name": "Acme", "job_title": "CEO", "phone": "+14155550100"})
     await _becomes(db, OTHER)
 
@@ -264,10 +264,18 @@ async def test_previous_person_evidence_is_dropped(db):
     await _record(db, "apollo", {"company_name": "Globex"}, email=OTHER)
     profile = await _profile(db)
     assert (profile.company_name, profile.job_title) == ("Globex", None)
-    assert profile.industry == "Typed by owner"
+    assert profile.industry is None
     assert await _sources(db, "company_name") == [("apollo", "Globex", True)]
     left = (await db.execute(select(EnrichmentFieldValue.source))).scalars().all()
-    assert sorted(left) == ["apollo", "manual"]
+    assert left == ["apollo"]
+
+
+async def test_a_guess_from_the_address_does_not_disagree_with_a_real_name(db):
+    await _record(db, "pdl", {"company_name": "Beam"})
+    await _record(db, "email_domain", {"company_name": "Getbeam"})
+    assert (await ev.load_evidence(db, SITE, VID))["company_name"]["conflict"] is False
+    await _record(db, "apollo", {"company_name": "Globex"})
+    assert (await ev.load_evidence(db, SITE, VID))["company_name"]["conflict"] is True
 
 
 async def test_late_answer_about_the_previous_person_is_refused(db):

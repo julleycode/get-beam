@@ -38,6 +38,7 @@ from apps.api.services.company_resolver import (
     is_ip_suspicious,
     is_privacy_relay_ip,
 )
+from apps.api.services.enrichment_evidence import lock_visitor
 from apps.api.services.identity_classification import (
     PAID_PERSON_GRAPH_PROVIDERS,
     BROWSER_CAPTURE_PROVIDER,
@@ -46,6 +47,7 @@ from apps.api.services.identity_classification import (
     is_verified_identity,
     name_email_consistent,
 )
+from apps.api.services.person_change import settle_identity_change
 from apps.api.services.usage_logger import log_api_call
 
 # Re-exported for backward compatibility: callers and tests import these names
@@ -1222,9 +1224,8 @@ class IdentityResolver(
     ) -> IdentifiedVisitor | None:
         """Persist an IdentifiedVisitor row, handling concurrent-insert races.
 
-        Validates email before saving. On UNIQUE constraint violation
-        (same site_id + visitor_id already inserted by a concurrent request),
-        roll back and return the pre-existing row.
+        Validates email before saving. When the visitor already has a row, from an
+        earlier match or a concurrent request, that row takes the new result.
 
         ``source_agent_visit_id`` (EvalLayer Phase 05, GUARD #1): the agent-origin
         marker. An explicit argument wins; otherwise it falls back to the value
@@ -1303,6 +1304,18 @@ class IdentityResolver(
             )
             canonical = existing_by_email.scalar_one_or_none()
             if canonical:
+                # Joining another visitor means taking on that identity. If this one
+                # was known as somebody else, their values must not show under it.
+                await lock_visitor(self.db, visitor.site_id, visitor.visitor_id)
+                own = await self._own_identity(visitor.site_id, visitor.visitor_id)
+                if own is not None:
+                    await settle_identity_change(
+                        self.db,
+                        visitor,
+                        own,
+                        email=canonical.email,
+                        full_name=canonical.full_name,
+                    )
                 visitor.identity_status = "merged"
                 self._clear_deferral(visitor)
                 visitor.canonical_visitor_id = canonical.visitor_id
@@ -1322,54 +1335,53 @@ class IdentityResolver(
             logger.info("save_skipped_no_identity_data", visitor_id=visitor.visitor_id[:8])
             return None
 
-        identified = IdentifiedVisitor(
-            visitor_id=visitor.visitor_id,
-            site_id=visitor.site_id,
-            email=data.get("email"),
-            full_name=data.get("full_name"),
-            city=data.get("city"),
-            region=data.get("region"),
-            country=data.get("country"),
-            resolution_provider=provider,
-            confidence_score=data.get("confidence_score"),
-            # GUARD #1: agent-origin marker written atomically with the row.
-            source_agent_visit_id=agent_marker,
-            # Ingest-abuse marker, copied from the visitor row in the SAME INSERT
-            # so there is no window where an abuse-derived identity is durable and
-            # unmarked. is_emailable_identity refuses any row carrying it.
-            is_abuse_flagged=bool(getattr(visitor, "is_abuse_flagged", False)),
-        )
-        self.db.add(identified)
-        # Identity-honesty Phase 1 (A1): a match sourced from an identity GRAPH is
-        # a guess, not a confirmation — it lands on the candidate tier no matter
-        # how high its confidence_score is. Only deterministic first-party signals
-        # and human confirmation produce a flat "identified".
-        visitor.identity_status = (
-            "candidate" if starts_as_candidate(provider) else "identified"
-        )
-        # A finished visitor must not carry a watermark into a later re-run: it
-        # would read as a due retry and skip the 30-day gate.
-        self._clear_deferral(visitor)
-        await self._log_owned_resolution(visitor, provider)
-        # Read the ids off the instance BEFORE the commit attempt. rollback()
-        # expires every instance in the session regardless of expire_on_commit,
-        # so touching visitor.* inside the except branch would trigger a
-        # synchronous lazy refresh and raise MissingGreenlet — losing the real
-        # conflict behind an unrelated error.
-        conflict_visitor_id = visitor.visitor_id
-        conflict_site_id = visitor.site_id
-        try:
-            await self.db.commit()
-        except IntegrityError:
-            # Conflict on uq_identified_site_visitor. Two cases share this path:
-            #   (a) a genuine concurrent-insert race, and
-            #   (b) a RE-resolution of a visitor that already has a row (e.g.
-            #       after reject-candidate returned them to anonymous).
-            # Case (b) is why this can no longer just return the pre-existing row
-            # unchanged: doing so left the visitor permanently stuck on the stale,
-            # rejected data. Upsert semantics — overwrite the row with the fresh
-            # result — are correct for both cases (in a true race the two results
-            # are equivalent anyway).
+        # Overwriting waits for an enrichment in progress and keeps the next one out.
+        site_id, visitor_id = visitor.site_id, visitor.visitor_id
+        await lock_visitor(self.db, site_id, visitor_id)
+        # A row is already there when this visitor is resolved AGAIN, e.g. after
+        # reject-candidate returned them to anonymous.
+        row = await self._own_identity(site_id, visitor_id)
+        if row is None:
+            identified = IdentifiedVisitor(
+                visitor_id=visitor_id,
+                site_id=site_id,
+                email=data.get("email"),
+                full_name=data.get("full_name"),
+                city=data.get("city"),
+                region=data.get("region"),
+                country=data.get("country"),
+                resolution_provider=provider,
+                confidence_score=data.get("confidence_score"),
+                # GUARD #1: agent-origin marker written atomically with the row.
+                source_agent_visit_id=agent_marker,
+                # Ingest-abuse marker, copied from the visitor row in the SAME INSERT
+                # so there is no window where an abuse-derived identity is durable and
+                # unmarked. is_emailable_identity refuses any row carrying it.
+                is_abuse_flagged=bool(getattr(visitor, "is_abuse_flagged", False)),
+            )
+            self.db.add(identified)
+            self._mark_identified(visitor, provider)
+            try:
+                # Before the ledger row, whose writer swallows errors: a conflict
+                # raised in there would only surface as a broken session at commit.
+                await self.db.flush()
+                await self._log_owned_resolution(visitor, provider)
+                await self.db.commit()
+            except IntegrityError:
+                # uq_identified_site_visitor: a concurrent request got there first.
+                # rollback() expires every instance in the session regardless of
+                # expire_on_commit, and a lazy read afterwards raises MissingGreenlet
+                # — so use the plain ids and load the visitor again.
+                await self.db.rollback()
+                await lock_visitor(self.db, site_id, visitor_id)
+                await self.db.refresh(visitor)
+                row = await self._own_identity(site_id, visitor_id)
+                if row is None:
+                    # Very unlikely: conflict resolved but row is gone — re-raise
+                    raise
+        if row is not None:
+            # Overwrite with the fresh result. Returning the old row unchanged would
+            # leave the visitor stuck on the stale, rejected data.
             #
             # Deliberately an ORM update rather than a CORE
             # `INSERT ... ON CONFLICT DO UPDATE`: `identified_visitors` carries
@@ -1381,26 +1393,14 @@ class IdentityResolver(
             # Audit posture unchanged: `resolution_logs` is the immutable,
             # authoritative record of every resolution attempt; this row has
             # always been the mutable current-state projection.
-            await self.db.rollback()
             logger.info(
-                # devjulley's event name (the branch below is now upsert
-                # semantics, not fetch-existing) with main's post-rollback-safe
-                # variable: reading visitor.* here would lazy-refresh an expired
-                # instance and raise MissingGreenlet.
                 "save_identified_conflict_upsert",
-                visitor_id=conflict_visitor_id[:8],
+                visitor_id=visitor_id[:8],
                 provider=provider,
             )
-            existing = await self.db.execute(
-                select(IdentifiedVisitor).where(
-                    IdentifiedVisitor.visitor_id == conflict_visitor_id,
-                    IdentifiedVisitor.site_id == conflict_site_id,
-                )
+            await settle_identity_change(
+                self.db, visitor, row, email=data.get("email"), full_name=data.get("full_name")
             )
-            row = existing.scalar_one_or_none()
-            if row is None:
-                # Very unlikely: conflict resolved but row is gone — re-raise
-                raise
             row.email = data.get("email")
             row.full_name = data.get("full_name")
             row.city = data.get("city")
@@ -1421,15 +1421,15 @@ class IdentityResolver(
                 and await is_email_suppressed(self.db, reset_email, "do_not_email")
             ):
                 row.do_not_email = False
-            visitor.identity_status = (
-                "candidate" if starts_as_candidate(provider) else "identified"
-            )
-            self._clear_deferral(visitor)
+            self._mark_identified(visitor, provider)
+            await self._log_owned_resolution(visitor, provider)
             try:
                 await self.db.commit()
             except Exception as exc:  # noqa: BLE001 — never crash resolve on this
                 await self.db.rollback()
-                logger.warning("save_identified_conflict_upsert_failed", error=str(exc))
+                logger.warning(
+                    "save_identified_conflict_upsert_failed", error_type=type(exc).__name__
+                )
             return row
         logger.info(
             "visitor_identified",
@@ -1454,6 +1454,28 @@ class IdentityResolver(
             logger.warning("hot_alert_failed", error=str(e))
 
         return identified
+
+    async def _own_identity(self, site_id: str, visitor_id: str) -> IdentifiedVisitor | None:
+        return (
+            await self.db.execute(
+                select(IdentifiedVisitor).where(
+                    IdentifiedVisitor.visitor_id == visitor_id,
+                    IdentifiedVisitor.site_id == site_id,
+                )
+            )
+        ).scalar_one_or_none()
+
+    def _mark_identified(self, visitor: Visitor, provider: str) -> None:
+        # Identity-honesty Phase 1 (A1): a match sourced from an identity GRAPH is
+        # a guess, not a confirmation — it lands on the candidate tier no matter
+        # how high its confidence_score is. Only deterministic first-party signals
+        # and human confirmation produce a flat "identified".
+        visitor.identity_status = (
+            "candidate" if starts_as_candidate(provider) else "identified"
+        )
+        # A finished visitor must not carry a watermark into a later re-run: it
+        # would read as a due retry and skip the 30-day gate.
+        self._clear_deferral(visitor)
 
     async def share_confirmed_capture(
         self, visitor: Visitor, identified: IdentifiedVisitor

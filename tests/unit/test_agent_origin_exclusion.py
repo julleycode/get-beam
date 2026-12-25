@@ -207,6 +207,7 @@ async def test_ac10_real_sweep_created_row_is_non_emailable():
 
     db = MagicMock()
     db.add = lambda o: added.append(o)
+    db.flush = AsyncMock()
     db.commit = AsyncMock()
     db.rollback = AsyncMock()
     db.execute = AsyncMock(return_value=MagicMock())

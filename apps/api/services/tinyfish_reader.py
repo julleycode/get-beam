@@ -314,8 +314,8 @@ async def _record_evidence(
         return False
     if recorded.status == "recorded":
         for field, value in recorded.updates.items():
-            if value is None:
-                setattr(profile, field, None)
+            if not value:
+                setattr(profile, field, value)
     return True
 
 
