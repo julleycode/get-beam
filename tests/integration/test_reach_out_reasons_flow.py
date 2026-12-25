@@ -6,13 +6,14 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import select, text, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import apps.api.main  # noqa: F401  registers every ORM model
 from apps.api.config import settings
 from apps.api.models.draft import Draft, DraftStatus
 from apps.api.models.enrichment import EnrichmentProfile
+from apps.api.models.enrichment_evidence import EnrichmentFieldValue
 from apps.api.models.job_change_event import JobChangeEvent
 from apps.api.models.site import Site
 from apps.api.models.suppression import SuppressionEntry
@@ -20,6 +21,7 @@ from apps.api.models.user import User
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services import ai_reply
 from apps.api.services import enrichment_evidence as ev
+from apps.api.services import job_change_detector as jcd
 from apps.api.services import reach_out_reasons as ror
 from apps.api.services.auto_drafter import AutoDrafter
 from apps.api.services.pii_crypto import email_hash
@@ -91,6 +93,10 @@ async def db(test_engine, monkeypatch):
             fetched_at=NOW,
         )
         assert out.status == "recorded"
+        # Known before the job change, as the detector would have left it.
+        await s.execute(
+            update(EnrichmentFieldValue).values(created_at=NOW - timedelta(days=2))
+        )
         await s.commit()
         yield s
         await s.rollback()
@@ -176,6 +182,56 @@ async def test_a_new_person_does_not_inherit_job_change_or_facts(db):
     )
     await db.commit()
     assert await _codes(db) == ALL[1:-1]
+
+
+async def test_a_new_person_at_the_same_employer_does_not_inherit_the_job_change(db, monkeypatch):
+    """The real detector writes the event. Then the visitor turns out to be somebody
+    else who works at the very company the first person moved to."""
+
+    async def no_draft(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(jcd, "_trigger_job_change_draft", no_draft)
+    await db.execute(delete(JobChangeEvent).where(JobChangeEvent.site_id == SITE))
+    profile = await db.scalar(select(EnrichmentProfile).where(EnrichmentProfile.site_id == SITE))
+    profile.company_name = "Acme"
+    await db.commit()
+    event = await jcd.record_job_change(
+        db,
+        site=await db.scalar(select(Site).where(Site.site_id == SITE)),
+        visitor=await db.scalar(select(Visitor).where(Visitor.site_id == SITE)),
+        baseline=profile,
+        fresh={"company_name": "Globex"},
+        source="pdl",
+        email=PERSON,
+        confidence=0.8,
+        signal="work_email_domain",
+    )
+    assert event is not None
+    assert "job_change" in await _codes(db)
+
+    new = "bob@globex.example"
+    await db.execute(
+        update(IdentifiedVisitor).where(IdentifiedVisitor.site_id == SITE).values(email=new)
+    )
+    await db.commit()
+    # Before anything is known about the new person, and after.
+    assert "job_change" not in await _codes(db)
+    for source in ("pdl", "apollo"):
+        out = await ev.record(
+            db,
+            site_id=SITE,
+            visitor_id=VID,
+            source=source,
+            values={"company_name": "Globex"},
+            subject_email=new,
+            fetched_at=NOW,
+        )
+        for field, value in out.updates.items():
+            setattr(profile, field, value)
+        await db.commit()
+    assert profile.company_name == "Globex"
+    assert "job_change" not in await _codes(db)
 
 
 @pytest.mark.parametrize("broken", [False, True])

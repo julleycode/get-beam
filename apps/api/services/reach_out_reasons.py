@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents.prompt_safety import strip_url
 from apps.api.config import settings
 from apps.api.models.enrichment import EnrichmentProfile
+from apps.api.models.enrichment_evidence import EnrichmentFieldValue
 from apps.api.models.job_change_event import JobChangeEvent
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services.agent_intent_signals import is_commercial_page
@@ -29,6 +30,7 @@ from apps.api.services.identity_classification import (
     is_graph_candidate_provider,
     is_verified_identity,
 )
+from apps.api.services.pii_crypto import email_hash
 from apps.api.services.signal_angle import (
     JOB_CHANGE_WINDOW_DAYS,
     REPEAT_VISIT_SESSIONS,
@@ -291,6 +293,10 @@ async def load_reasons(db: AsyncSession, visitor: Visitor) -> list[dict[str, Any
             .limit(1)
         )
     ).first()
+    if job_change and not await _same_person_since(
+        db, site_id, owner_id, identity.email, job_change.detected_at
+    ):
+        job_change = None
     company_now = (
         await db.execute(of_owner(EnrichmentProfile.company_name))
     ).scalar_one_or_none()
@@ -302,6 +308,35 @@ async def load_reasons(db: AsyncSession, visitor: Visitor) -> list[dict[str, Any
         job_change=job_change,
         company_now=company_now,
         facts=await load_evidence(db, site_id, owner_id, fields=allowed) if allowed else None,
+    )
+
+
+async def _same_person_since(
+    db: AsyncSession, site_id: str, visitor_id: str, email: str | None, since: datetime
+) -> bool:
+    """Whether the visitor already had this address at ``since``.
+
+    A job-change event does not say whose it is. Recording one also stores evidence
+    under the person's address, and that evidence is deleted when the visitor turns
+    out to be somebody else. So a row for today's address that is as old as the event
+    is the proof; without one, nothing is claimed. The owner's own entries are no
+    proof, because they stay when the person changes.
+    """
+    if not email:
+        return False
+    row = EnrichmentFieldValue
+    return bool(
+        await db.scalar(
+            select(row.id)
+            .where(
+                row.site_id == site_id,
+                row.visitor_id == visitor_id,
+                row.source != "manual",
+                row.subject_bidx == email_hash(email),
+                row.created_at <= since,
+            )
+            .limit(1)
+        )
     )
 
 
