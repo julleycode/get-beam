@@ -32,3 +32,7 @@ from apps.api.models.ad_performance import AdPerformanceDaily  # noqa: F401,E402
 from apps.api.models.content_opportunity import ContentOpportunity  # noqa: F401,E402
 # slack-approval: written by routers/slack.py and services/slack_notifier.py.
 from apps.api.models.slack import SlackConnection, SlackMessage  # noqa: F401,E402
+# enrichment-with-proof: both written only by services.
+from apps.api.models.email_verification import EmailVerification  # noqa: F401,E402
+from apps.api.models.enrichment_evidence import EnrichmentFieldValue  # noqa: F401,E402
+from apps.api.models.previous_identity import PreviousIdentity  # noqa: F401,E402

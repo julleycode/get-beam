@@ -60,10 +60,11 @@ auto-identify for a site, or move a post back to draft.
 
 **3. APPROVAL 1: change the production database.**
 
-Sixteen migrations are waiting after `d3f8a2c61b47`. In order: `e8c4a1b67d02`,
+Seventeen migrations are waiting after `d3f8a2c61b47`. In order: `e8c4a1b67d02`,
 `b4d9e1a7c052`, `c5e0f2b8d163`, `e8c4b2a7d913`, `e9c4a7d2f318`, `e5c2a9f71d36`,
 `f7d1b3c84e29`, `a2d6e8f41c93`, `b3e9c4d71a58`, `c8f2a6d40e17`, `d9b4e7a2c615`,
-`a2d5f9c31e07`, `f4a8c1d27e93`, `b9e3d7f25a14`, `a6c3e9f15b48` and `b3d9e6a2f174`.
+`a2d5f9c31e07`, `f4a8c1d27e93`, `b9e3d7f25a14`, `a6c3e9f15b48`, `b3d9e6a2f174` and
+`e2b7c94d1f63`.
 They add tables and columns and turn on row level security. They change no
 existing row. From the repository root, with the production `DATABASE_URL` set in
 your shell:
@@ -140,6 +141,9 @@ lists every flag, and says why each one that stays off does so.
 | Reads other systems on its own | `AD_INSIGHTS`: ad results from connected Meta and Google accounts, daily 04:30 UTC |
 | Spends credits or quota | `ENRICH_CAPTURED_EMAIL_PDL`, `ENGAGE_OUTCOME_CAPTURE`, `SITE_ANALYSIS`, `GTM_PLAN` (daily cap), `CAMPAIGN_PLANNER_TOOLS`, `ENABLE_CONTENT_READER`, `ENABLE_GITHUB_READER` |
 | Changes campaigns | `COMPANY_EXCLUSION` (skips companies the owner listed), `SIGNAL_CREATIVE` and `CTA_TYPES` (how the AI plans messages and links) |
+| Shows on the visitor page | `REACH_OUT_REASONS`: why to contact someone now. The same reasons go into AI drafts |
+| Stays off: provider licence not settled | `ENRICHMENT_EXTENDED_FIELDS`, `COMPANY_FACTS_LOOKUP`, `PROVIDER_PHONE`, `EMAIL_VERIFY_PROVIDER` |
+| Stays off: turn on by hand | `EMAIL_VERIFICATION`: checks people's addresses with DNS and makes campaigns skip those that cannot work. Paid Hunter checks also need `EMAIL_VERIFY_PROVIDER` and `EMAIL_VERIFY_DAILY_CAP` above 0 |
 | Shows on customers' websites | `ONSITE_GREETING`: greets the visitor's company, only on sites whose owner turned it on. Shows nothing until the `IP_ORG_*` tables are loaded |
 | Can mislabel real data | `FINGERPRINT_V2_FALLBACK`, `CADENCE_BOT_FLAG`, `WS2_CLASSIFIER` |
 | Needs data first | `IP_ORG_*`: the tables are empty until the first load. `ENGAGE_OUTCOME_LEARNING` and `ENGAGE_BENCHMARK`: no effect while `ENGAGE_MEMORY` is off |
@@ -189,7 +193,7 @@ Redis lives inside the container and starts empty.
 | Lost | Result |
 |---|---|
 | Hourly email cap | Rebuilt from the database, so it still holds |
-| Daily spend caps (OSINT, site analysis, TinyFish, demo, readers) | Start again at zero: up to one extra day's cap per restart |
+| Daily spend caps (OSINT, site analysis, TinyFish, company facts, email checks, Apollo during a PDL outage, demo, readers) | Start again at zero: up to one extra day's cap per restart |
 | "Already alerted" marks | An owner may get a repeat alert email |
 | A social or CRM login in progress | The user tries again |
 | Rate limits and caches | Rebuilt within minutes |

@@ -525,6 +525,19 @@ async def _reidentify_sweep_job() -> None:
         logger.exception("reidentify_sweep_crashed")
 
 
+async def _email_verify_sweep_job() -> None:
+    """Periodic job: check whether people's addresses work. Sends nothing."""
+    if not settings.email_verification_enabled:
+        return
+    try:
+        from apps.api.services.email_verifier import run_email_verification_sweep
+
+        await run_email_verification_sweep()
+    except Exception as exc:
+        # The type only: a database error repeats its parameters.
+        logger.error("email_verify_sweep_crashed", error_type=type(exc).__name__)
+
+
 async def _graph_erasure_sweep_job() -> None:
     """Periodic job: drain the cross-tenant identity-graph erasure queue.
 
@@ -1070,6 +1083,16 @@ def start_scheduler() -> None:
             replace_existing=True,
             next_run_time=datetime.now(timezone.utc) + timedelta(seconds=75),
             jitter=120,
+            misfire_grace_time=600,
+        )
+    if settings.email_verification_enabled:
+        scheduler.add_job(
+            _email_verify_sweep_job,
+            "interval",
+            minutes=15,
+            id="email_verify_sweep",
+            replace_existing=True,
+            jitter=60,
             misfire_grace_time=600,
         )
     if settings.graph_erasure_sweep_enabled:

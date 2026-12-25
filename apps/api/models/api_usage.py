@@ -35,7 +35,8 @@ class ApiUsageLog(Base):
     site_id: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
     visitor_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     provider: Mapped[str] = mapped_column(String(50), nullable=False)
-    # identity | enrichment | email | ai | osint
+    # identity | enrichment | email | ai | osint | daily_cap (a claimed call, not a
+    # cost: services/daily_cap.py)
     category: Mapped[str] = mapped_column(String(20), nullable=False)
     operation: Mapped[str | None] = mapped_column(String(50), nullable=True)
     success: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

@@ -209,7 +209,7 @@ async def demo_identify(request: Request, body: IdentifyBody = IdentifyBody()) -
         })
         try:
             from apps.api.services.enricher import Enricher
-            prof = await Enricher(None)._enrich_pdl(best_match["email"])
+            prof = await Enricher(None, cache_scope="demo")._enrich_pdl(best_match["email"])
             if prof:
                 base.update({
                     "job_title": prof.get("job_title"),
@@ -219,7 +219,7 @@ async def demo_identify(request: Request, body: IdentifyBody = IdentifyBody()) -
                     "twitter_handle": prof.get("twitter_handle"),
                 })
         except Exception as e:
-            logger.warning("demo_identify_enrich_error", error=str(e))
+            logger.warning("demo_identify_enrich_error", error_type=type(e).__name__)
 
         logger.info("demo_identify", ip=ip[:8], level="person", matched=True, provider=best_provider)
         return base
@@ -266,7 +266,7 @@ async def demo_identify(request: Request, body: IdentifyBody = IdentifyBody()) -
         })
         try:
             from apps.api.services.enricher import Enricher
-            prof = await Enricher(None)._enrich_pdl(contact["email"])
+            prof = await Enricher(None, cache_scope="demo")._enrich_pdl(contact["email"])
             if prof:
                 base.update({
                     "job_title": prof.get("job_title"),
@@ -275,7 +275,7 @@ async def demo_identify(request: Request, body: IdentifyBody = IdentifyBody()) -
                     "twitter_handle": prof.get("twitter_handle"),
                 })
         except Exception as e:
-            logger.warning("demo_identify_enrich_error", error=str(e))
+            logger.warning("demo_identify_enrich_error", error_type=type(e).__name__)
     else:
         base.update({"matched": True, "level": "company", "company_domain": domain})
 
@@ -569,7 +569,7 @@ async def demo_identify_by_email(request: Request, body: EmailIdentifyRequest) -
 
     try:
         from apps.api.services.enricher import Enricher
-        prof = await Enricher(None)._enrich_pdl(email)
+        prof = await Enricher(None, cache_scope="demo")._enrich_pdl(email)
         name = (prof.get("full_name") or "").strip() if prof else ""
         has_identity = bool(name or (prof and prof.get("linkedin_url")))
         if prof and has_identity:
@@ -587,7 +587,7 @@ async def demo_identify_by_email(request: Request, body: EmailIdentifyRequest) -
                 "country": prof.get("country"),
             })
     except Exception as e:
-        logger.warning("demo_identify_by_email_error", error=str(e))
+        logger.warning("demo_identify_by_email_error", error_type=type(e).__name__)
 
     logger.info("demo_identify_by_email", matched=base["matched"])
     return base

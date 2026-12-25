@@ -20,6 +20,7 @@ from apps.api.models.site import Site
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services.contact_importer import IMPORT_PROVIDER
 from apps.api.services.email_providers.gmail_sender import resolve_sender_for_site
+from apps.api.services.email_verifier import is_undeliverable, undeliverable_addresses
 
 COLD_AUDIENCE = "cold_import"
 
@@ -63,7 +64,8 @@ async def blocker_for_segment(
 
 
 async def eligible_contact_ids(db: AsyncSession, site_id: str) -> list[str]:
-    """Uploaded contacts who can still get a first email: not opted out, never emailed."""
+    """Uploaded contacts who can still get a first email: not opted out, never
+    emailed, address not known to be dead."""
     already_emailed = (
         select(CampaignTouchpoint.visitor_id)
         .join(Campaign, Campaign.id == CampaignTouchpoint.campaign_id)
@@ -74,7 +76,7 @@ async def eligible_contact_ids(db: AsyncSession, site_id: str) -> list[str]:
         )
     )
     rows = await db.execute(
-        select(Visitor.visitor_id)
+        select(Visitor.visitor_id, IdentifiedVisitor.email)
         .join(
             IdentifiedVisitor,
             (IdentifiedVisitor.site_id == Visitor.site_id)
@@ -89,7 +91,8 @@ async def eligible_contact_ids(db: AsyncSession, site_id: str) -> list[str]:
             Visitor.visitor_id.not_in(already_emailed),
         )
     )
-    return list(rows.scalars().all())
+    undeliverable = await undeliverable_addresses(db, site_id)
+    return [vid for vid, email in rows if not is_undeliverable(undeliverable, vid, email)]
 
 
 async def create_cold_segment(

@@ -76,7 +76,7 @@ def open_gates(monkeypatch):
 @pytest.fixture
 def provider_returns_new_company(monkeypatch):
     """PDL reports the person now works at Globex."""
-    async def _fresh(db, visitor, email):
+    async def _fresh(db, visitor, email, full_name=None):
         return ({"company_name": "Globex", "job_title": "Staff Engineer"}, "pdl")
 
     monkeypatch.setattr(jcd, "_fetch_fresh_profile", _fresh)
@@ -141,7 +141,7 @@ async def test_flag_off_blocks_provider_call_entirely(seeded, open_gates, monkey
     """Flag off must short-circuit BEFORE any paid provider call is made."""
     called = {"n": 0}
 
-    async def _spy(db, visitor, email):
+    async def _spy(db, visitor, email, full_name=None):
         called["n"] += 1
         return ({"company_name": "Globex"}, "pdl")
 
@@ -212,7 +212,7 @@ async def test_no_material_change_writes_no_row(seeded, open_gates, monkeypatch)
     """Same employer, differently punctuated → not a job change."""
     monkeypatch.setattr(jcd.settings, "job_change_detection_enabled", True)
 
-    async def _same(db, visitor, email):
+    async def _same(db, visitor, email, full_name=None):
         return ({"company_name": "Acme, Inc."}, "pdl")
 
     monkeypatch.setattr(jcd, "_fetch_fresh_profile", _same)
@@ -233,7 +233,7 @@ async def test_uncorroborated_change_writes_no_row(seeded, open_gates, monkeypat
     identified.email = "person@gmail.com"
     await db.commit()
 
-    async def _fresh(db_, visitor, email):
+    async def _fresh(db_, visitor, email, full_name=None):
         return ({"company_name": "Globex"}, "pdl")
 
     monkeypatch.setattr(jcd, "_fetch_fresh_profile", _fresh)

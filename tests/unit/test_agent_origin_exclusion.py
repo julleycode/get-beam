@@ -108,6 +108,8 @@ def _agent_origin_iv(provider="form_capture"):
 async def test_campaign_sender_excludes_agent_origin(monkeypatch):
     from apps.api.services import campaign_sender
 
+    # These fakes script each query in order; the address check adds one.
+    monkeypatch.setattr(campaign_sender.settings, "email_verification_enabled", False)
     # Never actually construct/send; the record must be skipped before either.
     monkeypatch.setattr(campaign_sender, "EmailSender", MagicMock())
     monkeypatch.setattr(
@@ -205,6 +207,7 @@ async def test_ac10_real_sweep_created_row_is_non_emailable():
 
     db = MagicMock()
     db.add = lambda o: added.append(o)
+    db.flush = AsyncMock()
     db.commit = AsyncMock()
     db.rollback = AsyncMock()
     db.execute = AsyncMock(return_value=MagicMock())

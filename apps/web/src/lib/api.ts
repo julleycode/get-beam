@@ -510,6 +510,14 @@ class ApiClient {
     });
   }
 
+  /** Makes what was recorded for an earlier identity current again. */
+  async keepEarlierDetails(siteId: string, visitorId: string, entryId: string) {
+    return this.request<{ status: "kept"; visitor_id: string }>(
+      `/api/v1/visitors/${siteId}/${visitorId}/earlier-details/${entryId}/keep`,
+      { method: "POST" }
+    );
+  }
+
   // Identity-honesty Phase 1: the human's verdict on an unconfirmed
   // identity-graph match. Confirm promotes candidate → identified (and stamps
   // confirmed_at); reject returns them to anonymous and marks the stale

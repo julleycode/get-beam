@@ -137,6 +137,10 @@ export default function CampaignsPage() {
         if (s.skipped_suppressed) parts.push(`${s.skipped_suppressed} unsubscribed/bounced skipped`);
         if (s.skipped_already_sent) parts.push(`${s.skipped_already_sent} already sent`);
         if (s.skipped_no_email) parts.push(`${s.skipped_no_email} without email`);
+        if (s.skipped_invalid_email)
+          parts.push(
+            `${s.skipped_invalid_email} invalid address${s.skipped_invalid_email === 1 ? "" : "es"} skipped`,
+          );
         if (s.throttled) parts.push(`${s.throttled} deferred by hourly cap (send again later)`);
         if (s.held_needs_gmail)
           parts.push(`${s.held_needs_gmail} waiting (reconnect Gmail, then start again)`);

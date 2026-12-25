@@ -140,6 +140,7 @@ def test_enriched_is_compared_inline_in_the_four_known_places_only():
                 "services/draft_approval.py:claim_draft_for_approval": 1,
                 "services/draft_approval.py:reject_pending_draft": 1,
                 "services/draft_approval.py:auto_reject_siblings": 1,
+                "services/identity_history.py:_set_drafts_aside": 1,
             },
             id="pending-drafts",
         ),

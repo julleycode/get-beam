@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from apps.api.dependencies import get_current_user
@@ -22,8 +22,11 @@ from apps.api.models.erasure_request import ErasureRequest
 from apps.api.models.identity_feedback import ANONYMOUS_USER_ID, IdentityFeedback
 from apps.api.models.site import Site
 from apps.api.models.user import User
-from apps.api.models.visitor import Visitor
+from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services import graph_erasure as ge
+from apps.api.services.enricher import provider_cache_key
+from apps.api.services.redis_client import get_redis
+from tests.evidence_rows import EVIDENCE_MODELS, evidence_rows
 
 pytestmark = pytest.mark.integration
 
@@ -104,6 +107,73 @@ async def test_visitor_delete_erases_identity_feedback_by_fingerprint(user_clien
 
     async with sessions() as s:
         assert await _feedback_rows(s) == {(FP, OTHER_SITE), ("fp_unrelated", None)}
+
+
+PERSON = "erase.me@acme.example"
+
+
+async def _count(sessions, model) -> int:
+    async with sessions() as s:
+        return len(
+            (await s.execute(select(model.id).where(model.visitor_id == "v-target"))).all()
+        )
+
+
+@pytest_asyncio.fixture
+async def with_evidence(user_client, sessions):
+    async with sessions() as s:
+        s.add(IdentifiedVisitor(site_id=SITE, visitor_id="v-target", email=PERSON))
+        s.add_all(evidence_rows(SITE, "v-target", PERSON))
+        await s.commit()
+    for model in EVIDENCE_MODELS:
+        assert await _count(sessions, model) == 1
+    return user_client
+
+
+@pytest.mark.asyncio
+async def test_visitor_delete_removes_evidence_and_cached_records(with_evidence, sessions):
+    async with sessions() as s:
+        owner = (await s.execute(select(Site.user_id).where(Site.site_id == SITE))).scalar_one()
+    mine = [
+        provider_cache_key(provider, scope, PERSON)
+        for provider in ("pdl", "apollo")
+        for scope in (str(owner), f"site:{SITE}", None)
+    ]
+    another_owner = provider_cache_key("pdl", str(uuid.uuid4()), PERSON)
+    for key in (*mine, another_owner):
+        await get_redis().set(key, "x", ex=60)
+
+    resp = await with_evidence.delete(f"/api/v1/visitors/{SITE}/v-target/data")
+
+    assert resp.status_code == 200
+    for model in EVIDENCE_MODELS:
+        assert resp.json()["deleted"][model.__tablename__] == 1
+        assert await _count(sessions, model) == 0
+    assert await get_redis().exists(*mine) == 0
+    assert await get_redis().exists(another_owner) == 1
+
+
+@pytest.mark.asyncio
+async def test_erasure_survives_redis_being_down(with_evidence, sessions, monkeypatch):
+    def down():
+        raise ConnectionError("redis down")
+
+    monkeypatch.setattr("apps.api.services.enricher.get_redis", down)
+    resp = await with_evidence.delete(f"/api/v1/visitors/{SITE}/v-target/data")
+    assert resp.status_code == 200
+    assert await _count(sessions, Visitor) == 0
+
+
+@pytest.mark.asyncio
+async def test_one_missing_table_does_not_stop_the_other_deletes(with_evidence, sessions):
+    async with sessions() as s:
+        await s.execute(text("DROP TABLE enrichment_field_values"))
+        await s.commit()
+    resp = await with_evidence.delete(f"/api/v1/visitors/{SITE}/v-target/data")
+    assert resp.status_code == 200
+    assert "enrichment_field_values" not in resp.json()["deleted"]
+    for model in (Visitor, IdentifiedVisitor, EnrichmentProfile, EVIDENCE_MODELS[1]):
+        assert await _count(sessions, model) == 0, model.__name__
 
 
 @pytest.mark.asyncio

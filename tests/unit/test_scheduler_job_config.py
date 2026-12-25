@@ -179,7 +179,10 @@ class TestAC13IntervalJobHardening:
         assert [c for c in cron if "jitter" in _kwargs(c)] == []
 
     def test_the_asserted_set_is_derived_not_hardcoded(self):
-        """E20 arithmetic: 33 total / 27 interval / 6 cron — all AST-derived.
+        """E20 arithmetic: 34 total / 28 interval / 6 cron — all AST-derived.
+
+        Was 33/27/6; +1 interval job for email_verify_sweep (registered only under
+        email_verification_enabled; it checks addresses and never sends).
 
         Was 32/27/5; +1 CRON job for engage_benchmark_aggregate (weekly pooled
         reply-strategy counts; registered only under engage_benchmark_enabled).
@@ -270,9 +273,9 @@ class TestAC13IntervalJobHardening:
         """
         calls = _add_job_calls()
         interval = [c for c in calls if _is_interval(c)]
-        assert len(calls) == 33, f"expected 33 add_job calls, found {len(calls)}"
-        assert len(interval) == 27, (
-            f"expected 27 interval calls, found {len(interval)}; if a job was "
+        assert len(calls) == 34, f"expected 34 add_job calls, found {len(calls)}"
+        assert len(interval) == 28, (
+            f"expected 28 interval calls, found {len(interval)}; if a job was "
             "added or removed, update E20's arithmetic — do not relax this gate"
         )
 

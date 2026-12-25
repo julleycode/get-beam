@@ -55,7 +55,7 @@ from collections.abc import Collection
 from datetime import datetime, timedelta, timezone
 
 import structlog
-from sqlalchemy import String, cast, func, or_, select, text, update
+from sqlalchemy import String, cast, delete, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -68,6 +68,7 @@ from apps.api.models.engage_outcome import EngageOutcome
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.erasure_request import ERASURE_TARGETS, ErasureRequest
 from apps.api.models.identity_signal import IdentitySignal
+from apps.api.models.previous_identity import PreviousIdentity
 from apps.api.models.suppression import SuppressionEntry
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.models.visitor_email import VisitorEmail
@@ -77,6 +78,7 @@ from apps.api.services.engage_memory import (
     lock_contacts_for_erasure,
     visitors_by_email,
 )
+from apps.api.services.identity_history import remembered
 from apps.api.services.pii_crypto import decrypt_pii, email_hash
 
 logger = structlog.get_logger()
@@ -205,6 +207,12 @@ async def _collect_match_keys(
             EngageContactMemory.email_bidx.in_(bidx)
         )
         authors.extend((await db.execute(known)).scalars().all())
+
+    # Earlier identities of this visitor are erased with them, wherever they are.
+    for _, person in await remembered(db, site_id, visitor_id):
+        if person["email_bidx"]:
+            bidx.append(person["email_bidx"])
+        authors.extend(_handle_keys((handle, None) for handle in person["handles"]))
 
     # Dedupe, order-stable.
     return (
@@ -590,8 +598,13 @@ async def _process_claimed(db: AsyncSession, claimed: dict) -> bool:
                         logger.warning("erasure_unknown_target", target=target)
                 # closed-won-lookalikes (Gap 8): per-site seed contacts are
                 # erased by blind index on every request that carries one.
+                # What is kept as history about an address goes with that address,
+                # also under a visitor who is somebody else today.
                 if bidx:
                     await db.execute(_closed_won_delete_stmt(bidx))
+                    await db.execute(
+                        delete(PreviousIdentity).where(PreviousIdentity.email_bidx.in_(bidx))
+                    )
                 if author_bidxs != stored:
                     await db.execute(
                         update(ErasureRequest)

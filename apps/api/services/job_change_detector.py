@@ -51,7 +51,9 @@ from apps.api.services.company_resolver import (
     is_datacenter_ip,
     is_proxy_or_vpn,
 )
-from apps.api.services.enricher import _FREE_MAIL_DOMAINS
+from apps.api.services.enricher import _FREE_MAIL_DOMAINS, fetched_at
+from apps.api.services.enrichment_evidence import latest_job_change, record
+from apps.api.services.identity_rule import Identity
 from apps.api.services.redis_client import get_redis
 from apps.api.services.suppression import is_email_suppressed
 
@@ -265,16 +267,17 @@ def _email_domain(email: str | None) -> str | None:
     return email.rsplit("@", 1)[1].strip().lower() or None
 
 
-async def _identified_email(db: AsyncSession, visitor: Visitor) -> str | None:
-    """The visitor's stored identified email, or None."""
-    return (
+async def _identity(db: AsyncSession, visitor: Visitor) -> tuple[str | None, str | None]:
+    """The visitor's stored address and name."""
+    row = (
         await db.execute(
-            select(IdentifiedVisitor.email).where(
+            select(IdentifiedVisitor.email, IdentifiedVisitor.full_name).where(
                 IdentifiedVisitor.site_id == visitor.site_id,
                 IdentifiedVisitor.visitor_id == visitor.visitor_id,
             )
         )
-    ).scalars().first()
+    ).first()
+    return (row.email, row.full_name) if row else (None, None)
 
 
 async def _company_graph_confirms(
@@ -304,27 +307,32 @@ async def _company_graph_confirms(
 
 
 async def _fetch_fresh_profile(
-    db: AsyncSession, visitor: Visitor, email: str
+    db: AsyncSession, visitor: Visitor, email: str, full_name: str | None = None
 ) -> tuple[dict | None, str]:
     """Re-check the person against the provider waterfall. Returns (data, source)."""
     from apps.api.services.enricher import Enricher
 
     enricher = Enricher(db)
+    outage = False
     try:
-        data = await enricher._enrich_pdl(email, visitor=visitor)
+        data = await enricher._enrich_pdl(email, visitor=visitor, full_name=full_name)
         if data:
             return (data, "pdl")
     except Exception as exc:
         # Never log str(exc): the PDL/Apollo enrich calls put the email in the
         # request URL, so an httpx.HTTPStatusError message embeds ?email=... —
         # log only the exception class + HTTP status (no PII).
+        # Without PDL every check would cost an Apollo credit: count it in the cap.
+        outage = True
         logger.debug(
             "job_change_pdl_failed",
             error_type=type(exc).__name__,
             status=getattr(getattr(exc, "response", None), "status_code", None),
         )
     try:
-        data = await enricher._enrich_apollo(email, visitor=visitor)
+        data = await enricher._enrich_apollo(
+            email, visitor=visitor, full_name=full_name, outage=outage
+        )
         if data:
             return (data, "apollo")
     except Exception as exc:
@@ -353,7 +361,7 @@ async def run_recheck(
         if not settings.job_change_detection_enabled:
             return None
 
-        email = await _identified_email(db, visitor)
+        email, full_name = await _identity(db, visitor)
         if not email:
             return None
 
@@ -378,12 +386,18 @@ async def run_recheck(
             logger.info("job_change_budget_exhausted", site_id=visitor.site_id)
             return None
 
-        fresh, source = await _fetch_fresh_profile(db, visitor, email)
+        fresh, source = await _fetch_fresh_profile(db, visitor, email, full_name)
         if not fresh:
             return None
 
         new_company = fresh.get("company_name")
         if not compare_company(baseline.company_name, new_company):
+            return None
+
+        # Already reported. The profile can still differ when the owner typed the
+        # employer, and comparing with it alone would report this every time.
+        last = await latest_job_change(db, visitor.site_id, visitor.visitor_id)
+        if last and _normalize_company(last.new_company) == _normalize_company(new_company):
             return None
 
         graph_hit = await _company_graph_confirms(
@@ -408,6 +422,9 @@ async def run_recheck(
             visitor=visitor,
             baseline=baseline,
             fresh=fresh,
+            source=source,
+            email=email,
+            full_name=full_name,
             confidence=confidence,
             signal=signal,
         )
@@ -430,14 +447,21 @@ async def record_job_change(
     visitor: Visitor,
     baseline: EnrichmentProfile,
     fresh: dict,
+    source: str,
+    email: str,
     confidence: float,
     signal: str | None,
-) -> JobChangeEvent:
+    full_name: str | None = None,
+) -> JobChangeEvent | None:
     """Persist the transition, refresh the profile, then trigger a DRAFT.
 
     Order matters: the ``JobChangeEvent`` row and the profile refresh commit
     FIRST, and the draft trigger runs afterwards wrapped in try/except, so a
     draft-generation failure can never lose the detection itself.
+
+    ``source`` is the provider that answered. Its new employer is shown even when a
+    better-ranked source still names the old one, but never over what the owner typed.
+    Returns None when the visitor was erased meanwhile.
 
     NEVER SENDS (SPEC AC-8). The draft lands in the owner's review queue; this
     module imports no send path.
@@ -446,6 +470,21 @@ async def record_job_change(
     prior_title = baseline.job_title
     new_company = fresh.get("company_name")
     new_title = fresh.get("job_title")
+
+    recorded = await record(
+        db,
+        site_id=visitor.site_id,
+        visitor_id=visitor.visitor_id,
+        source=source,
+        values={"company_name": new_company, "job_title": new_title},
+        subject_email=email,
+        subject_name=full_name,
+        fetched_at=fetched_at(fresh),
+        corroborated_change=True,
+    )
+    if recorded.gone:
+        await db.commit()  # release the visitor lock
+        return None
 
     event = JobChangeEvent(
         site_id=visitor.site_id,
@@ -460,11 +499,9 @@ async def record_job_change(
     db.add(event)
 
     # "Current" professional fields keep living on the profile and are
-    # overwritten in place — existing behavior, matching _upsert_profile's
-    # pattern without modifying that function.
-    baseline.company_name = new_company
-    if new_title:
-        baseline.job_title = new_title
+    # overwritten in place.
+    for field, value in recorded.updates.items():
+        setattr(baseline, field, value)
     baseline.enriched_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     await db.commit()
@@ -479,7 +516,9 @@ async def record_job_change(
     )
 
     try:
-        await _trigger_job_change_draft(db, site=site, visitor=visitor, event=event)
+        await _trigger_job_change_draft(
+            db, site=site, visitor=visitor, event=event, identity=(email, full_name)
+        )
     except Exception as exc:
         logger.warning("job_change_draft_trigger_failed", error=str(exc))
 
@@ -487,7 +526,7 @@ async def record_job_change(
 
 
 async def _trigger_job_change_draft(
-    db: AsyncSession, *, site: Site, visitor: Visitor, event: JobChangeEvent
+    db: AsyncSession, *, site: Site, visitor: Visitor, event: JobChangeEvent, identity: Identity
 ) -> None:
     """Create a DRAFT-status re-engagement draft via the existing AutoDrafter.
 
@@ -524,6 +563,7 @@ async def _trigger_job_change_draft(
             f"job_change:{event.prior_company or 'unknown'}->"
             f"{event.new_company or 'unknown'}"
         ),
+        identity=identity,
     )
 
 

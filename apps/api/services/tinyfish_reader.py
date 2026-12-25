@@ -33,12 +33,16 @@ from urllib.parse import urlsplit
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.prompt_safety import clean_text, wrap_untrusted
+from apps.api.agents.prompt_safety import clean_text, strip_url, wrap_untrusted
 from apps.api.config import settings
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services import tinyfish_client
+from apps.api.services.enrichment_evidence import record
 from apps.api.services.gemini_client import gemini_generate_json
+from apps.api.services.identity_rule import Identity
+from apps.api.services.person_caches import forget_if_erased
+from apps.api.services.provider_mapping import text
 from apps.api.services.redis_client import get_redis
 
 logger = structlog.get_logger()
@@ -70,18 +74,18 @@ def cap_key(now: datetime | None = None, kind: str = "fetch", site_id: str | Non
     return f"{base}:{day}"
 
 
+def domain_company(email: str | None) -> tuple[str | None, str | None]:
+    """(the company name an address suggests, its domain), or (None, None)."""
+    domain = (email or "").rpartition("@")[2].strip().lower() if "@" in (email or "") else ""
+    if not domain or domain in _FREE_MAIL:
+        return None, None
+    return domain.split(".")[0], domain
+
+
 def _company_for(identified: IdentifiedVisitor, profile: EnrichmentProfile) -> tuple[str, str | None]:
     """(company name/token, company domain or None)."""
-    domain: str | None = None
-    email = getattr(identified, "email", None) or ""
-    if "@" in email:
-        d = email.rsplit("@", 1)[1].strip().lower()
-        if d and d not in _FREE_MAIL:
-            domain = d
-    name = (getattr(profile, "company_name", None) or "").strip()
-    if not name and domain:
-        name = domain.split(".")[0]
-    return name, domain
+    guess, domain = domain_company(getattr(identified, "email", None))
+    return (getattr(profile, "company_name", None) or "").strip() or guess or "", domain
 
 
 def _host(url: str) -> str:
@@ -193,7 +197,7 @@ def _normalize(data: dict) -> dict[str, str | None]:
     out: dict[str, str | None] = {}
     for k, cap in (("job_title", 200), ("company_name", 200), ("summary", 300)):
         v = data.get(k)
-        out[k] = v.strip()[:cap] or None if isinstance(v, str) else None
+        out[k] = (text(v) or "")[:cap] or None
     out["linkedin_url"] = safe_url(data.get("linkedin_url"), linkedin=True)
     out["personal_website"] = safe_url(data.get("personal_website"))
     return out
@@ -254,6 +258,11 @@ async def _claim_cap(kind: str = "fetch", site_id: str | None = None) -> bool:
         return False
 
 
+async def _forget_if_erased(db: AsyncSession | None, visitor: Visitor, key: str) -> None:
+    if db is not None:
+        await forget_if_erased(db, visitor.site_id, visitor.visitor_id, key)
+
+
 async def _negative(key: str, vid: str, reason: str, **fields: int) -> bool:
     """Cache a miss for a day and return False (search/fetch already paid)."""
     logger.info(f"tinyfish_{reason}", visitor_id=vid, **fields)
@@ -278,6 +287,40 @@ def _apply(profile: EnrichmentProfile, extracted: dict[str, Any]) -> list[str]:
     return filled
 
 
+async def _record_evidence(
+    db: AsyncSession,
+    visitor: Visitor,
+    subject: Identity,
+    profile: EnrichmentProfile,
+    extracted: dict[str, Any],
+) -> bool:
+    """Store what the web pages said. False when nothing may be written."""
+    try:
+        fetched_at = datetime.fromisoformat(extracted.get("fetched_at") or "")
+    except (TypeError, ValueError):
+        fetched_at = None
+    pages = extracted.get("sources") or []
+    recorded = await record(
+        db,
+        site_id=visitor.site_id,
+        visitor_id=visitor.visitor_id,
+        source="tinyfish",
+        values={k: extracted.get(k) for k in _FILLABLE},
+        subject_email=subject[0],
+        subject_name=subject[1],
+        fetched_at=fetched_at,
+        # With several pages we do not know which one a value came from.
+        source_url=strip_url(pages[0]) if len(pages) == 1 else None,
+    )
+    if recorded.gone:
+        return False
+    if recorded.status == "recorded":
+        for field, value in recorded.updates.items():
+            if not value:
+                setattr(profile, field, value)
+    return True
+
+
 async def enrich_from_web(
     visitor: Visitor,
     identified: IdentifiedVisitor,
@@ -294,6 +337,7 @@ async def enrich_from_web(
     full_name = (getattr(identified, "full_name", None) or "").strip()
     if not full_name:
         return False
+    subject = (getattr(identified, "email", None), full_name)
     company, company_domain = _company_for(identified, profile)
     if not company:
         logger.info("tinyfish_skipped_no_company", visitor_id=vid)
@@ -314,7 +358,9 @@ async def enrich_from_web(
             )
             urls = select_urls(results, company, company_domain, settings.tinyfish_max_fetch_urls)
             if not urls:
-                return await _negative(key, vid, "no_matching_results", results=len(results))
+                await _negative(key, vid, "no_matching_results", results=len(results))
+                await _forget_if_erased(db, visitor, key)
+                return False
             if not await _claim_cap("fetch", visitor.site_id):
                 logger.warning("tinyfish_daily_cap_reached", visitor_id=vid, kind="fetch")
                 return False
@@ -322,7 +368,9 @@ async def enrich_from_web(
                 urls, site_id=visitor.site_id, visitor_id=visitor.visitor_id
             )
             if not pages:
-                return await _negative(key, vid, "no_pages", errors=len(errors))
+                await _negative(key, vid, "no_pages", errors=len(errors))
+                await _forget_if_erased(db, visitor, key)
+                return False
             # gemini_generate has no mock branch: in mock mode use a deterministic
             # stand-in so the demo runs keyless and never makes a live call.
             data = (
@@ -336,7 +384,13 @@ async def enrich_from_web(
             extracted["sources"] = [p["url"] for p in pages]
             extracted["fetched_at"] = datetime.now(timezone.utc).isoformat()
             await _cache_set(key, extracted)
+            await _forget_if_erased(db, visitor, key)
 
+        # Before _apply, which fills only what is still empty.
+        if db is not None and not await _record_evidence(
+            db, visitor, subject, profile, extracted
+        ):
+            return False
         filled = _apply(profile, extracted)
         logger.info("tinyfish_enriched", visitor_id=vid, filled=len(filled))
         return True

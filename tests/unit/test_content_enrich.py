@@ -103,7 +103,7 @@ def _profile(social_context=None):
 
 
 def _visitor(intent=80):
-    return SimpleNamespace(visitor_id="visitor-abcdef123", intent_score=intent)
+    return SimpleNamespace(visitor_id="visitor-abcdef123", site_id="s", intent_score=intent)
 
 
 def _enricher():

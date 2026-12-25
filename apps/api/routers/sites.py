@@ -41,6 +41,7 @@ from apps.api.services.usage_limits import check_site_analysis_budget
 from apps.api.services.identity_coop import record_consent_acceptance
 from apps.api.services.identity_providers.base import _url_to_host
 from apps.api.services.leadpipe_pixels import ensure_pixel_for_domain
+from apps.api.services.person_caches import forget_keys, person_cache_keys
 from apps.api.services.platform_detector import detect_platform
 from apps.api.services.team import accessible_sites, get_site_role
 from apps.api.services.pixel_verifier import verify_pixel
@@ -308,6 +309,14 @@ async def delete_site(
     # row itself. Site row is deleted last so blog_posts FK SET NULL fires cleanly.
     deleted: dict[str, int] = {}
     try:
+        # Wait for enrichments in progress and keep new ones out, as a single erasure
+        # does. Otherwise a profile not committed yet is missed and left behind.
+        await db.execute(
+            sql_text("SELECT id FROM visitors WHERE site_id = :sid ORDER BY visitor_id FOR UPDATE"),
+            {"sid": site_id},
+        )
+        cached = await person_cache_keys(db, site_id, site.user_id)
+
         # Grandchild: campaign_touchpoints has no site_id — scope via its campaigns.
         r = await db.execute(
             sql_text(
@@ -327,6 +336,9 @@ async def delete_site(
             "resolution_logs",
             "identified_visitors",
             "enrichment_profiles",
+            "enrichment_field_values",
+            "email_verifications",
+            "previous_identities",
             "visitor_emails",
             "segment_members",
             "visitors",
@@ -410,6 +422,7 @@ async def delete_site(
         logger.error("site_delete_failed", site_id=site_id, error=str(exc))
         raise HTTPException(status_code=500, detail="Failed to delete site")
 
+    await forget_keys(cached)
     logger.info("site_deleted", site_id=site_id, deleted=deleted, tombstoned=True)
     return Response(status_code=204)
 

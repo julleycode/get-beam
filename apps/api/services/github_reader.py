@@ -170,6 +170,12 @@ def _hash(value: str) -> str:
 # ──────────────────────── Redis result cache (7-day TTL) ────────────────────
 
 
+def cache_key(github_url: str | None) -> str | None:
+    """Redis key of the cached profile, or None when the URL names no login."""
+    login = parse_github_login(github_url)
+    return f"github:profile:{_hash(login)}" if login else None
+
+
 async def _cache_get(key: str) -> tuple[bool, dict | None]:
     """(hit, data) — data is None on a negative-cache hit.
     Redis failures degrade to a miss; caching is best-effort."""
@@ -382,8 +388,8 @@ async def fetch_github_profile(
         if settings.mock_external_apis:
             return _mock_github(login)
 
-        cache_key = f"github:profile:{_hash(login)}"
-        hit, cached = await _cache_get(cache_key)
+        key = cache_key(github_url)
+        hit, cached = await _cache_get(key)
         if hit:
             logger.debug("github_cache_hit", match=cached is not None)
             return cached or {}
@@ -391,7 +397,7 @@ async def fetch_github_profile(
         if not await _rate_ok():
             logger.warning("github_rate_limited")
             # Brief negative marker — avoid a per-visitor retry storm.
-            await _cache_set(cache_key, None, ttl=300)
+            await _cache_set(key, None, ttl=300)
             return {}
 
         max_repos = max(1, settings.github_reader_max_repos)
@@ -413,7 +419,7 @@ async def fetch_github_profile(
 
             if resp.status_code == 404:
                 logger.debug("github_login_not_found")
-                await _cache_set(cache_key, None)  # negative-cache 7d (AC3/AC8)
+                await _cache_set(key, None)  # negative-cache 7d (AC3/AC8)
                 return {}
             if resp.status_code == 403:
                 # Secondary rate limit / abuse detection. Do NOT retry inline and
@@ -464,7 +470,7 @@ async def fetch_github_profile(
                 await client.aclose()
 
         summary = _shape_summary(login, profile_payload, repos_payload, social_payload, max_repos)
-        await _cache_set(cache_key, summary)
+        await _cache_set(key, summary)
         logger.info(
             "github_profile_ok",
             repos=len(summary.get("top_repos") or []),

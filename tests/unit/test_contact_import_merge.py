@@ -40,6 +40,7 @@ def _resolver_with_phantom(monkeypatch, phantom: IdentifiedVisitor | None):
 
     db = MagicMock()
     db.add = lambda o: added.append(o)
+    db.flush = AsyncMock()
     db.commit = AsyncMock()
     db.rollback = AsyncMock()
     db.execute = AsyncMock(side_effect=_exec)

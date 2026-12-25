@@ -32,7 +32,10 @@ from apps.api.models.visitor import (
 from apps.api.services.agent_visitor_filters import human_only_visitor_filter
 from apps.api.services.billing import check_usage_allowed
 from apps.api.services.known_hash import email_hash
+from apps.api.services.osint_scanner import _cache_key as osint_cache_key
 from apps.api.services.osint_scanner import run_osint_scan
+from apps.api.services.person_caches import forget_if_erased
+from apps.api.services.person_change import still_current
 from apps.api.services.resolution_eligibility import (
     first_win_boost_site_ids,
     is_resolution_candidate,
@@ -392,6 +395,7 @@ async def _run_osint_scan_job(site_id: str, visitor_id: str) -> None:
         )
         identified = id_row.scalar_one_or_none()
         email = identified.email if identified else None
+        full_name = identified.full_name if identified else None
 
         prof_row = await db.execute(
             select(EnrichmentProfile).where(
@@ -422,6 +426,12 @@ async def _run_osint_scan_job(site_id: str, visitor_id: str) -> None:
                     "summary": {}, "message": "OSINT scan failed unexpectedly.",
                 }
 
+        # Erased or identified as somebody else during the scan.
+        if not await still_current(db, site_id, visitor_id, email, full_name):
+            await db.rollback()
+            if email:
+                await forget_if_erased(db, site_id, visitor_id, osint_cache_key(email))
+            return
         # Read-modify-write: reassign a NEW dict so SQLAlchemy detects the JSONB
         # change, and keep every other social_context key (e.g. deep_research).
         merged = dict(profile.social_context or {})

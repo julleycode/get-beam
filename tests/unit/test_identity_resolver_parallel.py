@@ -643,14 +643,11 @@ class TestSaveIdentifiedUpsertsOnConflict:
     @staticmethod
     def _wire_conflict(existing):
         resolver = _bare_resolver()
-        commits = {"n": 0}
-
-        async def commit():
-            commits["n"] += 1
-            if commits["n"] == 1:
-                raise IntegrityError("insert", {}, Exception("duplicate key"))
-
-        resolver.db.commit = AsyncMock(side_effect=commit)
+        resolver.db.flush = AsyncMock(
+            side_effect=IntegrityError("insert", {}, Exception("duplicate key"))
+        )
+        # Not there at first: a concurrent request adds it before our insert.
+        resolver._own_identity = AsyncMock(side_effect=[None, existing])
         result = MagicMock()
         result.scalar_one_or_none.return_value = existing
         resolver.db.execute = AsyncMock(return_value=result)

@@ -216,13 +216,16 @@ async def _release_lock(db: AsyncSession) -> None:
 
 
 async def _delete_proxy_visitors(db: AsyncSession, proxy_ips: list[str]) -> int:
-    """Delete visitors on the proxy IPs plus their events, identifications and
-    resolution logs (anchored on the matched site_id/visitor_id). Returns the
-    number of visitor rows removed."""
+    """Delete visitors on the proxy IPs plus their events, identifications,
+    enrichment, captured addresses and resolution logs (anchored on the matched
+    site_id/visitor_id). Returns the number of visitor rows removed."""
     # Anchor set: the (site_id, visitor_id) pairs on the flagged IPs.
     matched = await db.execute(
         text(
-            "SELECT site_id, visitor_id FROM visitors WHERE ip_address = ANY(:ips)"
+            # Locked before anything is deleted, so an enrichment in progress cannot
+            # add rows behind us.
+            "SELECT site_id, visitor_id FROM visitors WHERE ip_address = ANY(:ips) "
+            "ORDER BY site_id, visitor_id FOR UPDATE"
         ),
         {"ips": proxy_ips},
     )
@@ -238,7 +241,15 @@ async def _delete_proxy_visitors(db: AsyncSession, proxy_ips: list[str]) -> int:
     # Child rows keyed by (site_id, visitor_id).
     site_ids = [k[0] for k in keys]
     visitor_ids = [k[1] for k in keys]
-    for table in ("identified_visitors", "resolution_logs"):
+    for table in (
+        "identified_visitors",
+        "resolution_logs",
+        "enrichment_profiles",
+        "enrichment_field_values",
+        "email_verifications",
+        "previous_identities",
+        "visitor_emails",
+    ):
         await db.execute(
             text(
                 f"DELETE FROM {table} "

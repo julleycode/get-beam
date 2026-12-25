@@ -16,6 +16,7 @@ from apps.api.services.celery_app import celery_app
 from apps.api.services.enricher import Enricher
 from apps.api.services.identity_classification import is_unconfirmed_capture
 from apps.api.services.identity_resolver import IdentityResolver
+from apps.api.services.person_change import still_current
 from apps.api.services.resolution_claim import resolution_claim
 from apps.api.services.resolution_eligibility import (
     ai_attributable_visitor_filter,
@@ -154,6 +155,16 @@ async def _process_site(db, site_id: str) -> tuple[int, int]:
                                 visitor_intent=visitor.intent_score,
                             )
                             if social_context.get("recent_posts"):
+                                # Erased or identified as somebody else meanwhile.
+                                if not await still_current(
+                                    db,
+                                    site_id,
+                                    visitor.visitor_id,
+                                    identified.email,
+                                    identified.full_name,
+                                ):
+                                    await db.commit()
+                                    continue
                                 await social_intel.store_social_context(profile, social_context)
 
                                 # ── Auto-draft: generate engagement draft for site owner ──
@@ -168,6 +179,7 @@ async def _process_site(db, site_id: str) -> tuple[int, int]:
                                             enrichment_data=enrichment_data,
                                             social_context=social_context,
                                             user=site_user,
+                                            identity=(identified.email, identified.full_name),
                                         )
                                     except Exception as draft_err:
                                         logger.warning(

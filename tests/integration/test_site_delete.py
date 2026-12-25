@@ -17,6 +17,8 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select, text
 
+from tests.evidence_rows import EVIDENCE_MODELS, evidence_rows
+
 pytestmark = pytest.mark.integration
 
 
@@ -67,6 +69,9 @@ async def site_with_data(test_client, test_db):
     )
     test_db.add(Event(site_id=site_id, visitor_id=vid, event_type="pageview", url="https://del.example.com/"))
 
+    await test_db.flush()
+    test_db.add_all(evidence_rows(site_id, vid, "lead@acme.com"))
+
     segment = Segment(site_id=site_id, name="Seg")
     test_db.add(segment)
     campaign = Campaign(site_id=site_id, name="Camp", plan={})
@@ -102,6 +107,9 @@ class TestDeleteSite:
         cid = site_with_data["campaign_id"]
 
         # Sanity: data exists before delete.
+        for model in EVIDENCE_MODELS:
+            table = model.__tablename__
+            assert await _count(test_db, table, "site_id = :sid", {"sid": sid}) == 1, table
         assert await _count(test_db, "sites", "site_id = :sid", {"sid": sid}) == 1
         assert await _count(test_db, "visitors", "site_id = :sid", {"sid": sid}) == 1
         assert await _count(test_db, "events", "site_id = :sid", {"sid": sid}) == 1
@@ -115,6 +123,11 @@ class TestDeleteSite:
         resp = await test_client.delete(f"/api/v1/sites/{sid}", headers=_auth(token))
         assert resp.status_code == 204, resp.text
         assert resp.content == b""
+
+        await test_db.rollback()
+        for model in EVIDENCE_MODELS:
+            table = model.__tablename__
+            assert await _count(test_db, table, "site_id = :sid", {"sid": sid}) == 0, table
 
         # The endpoint committed on its own session; read through a fresh
         # transaction so we see the committed state.

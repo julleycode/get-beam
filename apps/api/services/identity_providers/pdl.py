@@ -12,6 +12,7 @@ from apps.api.services.identity_providers.base import (
     _http_retry,
     query_ip,
 )
+from apps.api.services.provider_mapping import pdl_company_facts
 
 logger = structlog.get_logger()
 
@@ -139,6 +140,49 @@ async def enrich_company_by_domain(domain: str) -> dict | None:
             "linkedin_url": None,
             "twitter_url": None,
         }
+    body = await _fetch_company(domain)
+    if body is None:
+        return None
+    location = body.get("location") or {}
+    return {
+        "domain": domain,
+        "name": body.get("display_name") or body.get("name"),
+        "industry": body.get("industry"),
+        "size": body.get("size"),
+        "employee_count": body.get("employee_count"),
+        "founded": body.get("founded"),
+        "country": location.get("country"),
+        "locality": location.get("locality"),
+        "linkedin_url": body.get("linkedin_url"),
+        "twitter_url": body.get("twitter_url"),
+    }
+
+
+async def enrich_company_facts_by_domain(domain: str) -> dict | None:
+    """The same lookup as facts for the visitor page: size, revenue, funding, tools.
+
+    None when PDL does not know the company, ``{}`` when it does but has none of the
+    facts. Raises ``ProviderUnavailableError`` for everything else.
+    """
+    if settings.mock_external_apis:
+        return {
+            "company_headcount": 25,
+            "company_revenue_range": "$1M-$10M",
+            "company_funding_total_usd": 2_000_000,
+            "company_funding_stage": "seed",
+            "company_last_funding_date": "2024-01-15",
+            "company_technologies": ["mock analytics", "mock crm"],
+        }
+    body = await _fetch_company(domain)
+    if body is None:
+        return None
+    facts = pdl_company_facts(body)
+    if not facts:
+        logger.warning("pdl_company_facts_unmapped_response", response_keys=sorted(body)[:25])
+    return facts
+
+
+async def _fetch_company(domain: str) -> dict | None:
     if not settings.people_data_labs_api_key:
         raise ProviderUnavailableError("pdl_company_enrich", "not configured")
     try:
@@ -159,17 +203,10 @@ async def enrich_company_by_domain(domain: str) -> dict | None:
         logger.warning("pdl_company_enrich_error", status=resp.status_code)
         raise ProviderUnavailableError("pdl_company_enrich", f"HTTP {resp.status_code}")
 
-    body = resp.json() or {}
-    location = body.get("location") or {}
-    return {
-        "domain": domain,
-        "name": body.get("display_name") or body.get("name"),
-        "industry": body.get("industry"),
-        "size": body.get("size"),
-        "employee_count": body.get("employee_count"),
-        "founded": body.get("founded"),
-        "country": location.get("country"),
-        "locality": location.get("locality"),
-        "linkedin_url": body.get("linkedin_url"),
-        "twitter_url": body.get("twitter_url"),
-    }
+    try:
+        body = resp.json() or {}
+    except ValueError as exc:
+        raise ProviderUnavailableError("pdl_company_enrich", "unreadable response") from exc
+    if not isinstance(body, dict):
+        raise ProviderUnavailableError("pdl_company_enrich", "unreadable response")
+    return body

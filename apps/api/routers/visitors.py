@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timezone
 
 import structlog
@@ -8,7 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.config import settings
 from apps.api.models.api_usage import ApiUsageLog
 from apps.api.models.database import get_db
+from apps.api.models.email_verification import EmailVerification
 from apps.api.models.enrichment import EnrichmentProfile
+from apps.api.models.enrichment_evidence import EnrichmentFieldValue
+from apps.api.models.previous_identity import PreviousIdentity
 from apps.api.models.site import Site
 from apps.api.models.user import User
 from apps.api.models.visitor import (
@@ -35,6 +39,9 @@ from apps.api.routers.visitors_helpers import (
 from apps.api.schemas.visitors import (
     AgentTimelineEntry,
     AgentTimelineOut,
+    CompanyFactsOut,
+    EmailVerificationOut,
+    FieldEvidenceOut,
     InternalOverrideRequest,
     ManualIdentifyRequest,
     VisitorAiSourceOut,
@@ -48,10 +55,30 @@ from apps.api.services.agent_visitor_filters import human_only_visitor_filter
 from apps.api.services.billing import check_usage_allowed, increment_usage
 from apps.api.services.conviction import build_conviction
 from apps.api.services.enricher import Enricher
+from apps.api.services.email_verifier import get_statuses
+from apps.api.services.enrichment_evidence import (
+    COMPANY_FACT_FIELDS,
+    current_email,
+    load_evidence,
+    lock_visitor,
+    visible_fields,
+)
+from apps.api.services.enrichment_evidence import record as record_evidence
 from apps.api.services.identity_classification import identity_level, is_unconfirmed_capture
+from apps.api.services.identity_history import (
+    DRAFT_SET_ASIDE,
+    export_history,
+    history_entry,
+    keep_as_same_person,
+    load_history,
+)
 from apps.api.services.identity_resolver import IdentityResolver
 from apps.api.services.known_hash import email_hash
+from apps.api.services.person_caches import forget_keys, person_cache_keys
+from apps.api.services.person_change import lock_people, settle_identity_change
+from apps.api.services.pii_crypto import email_hash as pii_email_hash
 from apps.api.services.rate_limiter import limiter
+from apps.api.services.reach_out_reasons import reasons_if_enabled
 from apps.api.services.resolution_claim import resolution_claim
 from apps.api.services.resolution_eligibility import (
     first_win_boost_site_ids,
@@ -60,6 +87,7 @@ from apps.api.services.resolution_eligibility import (
     resolution_not_deferred_filter,
     site_resolves_all_us,
 )
+from apps.api.services.team import get_site_role
 from apps.api.services.tinyfish_reader import _FILLABLE, _company_for, enrich_from_web
 from apps.api.services.usage_limits import (
     check_enrich_budget,
@@ -441,7 +469,7 @@ async def delete_visitor_data(
     """
     from sqlalchemy import text as sql_text
 
-    await _verify_site_access(db, site_id, user)
+    site = await _verify_site_access(db, site_id, user)
 
     # KG-8 enforced cumulative cap: refuse the whole request (nothing enqueued,
     # nothing deleted) with an explicit, retryable 429 once this site has queued
@@ -467,6 +495,8 @@ async def delete_visitor_data(
         )
     ).first()
     fingerprints = [fp for fp in (fp_row or ()) if fp]
+    # Which cached records are theirs can only be worked out from the rows below.
+    cached = await person_cache_keys(db, site_id, site.user_id, visitor_id)
 
     # ORDERING-CRITICAL: enqueue the cross-tenant graph erasure BEFORE any
     # delete statement runs. The visitor/identity rows below are the only source
@@ -494,11 +524,23 @@ async def delete_visitor_data(
         )
         await db.rollback()
 
+    # Wait for an enrichment in progress, and keep the next one out: it finds no
+    # visitor and writes nothing. After enqueue_erasure, whose commit would release
+    # this lock.
+    await db.execute(
+        select(Visitor.id)
+        .where(Visitor.site_id == site_id, Visitor.visitor_id == visitor_id)
+        .with_for_update()
+    )
+
     deleted: dict[str, int] = {}
     for table in (
         "resolution_logs",
         "identified_visitors",
         "enrichment_profiles",
+        "enrichment_field_values",
+        "email_verifications",
+        "previous_identities",
         "events",
         "segment_members",
         # job_change_events carries no FK onto visitors (string-pair convention),
@@ -515,11 +557,14 @@ async def delete_visitor_data(
         "visitor_emails",
         "visitors",
     ):
+        # A savepoint each: without it one missing table aborts the transaction and
+        # every later delete fails while the answer still says "deleted".
         try:
-            r = await db.execute(
-                sql_text(f"DELETE FROM {table} WHERE site_id = :sid AND visitor_id = :vid"),
-                {"sid": site_id, "vid": visitor_id},
-            )
+            async with db.begin_nested():
+                r = await db.execute(
+                    sql_text(f"DELETE FROM {table} WHERE site_id = :sid AND visitor_id = :vid"),
+                    {"sid": site_id, "vid": visitor_id},
+                )
             deleted[table] = r.rowcount
         except Exception as e:
             logger.warning("visitor_data_delete_partial", table=table, error=str(e))
@@ -533,19 +578,23 @@ async def delete_visitor_data(
     # data, and reporting a hit would make this an oracle for it.
     if fingerprints:
         try:
-            r = await db.execute(
-                sql_text(
-                    "DELETE FROM identity_feedback WHERE fingerprint = ANY(:fps) "
-                    "AND (site_id = :sid OR site_id IS NULL)"
-                ),
-                {"fps": fingerprints, "sid": site_id},
-            )
+            async with db.begin_nested():
+                r = await db.execute(
+                    sql_text(
+                        "DELETE FROM identity_feedback WHERE fingerprint = ANY(:fps) "
+                        "AND (site_id = :sid OR site_id IS NULL)"
+                    ),
+                    {"fps": fingerprints, "sid": site_id},
+                )
             logger.info("identity_feedback_erased", site_id=site_id, rows=r.rowcount)
         except Exception as e:
             logger.warning(
                 "visitor_data_delete_partial", table="identity_feedback", error=str(e)
             )
     await db.commit()
+    # After the commit. A lookup still running can cache its answer after this, and
+    # then finds the visitor gone and drops it itself (person_caches).
+    await forget_keys(cached)
 
     logger.info("visitor_data_deleted", site_id=site_id, visitor_id=visitor_id[:8], deleted=deleted)
     # Uniform response shape, always. No match count, no "found" boolean, no
@@ -557,6 +606,24 @@ async def delete_visitor_data(
         "deleted": deleted,
         "erasure_request": {"id": erasure_request_id, "status": "queued"},
     }
+
+
+async def _export_verification(
+    db: AsyncSession, site_id: str, visitor_id: str
+) -> dict | None:
+    """The stored check of the current address, without its blind index."""
+    row = (
+        await db.execute(
+            select(EmailVerification).where(
+                EmailVerification.site_id == site_id,
+                EmailVerification.visitor_id == visitor_id,
+            )
+        )
+    ).scalar_one_or_none()
+    email = await current_email(db, site_id, visitor_id) if row else None
+    if not email or row.email_bidx != pii_email_hash(email):
+        return None
+    return {k: v for k, v in _row_to_dict(row).items() if k != "email_bidx"}
 
 
 @router.get("/{site_id}/{visitor_id}/data/export")
@@ -628,6 +695,9 @@ async def export_visitor_data(
         "visitor": _row_to_dict(visitor) if visitor else None,
         "identified": _row_to_dict(identified) if identified else None,
         "enrichment": _row_to_dict(enrichment) if enrichment else None,
+        "enrichment_evidence": await load_evidence(db, site_id, visitor_id),
+        "email_verification": await _export_verification(db, site_id, visitor_id),
+        "earlier_details": await export_history(db, site_id, visitor_id),
         "emails": [_row_to_dict(e) for e in emails],
         "events": [_row_to_dict(e) for e in events_rows],
         "events_truncated": events_truncated,
@@ -670,12 +740,16 @@ async def cleanup_test_visitors(
 
     pattern_conditions = [Visitor.visitor_id.like(p) for p in test_patterns]
 
-    # Get visitor_ids to delete their events too
+    # Get visitor_ids to delete their events too. Locked so that an enrichment in
+    # progress cannot add rows behind us.
     vid_result = await db.execute(
-        select(Visitor.visitor_id).where(
+        select(Visitor.visitor_id)
+        .where(
             Visitor.site_id == site_id,
             or_(*pattern_conditions),
         )
+        .order_by(Visitor.visitor_id)
+        .with_for_update()
     )
     test_vids = [row[0] for row in vid_result.all()]
 
@@ -695,8 +769,6 @@ async def cleanup_test_visitors(
     # emails) — deleting only Visitor used to leave these behind as orphans
     # that no page can ever render (2026-07-02: 8 orphan enrichment_profiles
     # found on prod from exactly this gap).
-    from apps.api.models.visitor_email import VisitorEmail
-
     await db.execute(
         IdentifiedVisitor.__table__.delete().where(
             IdentifiedVisitor.site_id == site_id,
@@ -709,12 +781,10 @@ async def cleanup_test_visitors(
             EnrichmentProfile.visitor_id.in_(test_vids),
         )
     )
-    await db.execute(
-        VisitorEmail.__table__.delete().where(
-            VisitorEmail.site_id == site_id,
-            VisitorEmail.visitor_id.in_(test_vids),
+    for model in (EnrichmentFieldValue, EmailVerification, PreviousIdentity, VisitorEmail):
+        await db.execute(
+            delete(model).where(model.site_id == site_id, model.visitor_id.in_(test_vids))
         )
-    )
 
     # Delete the visitors
     visitor_del = await db.execute(
@@ -738,6 +808,60 @@ async def cleanup_test_visitors(
         "status": "cleaned",
         "visitors_deleted": visitors_deleted,
         "events_deleted": events_deleted,
+    }
+
+
+async def _or_none(db: AsyncSession, visitor_id: str, what: str, read):
+    """The answer, or None when it cannot be read: evidence must never cost the
+    owner the page. The savepoint keeps the rest of the request working."""
+    try:
+        async with db.begin_nested():
+            return await read()
+    except Exception as exc:
+        # The type only: a driver error can repeat the row.
+        logger.warning(
+            "visitor_proof_read_failed",
+            what=what,
+            visitor_id=visitor_id[:8],
+            error_type=type(exc).__name__,
+        )
+        return None
+
+
+async def _visitor_proof(db: AsyncSession, visitor: Visitor, email: str | None) -> dict:
+    """Where the values came from, whether the address works, and why to write now.
+
+    Stored rows only: opening the page never calls a provider.
+    """
+    site_id, visitor_id = visitor.site_id, visitor.visitor_id
+
+    async def evidence() -> tuple[dict, CompanyFactsOut | None]:
+        found = await load_evidence(db, site_id, visitor_id, fields=visible_fields())
+        shown = {
+            field.removeprefix("company_"): source["value"]
+            for field in COMPANY_FACT_FIELDS
+            for source in found.get(field, {}).get("sources", [])
+            if source["displayed"]
+        }
+        return (
+            {field: FieldEvidenceOut(**entry) for field, entry in found.items()},
+            CompanyFactsOut(**shown) if shown else None,
+        )
+
+    async def verification() -> EmailVerificationOut:
+        statuses = await get_statuses(db, site_id, [(visitor_id, email)])
+        return EmailVerificationOut.model_validate(statuses[visitor_id])
+
+    fields, facts = await _or_none(db, visitor_id, "evidence", evidence) or (None, None)
+    return {
+        "reach_out_reasons": await reasons_if_enabled(db, visitor),
+        "enrichment_evidence": fields,
+        "company_facts": facts,
+        "email_verification": (
+            await _or_none(db, visitor_id, "email_verification", verification)
+            if email and settings.email_verification_enabled
+            else None
+        ),
     }
 
 
@@ -858,6 +982,7 @@ async def get_visitor_detail(
         select(func.count()).select_from(Draft).where(
             Draft.visitor_id == visitor_id,
             Draft.auto_generated.is_(True),
+            Draft.rejection_reason.is_distinct_from(DRAFT_SET_ASIDE),
         )
     )
     data["auto_draft_count"] = draft_count_result.scalar() or 0
@@ -893,6 +1018,14 @@ async def get_visitor_detail(
             "handoff_fetch_at": fetch_event.created_at,
         })
 
+    data.update(await _visitor_proof(db, visitor, data.get("email")))
+    if await get_site_role(db, site, user) != "viewer":
+        data["earlier_details"] = await _or_none(
+            db,
+            visitor_id,
+            "earlier_details",
+            lambda: load_history(db, site_id, visitor_id, fields=visible_fields()),
+        )
     return VisitorDetailOut(**data)
 
 
@@ -1477,63 +1610,69 @@ async def manual_identify_visitor(
                 status_code=422, detail="This email cannot be identified."
             )
 
-    # Upsert identified visitor
+    # Upsert identified visitor. Locked first, so an enrichment in progress finishes
+    # before we decide what the previous person leaves behind.
+    await lock_people(db, visitor)
     existing = await db.execute(
-        select(IdentifiedVisitor).where(
+        select(IdentifiedVisitor)
+        .where(
             IdentifiedVisitor.site_id == site_id,
             IdentifiedVisitor.visitor_id == visitor_id,
         )
+        .execution_options(populate_existing=True)
     )
-    identified = existing.scalar_one_or_none()
-    if identified:
-        identified.email = body.email
-        if body.full_name:
-            identified.full_name = body.full_name
-        identified.resolution_provider = "manual"
-        identified.confidence_score = 1.0
-    else:
-        identified = IdentifiedVisitor(
-            visitor_id=visitor_id,
-            site_id=site_id,
-            email=body.email,
-            full_name=body.full_name,
-            resolution_provider="manual",
-            confidence_score=1.0,
-        )
-        db.add(identified)
-
+    known = existing.scalar_one_or_none()
+    identified = known or IdentifiedVisitor(visitor_id=visitor_id, site_id=site_id)
+    await settle_identity_change(
+        db,
+        visitor,
+        known=known,
+        becomes=identified,
+        email=body.email,
+        full_name=body.full_name,
+    )
+    identified.email = body.email
+    if body.full_name:
+        identified.full_name = body.full_name
+    identified.resolution_provider = "manual"
+    identified.confidence_score = 1.0
+    db.add(identified)
     visitor.identity_status = "identified"
-    await db.commit()
+    await db.flush()
 
-    # Also create/update enrichment profile if company info provided
-    if body.company_name or body.job_title:
-        from apps.api.models.enrichment import EnrichmentProfile
-
-        ep_result = await db.execute(
-            select(EnrichmentProfile).where(
-                EnrichmentProfile.site_id == site_id,
-                EnrichmentProfile.visitor_id == visitor_id,
+    # In the same transaction: what the owner typed belongs to the identity they typed.
+    recorded = await record_evidence(
+        db,
+        site_id=site_id,
+        visitor_id=visitor_id,
+        source="manual",
+        values={"company_name": body.company_name, "job_title": body.job_title},
+        subject_email=body.email,
+        fetched_at=datetime.now(timezone.utc),
+    )
+    if recorded.updates:
+        profile = (
+            await db.execute(
+                select(EnrichmentProfile)
+                .where(
+                    EnrichmentProfile.site_id == site_id,
+                    EnrichmentProfile.visitor_id == visitor_id,
+                )
+                .execution_options(populate_existing=True)
             )
-        )
-        profile = ep_result.scalar_one_or_none()
-        if profile:
-            if body.company_name:
-                profile.company_name = body.company_name
-            if body.job_title:
-                profile.job_title = body.job_title
-        else:
+        ).scalar_one_or_none()
+        if profile is None:
             profile = EnrichmentProfile(
-                visitor_id=visitor_id,
-                site_id=site_id,
-                company_name=body.company_name,
-                job_title=body.job_title,
-                enrichment_completeness=0.3,
+                visitor_id=visitor_id, site_id=site_id, enrichment_completeness=0.3
             )
             db.add(profile)
-        visitor.enrichment_status = "enriched"
-        await db.commit()
+        for field, value in recorded.updates.items():
+            setattr(profile, field, value)
+        if any(recorded.updates.values()):
+            visitor.enrichment_status = "enriched"
+    await db.commit()
 
-    logger.info("visitor_manually_identified", visitor_id=visitor_id[:8], email=body.email[:5] + "***")
+    logger.info("visitor_manually_identified", visitor_id=visitor_id[:8])
 
     return {
         "status": "identified",
@@ -1541,6 +1680,53 @@ async def manual_identify_visitor(
         "email": body.email,
         "full_name": body.full_name,
     }
+
+
+@router.post("/{site_id}/{visitor_id}/earlier-details/{entry_id}/keep")
+async def keep_earlier_details(
+    site_id: str,
+    visitor_id: str,
+    entry_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """A member says that an earlier identity is the same person: what was recorded for
+    it is current again. Asks no provider."""
+    await _verify_site_access(db, site_id, user)
+    visitor = None
+    if await lock_visitor(db, site_id, visitor_id):
+        visitor = await db.scalar(
+            select(Visitor)
+            .where(
+                Visitor.site_id == site_id,
+                Visitor.visitor_id == visitor_id,
+                human_only_visitor_filter(),
+            )
+            .execution_options(populate_existing=True)
+        )
+    entry = visitor and await history_entry(db, site_id, visitor_id, entry_id)
+    if not entry:
+        raise HTTPException(status_code=404, detail="Earlier details not found")
+    if entry.reason != "identity_change":
+        raise HTTPException(
+            status_code=409, detail="These describe a former employer and cannot be restored."
+        )
+    known = await db.scalar(
+        select(IdentifiedVisitor).filter_by(site_id=site_id, visitor_id=visitor_id)
+    )
+    await keep_as_same_person(
+        db, visitor, known, entry, email=await current_email(db, site_id, visitor_id)
+    )
+    await db.commit()
+    # Audit: ids only, never what was kept.
+    logger.info(
+        "earlier_details_kept",
+        site_id=site_id,
+        visitor_id=visitor_id[:8],
+        user_id=str(user.id),
+        entry_id=str(entry_id),
+    )
+    return {"status": "kept", "visitor_id": visitor_id}
 
 
 async def _load_candidate_visitor(

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, String, Text, DateTime, Float, Integer, Index, and_, func, or_
+from sqlalchemy import Boolean, String, Text, DateTime, Float, Integer, Index, and_, func, or_, text
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,6 +21,13 @@ class Visitor(Base):
         # /demo/journey). Every other index here leads with site_id, so a
         # fingerprint match was a sequential scan before this existed.
         Index("idx_visitors_fingerprint", "fingerprint"),
+        # Every change of identity looks for the visitors merged into this one.
+        Index(
+            "idx_visitors_canonical",
+            "site_id",
+            "canonical_visitor_id",
+            postgresql_where=text("canonical_visitor_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

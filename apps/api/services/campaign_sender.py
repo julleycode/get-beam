@@ -41,6 +41,7 @@ from apps.api.services.email_rate_limiter import (
     release_email_reservation,
 )
 from apps.api.services.email_sender import EmailSender
+from apps.api.services.email_verifier import is_undeliverable, undeliverable_addresses
 from apps.api.services.identity_classification import (
     is_emailable_identity,
     is_graph_candidate_provider,
@@ -305,6 +306,11 @@ async def send_campaign_emails(db: AsyncSession, campaign: Campaign) -> dict:
         if company_excluded:
             log_applied(campaign.site_id, "campaign_send", len(company_excluded))
 
+    undeliverable: dict[str, str] = {}
+    if settings.email_verification_enabled:
+        summary["skipped_invalid_email"] = 0
+        undeliverable = await undeliverable_addresses(db, campaign.site_id)
+
     sender = EmailSender()
 
     # Site host for link decoration: every campaign link pointing at the customer's
@@ -454,6 +460,10 @@ async def send_campaign_emails(db: AsyncSession, campaign: Campaign) -> dict:
         )
         if existing.scalar_one_or_none() is not None:
             summary["skipped_already_sent"] += 1
+            continue
+
+        if is_undeliverable(undeliverable, vid, iv.email):
+            summary["skipped_invalid_email"] += 1
             continue
 
         # Cold email leaves from the owner's Gmail or not at all: a complaint must

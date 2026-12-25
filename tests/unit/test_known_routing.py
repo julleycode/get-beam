@@ -89,7 +89,7 @@ class TestEnricherSkipsKnown:
     async def test_skips_paid_enrichment_for_known_contact(self):
         e = self._enricher()
         visitor = _visitor()
-        identified = SimpleNamespace(email="known@acme.com")
+        identified = SimpleNamespace(email="known@acme.com", full_name=None)
         with patch("apps.api.services.enricher.settings") as s, \
              patch("apps.api.services.known_contacts_match.is_known_contact",
                    AsyncMock(return_value=(True, "csv"))):
@@ -103,7 +103,7 @@ class TestEnricherSkipsKnown:
     async def test_proceeds_when_not_known(self):
         e = self._enricher()
         visitor = _visitor()
-        identified = SimpleNamespace(email="new@lead.com")
+        identified = SimpleNamespace(email="new@lead.com", full_name=None)
         with patch("apps.api.services.enricher.settings") as s, \
              patch("apps.api.services.known_contacts_match.is_known_contact",
                    AsyncMock(return_value=(False, None))):
@@ -122,7 +122,7 @@ class TestEnricherSkipsKnown:
     async def test_flag_off_always_enriches(self):
         e = self._enricher()
         visitor = _visitor()
-        identified = SimpleNamespace(email="known@acme.com")
+        identified = SimpleNamespace(email="known@acme.com", full_name=None)
         with patch("apps.api.services.enricher.settings") as s, \
              patch("apps.api.services.known_contacts_match.is_known_contact",
                    AsyncMock(return_value=(True, "csv"))) as chk:

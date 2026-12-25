@@ -22,8 +22,11 @@ import { api, AgentTimelineEntry, OsintAccount, SocialPost, VisitorDetail } from
 import { aiSourceLabel } from "@/lib/ai-sources";
 import { DISPLAY_STRONG, HIGH_INTENT, RESOLUTION_FLOOR } from "@/lib/definitions";
 import { icpFitLabel, icpFitTooltip } from "@/lib/icp-fit-copy";
+import { useIsViewer } from "@/lib/use-site-role";
 import { cn } from "@/lib/utils";
 import { CardGridSkeleton, PageHeaderSkeleton, StatGridSkeleton } from "@/components/skeletons";
+import { EarlierDetails } from "@/components/earlier-details";
+import { EnrichmentEvidence, ReachOutReasons } from "@/components/enrichment-evidence";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -333,6 +336,8 @@ export default function VisitorDetailPage() {
   const searchParams = useSearchParams();
   const visitorId = params.visitorId as string;
   const siteId = searchParams.get("site") || "";
+  // Viewers read only. The API refuses them too; this hides what would fail.
+  const isViewer = useIsViewer(siteId);
   const [visitor, setVisitor] = useState<VisitorDetail | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -597,7 +602,7 @@ export default function VisitorDetailPage() {
   const roleLine =
     [visitor.job_title, visitor.company_name].filter(Boolean).join(" at ") ||
     (visitor.identity_status === "verified" || visitor.identity_status === "identified"
-      ? "Verified visitor"
+      ? "Identified visitor"
       : visitor.identity_status === "provider_candidate"
         ? "Candidate visitor"
         : "Anonymous visitor");
@@ -648,7 +653,7 @@ export default function VisitorDetailPage() {
     );
   };
 
-  const researchButton = canOsint ? (
+  const researchButton = canOsint && !isViewer ? (
     <Button
       size="sm"
       onClick={() => handleResolveSocial(resolution?.status === "complete")}
@@ -741,23 +746,25 @@ export default function VisitorDetailPage() {
             {isCandidate && (
               <div className="rounded-lg border border-warning/40 bg-warning-muted/40 p-3">
                 <p className="text-sm text-muted-foreground">{candidateTooltip}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    disabled={savingCandidate}
-                    onClick={() => handleCandidateVerdict("confirm")}
-                  >
-                    {savingCandidate ? "Saving…" : "Confirm this is them"}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={savingCandidate}
-                    onClick={() => handleCandidateVerdict("reject")}
-                  >
-                    Not them
-                  </Button>
-                </div>
+                {!isViewer && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      disabled={savingCandidate}
+                      onClick={() => handleCandidateVerdict("confirm")}
+                    >
+                      {savingCandidate ? "Saving…" : "Confirm this is them"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={savingCandidate}
+                      onClick={() => handleCandidateVerdict("reject")}
+                    >
+                      Not them
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -778,6 +785,9 @@ export default function VisitorDetailPage() {
               {visitor.email && (
                 <LinkPill href={`mailto:${visitor.email}`} label={visitor.email} />
               )}
+              {visitor.email && visitor.email_verification?.status === "invalid" && (
+                <StatusBadge status="invalid" label="Invalid email" className="normal-case" />
+              )}
               {visitor.linkedin_url && <LinkPill href={withHttps(visitor.linkedin_url)} label="LinkedIn" />}
               {visitor.twitter_handle && (
                 <LinkPill href={`https://x.com/${visitor.twitter_handle}`} label={`@${visitor.twitter_handle}`} />
@@ -788,7 +798,7 @@ export default function VisitorDetailPage() {
           </div>
 
           {/* Intent + primary action */}
-          <div className="flex shrink-0 flex-row items-center gap-4 sm:flex-col sm:items-end">
+          <div className="flex flex-row flex-wrap items-center gap-4 sm:shrink-0 sm:flex-col sm:items-end">
             <IntentRing score={visitor.intent_score} />
             {/* ICP fit — band vocabulary only. Never renders raw site_profile
                 text: the label and tooltip come from constant-only builders. */}
@@ -802,7 +812,7 @@ export default function VisitorDetailPage() {
               </Badge>
             )}
             {researchButton}
-            {visitor.web_research_enabled && identified && (
+            {visitor.web_research_enabled && identified && !isViewer && (
               <div className="flex flex-col items-end gap-1">
                 <Button
                   size="sm"
@@ -827,12 +837,13 @@ export default function VisitorDetailPage() {
           </div>
         </div>
 
-        {visitor.conviction && (
+        {(visitor.conviction || !!visitor.reach_out_reasons?.length) && (
           <div className="mt-5 rounded-lg border-l-2 border-primary bg-primary/5 px-4 py-3">
             <p className="text-xs font-medium uppercase tracking-wide text-primary/80">
               Why reach out
             </p>
-            <p className="mt-0.5 text-sm">{visitor.conviction}</p>
+            {visitor.conviction && <p className="mt-0.5 text-sm">{visitor.conviction}</p>}
+            <ReachOutReasons reasons={visitor.reach_out_reasons} className="mt-2" />
           </div>
         )}
 
@@ -892,19 +903,11 @@ export default function VisitorDetailPage() {
           {identified ? (
             <Section title="Enrichment" icon={Sparkles}>
               <CompletenessBar value={completeness} />
-              <div className="divide-y divide-border/40">
-                {visitor.job_title && <InfoRow label="Job title">{visitor.job_title}</InfoRow>}
-                {visitor.company_name && <InfoRow label="Company">{visitor.company_name}</InfoRow>}
-                {visitor.industry && <InfoRow label="Industry">{visitor.industry}</InfoRow>}
-                {visitor.phone && <InfoRow label="Phone">{visitor.phone}</InfoRow>}
-                {visitor.linkedin_headline && (
-                  <InfoRow label="LinkedIn headline">{visitor.linkedin_headline}</InfoRow>
-                )}
-                {visitor.twitter_bio && <InfoRow label="Twitter bio">{visitor.twitter_bio}</InfoRow>}
-              </div>
+              <EnrichmentEvidence visitor={visitor} />
               {completeness === 0 && !hasDeepResearch && (
                 <p className="pt-1 text-xs italic text-muted-foreground">
-                  No enrichment data yet. Run Deep-dive research to populate this profile.
+                  No enrichment data yet.
+                  {!isViewer && " Run Deep-dive research to populate this profile."}
                 </p>
               )}
             </Section>
@@ -922,6 +925,7 @@ export default function VisitorDetailPage() {
               </div>
             </Section>
           )}
+          <EarlierDetails siteId={siteId} visitor={visitor} onChanged={setVisitor} />
 
           {hasDeepResearch && (
             <Section
@@ -1150,7 +1154,7 @@ export default function VisitorDetailPage() {
                     No verified profiles found for this person.
                   </p>
                 )}
-                {!resolution && !resolveResult && (
+                {!isViewer && !resolution && !resolveResult && (
                   <p className="text-xs italic text-muted-foreground">
                     Run <span className="font-medium">Deep-dive research</span> to find verified
                     social profiles.

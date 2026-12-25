@@ -29,6 +29,9 @@ from apps.api.config import settings
 from apps.api.services import maigret_engine, paid_osint
 from apps.api.services.enricher import Enricher
 from apps.api.services.osint_scanner import OsintAccount, _dedupe, run_osint_scan
+from apps.api.services.osint_scanner import _cache_key as osint_cache_key
+from apps.api.services.person_caches import forget_if_erased
+from apps.api.services.person_change import still_current
 from apps.api.services.usage_logger import log_api_call
 from apps.api.services.social_rules import (
     derive_username_candidates,
@@ -210,6 +213,7 @@ async def resolve_social(db, *, visitor, identified, profile, run_gemini: bool =
     """Run the full pipeline for one visitor. Persists results. Never raises."""
     email = (identified.email if identified else None) or ""
     email = email.strip()
+    full_name = identified.full_name if identified else None
     if not email:
         return {"status": "not_identified", "profiles": 0, "paid_used": False,
                 "stages": [], "message": "Visitor has no email to resolve."}
@@ -274,7 +278,6 @@ async def resolve_social(db, *, visitor, identified, profile, run_gemini: bool =
     # the EMAIL is registered on (used to verify identity / narrow).
     pdl_accounts = _pdl_accounts(profile)
     registered_sites = _registered_sites(osint_blob)
-    full_name = identified.full_name if identified else None
 
     # Unified set = PDL handles + OSINT profile-kind hits + Maigret + rule-base.
     profile_accounts = (
@@ -355,6 +358,19 @@ async def resolve_social(db, *, visitor, identified, profile, run_gemini: bool =
             + (" · paid lookup used" if paid_info["used"] else "")
         ),
     }
+    # Erased or identified as somebody else during the lookups.
+    if not await still_current(db, visitor.site_id, visitor.visitor_id, email, full_name):
+        await db.commit()
+        await forget_if_erased(
+            db,
+            visitor.site_id,
+            visitor.visitor_id,
+            osint_cache_key(email),
+            paid_osint._cache_key(email),
+        )
+        return {"status": "not_identified", "profiles": 0, "paid_used": paid_info["used"],
+                "stages": stages, "message": "This visitor changed during the lookup."}
+
     merged = dict(profile.social_context or {})
     merged["osint_scan"] = osint_blob
     merged["social_resolution"] = blob

@@ -15,6 +15,7 @@ _DEFAULT_PRICES: dict[str, float] = {
     "pdl": 0.28,              # People Data Labs person/email enrich — Pro Tier 1 list price
                               # $0.28/credit ($98/mo for 350 credits, 1 credit per successful call;
                               # peopledatalabs.com/pricing/person + support.peopledatalabs.com "Pricing & credits")
+    "pdl_company": 0.10,     # PDL company enrich, 1 credit per match. Price not confirmed.
     "pdl_ip": 0.01,          # PDL IP-enrich
     "rb2b": 0.09,
     "leadpipe": 0.0,         # free trial
