@@ -137,9 +137,10 @@ lists every flag, and says why each one that stays off does so.
 | Writes to other systems on its own | `LEADPIPE_PIXEL_AUTOPROVISION` (creates pixels at the vendor, uses quota). `AD_AUDIENCES` writes only when a user pushes |
 | Reads other systems on its own | `AD_INSIGHTS`: ad results from connected Meta and Google accounts, daily 04:30 UTC |
 | Spends credits or quota | `ENRICH_CAPTURED_EMAIL_PDL`, `ENGAGE_OUTCOME_CAPTURE`, `SITE_ANALYSIS`, `GTM_PLAN` (daily cap), `CAMPAIGN_PLANNER_TOOLS`, `ENABLE_CONTENT_READER`, `ENABLE_GITHUB_READER` |
-| Changes campaigns | `COMPANY_EXCLUSION` (skips companies the owner listed), `EMAIL_VERIFICATION` (skips addresses known to be invalid), `SIGNAL_CREATIVE` and `CTA_TYPES` (how the AI plans messages and links) |
+| Changes campaigns | `COMPANY_EXCLUSION` (skips companies the owner listed), `SIGNAL_CREATIVE` and `CTA_TYPES` (how the AI plans messages and links) |
 | Shows on the visitor page | `REACH_OUT_REASONS`: why to contact someone now. The same reasons go into AI drafts |
 | Stays off: provider licence not settled | `ENRICHMENT_EXTENDED_FIELDS`, `COMPANY_FACTS_LOOKUP`, `PROVIDER_PHONE`, `EMAIL_VERIFY_PROVIDER` |
+| Stays off: turn on by hand | `EMAIL_VERIFICATION`: checks people's addresses with DNS and makes campaigns skip those that cannot work. Paid Hunter checks also need `EMAIL_VERIFY_PROVIDER` and `EMAIL_VERIFY_DAILY_CAP` above 0 |
 | Shows on customers' websites | `ONSITE_GREETING`: greets the visitor's company, only on sites whose owner turned it on. Shows nothing until the `IP_ORG_*` tables are loaded |
 | Can mislabel real data | `FINGERPRINT_V2_FALLBACK`, `CADENCE_BOT_FLAG`, `WS2_CLASSIFIER` |
 | Needs data first | `IP_ORG_*`: the tables are empty until the first load. `ENGAGE_OUTCOME_LEARNING` and `ENGAGE_BENCHMARK`: no effect while `ENGAGE_MEMORY` is off |

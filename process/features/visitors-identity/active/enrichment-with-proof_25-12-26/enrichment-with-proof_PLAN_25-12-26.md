@@ -276,7 +276,7 @@ All added in Phase 1 to `apps/api/config.py`, `infra/cloudflare/beam-api/config/
 | `enrichment_extended_fields_enabled` (headline, company facts) | False | off: provider fields and licence unconfirmed |
 | `company_facts_lookup_enabled` | False | off: extra provider spend |
 | `provider_phone_enabled` | False | off: licence and privacy review |
-| `email_verification_enabled` (free checks, send gate) | False | all |
+| `email_verification_enabled` (free checks, send gate) | False | off: makes campaigns skip addresses, so an operator turns it on |
 | `email_verify_provider_enabled` (Hunter) | False | off: provider spend, fields unconfirmed |
 | `reach_out_reasons_enabled` | False | all |
 | `company_facts_lookup_daily_cap` | 20 | variable |
@@ -349,7 +349,7 @@ reach_out_reasons: [{ code, label, evidence: [{ kind, value, source, observed_at
 |---|---|---|---|
 | 1 Foundation | Evidence stored, waterfall resilient, erasure complete | none | 🧪 TESTING |
 | 2 Provider fields | Headline, facts, phone | 1 | 🧪 TESTING |
-| 3 Email verification | Statuses and send gate | 1 | ⏳ PLANNED |
+| 3 Email verification | Statuses and send gate | 1 | 🧪 TESTING |
 | 4 Reach-out reasons | Reasons and drafting | 1 | ⏳ PLANNED |
 | 5 API and dashboard | Visible to the owner | 2, 3, 4 | ⏳ PLANNED |
 | 6 Measurement CLI | Honest scoring | 1 | ⏳ PLANNED |
@@ -565,10 +565,10 @@ These do not block code. They block turning flags on.
 ## Resume and Execution Handoff
 
 1. **Plan path:** `process/features/visitors-identity/active/enrichment-with-proof_25-12-26/enrichment-with-proof_PLAN_25-12-26.md`
-2. **Last completed step:** 27 (Phases 1A, 1B and 2). See Deviations.
+2. **Last completed step:** 35 (Phases 1A, 1B, 2 and 3). See Deviations.
 3. **Validate-contract status:** written 25-12-26, below.
 4. **Context loaded:** `process/context/all-context.md`, `process/context/tests/all-tests.md`, orchestration protocol, visitors-identity feature files, outbound-prospecting provider research.
-5. **Next step:** EXECUTE Phase 3, then 4 and 6, then 5. Do not hand one worker all seven phases.
+5. **Next step:** EXECUTE Phases 4 and 6, then 5. Do not hand one worker all seven phases.
 
 ## Deviations
 
@@ -582,6 +582,12 @@ These do not block code. They block turning flags on.
 | Step 23 | Apollo phone numbers are never read | They need a paid reveal, and the same list can hold a switchboard number |
 | Step 23 | The demo gets no extended field or phone, not even encrypted | It has no visitor to store them for |
 | Step 25 | The daily cap lives in `services/daily_cap.py` | The Apollo outage cap and Phase 3 need the same thing |
+| Step 28 | Hunter's pages could not be opened. Fields come from the excerpts in the table above | The provider flag stays off until one live answer is checked |
+| Step 30 | `unknown` does replace an `invalid` with reason `no_mx_record` once the domain accepts mail again | Otherwise a domain with a brief outage of its records stays blocked for 90 days unless Hunter is on |
+| Step 30 | A sweep stops after three provider failures in a row. The rest wait for the next sweep | An outage would hold the job for up to an hour and mark the whole batch unknown for 7 days |
+| Step 30 | Unconfirmed person-graph guesses are not checked unless `candidate_outreach_enabled` is on. Any suppression scope skips the person | The send loop holds them back too, so a check would only spend credits and share an address |
+| Step 32 | A new cold-outbound audience also leaves out blocked addresses (`cold_outreach.eligible_contact_ids`) | The count shown to the owner would otherwise include people who cannot be emailed |
+| Flags | `email_verification_enabled` is off in both Cloudflare profiles, not `all` | Instruction at EXECUTE |
 | Extra | Three demo log lines now record the error type, not its text | PDL's request URL contains the address |
 
 ## Validate Contract
