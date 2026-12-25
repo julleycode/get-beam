@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import settings
+from apps.api.definitions.predicates import identified_filter
 from apps.api.models.database import async_session
 from apps.api.models.email_verification import EmailVerification
 from apps.api.models.site import Site
@@ -238,7 +239,7 @@ def _due():
         conditions.append(
             or_(
                 ident.resolution_provider.not_in(GRAPH_CANDIDATE_PROVIDERS),
-                Visitor.identity_status == "identified",
+                identified_filter(),
             )
         )
     return conditions

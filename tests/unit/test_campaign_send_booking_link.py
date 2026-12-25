@@ -43,6 +43,8 @@ def _emailable_iv():
 async def _run_send(monkeypatch, *, booking_url: str | None) -> dict:
     """Drive one full send; return the captured outbound kwargs + summary."""
     monkeypatch.setattr(link_decorator.settings, "encryption_key", _TEST_KEY)
+    # These fakes script each query in order; the address check adds one.
+    monkeypatch.setattr(campaign_sender.settings, "email_verification_enabled", False)
 
     captured: dict = {}
     sendgrid_instance = MagicMock()
