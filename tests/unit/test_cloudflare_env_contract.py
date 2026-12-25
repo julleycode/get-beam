@@ -135,9 +135,9 @@ def test_redirect_uris_and_hosts_match_the_paths_in_config():
     redirects = {n.upper(): f.default for n, f in Settings.model_fields.items()
                  if n.endswith("_redirect_uri")}
     assert redirects
-    # No default in config.py: the API checks it is set when Slack is on.
-    assert redirects.pop("SLACK_REDIRECT_URI") == ""
-    assert variables["SLACK_REDIRECT_URI"] == "https://api.getbeam.fyi/api/v1/slack/callback"
+    # Slack has no default to compare with: a blank value means "not configured".
+    assert redirects["SLACK_REDIRECT_URI"] == ""
+    redirects["SLACK_REDIRECT_URI"] = "/api/v1/slack/callback"
     for name, default in redirects.items():
         assert variables[name] == "https://api.getbeam.fyi" + urlsplit(default).path
     assert variables["API_BASE_URL"] == "https://api.getbeam.fyi"

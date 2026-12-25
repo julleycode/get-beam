@@ -8,6 +8,8 @@ The public /demo/founders endpoint merges two sources:
 
 import pytest
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.mark.asyncio
 async def test_founders_wall_merges_waitlist_and_accounts(test_client, test_db):

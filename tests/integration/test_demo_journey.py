@@ -13,6 +13,8 @@ import pytest
 from apps.api.models.event import Event
 from apps.api.models.visitor import Visitor
 
+pytestmark = pytest.mark.integration
+
 FP = "fp2_abc123def456"
 
 

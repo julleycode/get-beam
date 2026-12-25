@@ -1,7 +1,8 @@
 /**
  * Default of every plain setting in apps/api/config.py, by environment name.
  * Understands the literals that file uses: strings (also several joined in
- * parentheses), numbers, one-line lists, True, False and None. Everything else is left out.
+ * parentheses), numbers, True, False, None and one-line
+ * lists of strings (as the JSON pydantic reads). Everything else is left out.
  * tests/unit/test_cloudflare_env_contract.py checks this against pydantic.
  */
 export function readDefaults(source) {
@@ -18,7 +19,7 @@ function readLiteral(literal) {
   if (literal.startsWith("(") || literal.startsWith('"')) {
     return [...literal.matchAll(/"([^"\n]*)"/g)].map(([, part]) => part).join("");
   }
-  if (literal.startsWith("[")) return literal;
+  if (literal.startsWith("[")) return JSON.stringify(JSON.parse(literal));
   if (literal === "True") return "true";
   if (literal === "False") return "false";
   if (literal === "None") return "";
