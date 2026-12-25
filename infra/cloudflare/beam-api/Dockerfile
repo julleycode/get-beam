@@ -17,8 +17,9 @@ ARG INSTALL_CHROMIUM=1
 WORKDIR /app
 
 COPY --from=redis /usr/local/bin/redis-server /usr/local/bin/redis-cli /usr/local/bin/
-ADD --chmod=755 --checksum=sha256:c5b0666b4cb676901f90dfcb37106783c5fe2077b04590973b885950611b30ee \
-    https://github.com/krallin/tini/releases/download/v0.19.0/tini-static-amd64 /usr/local/bin/tini
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tini \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
@@ -35,4 +36,4 @@ ENV PYTHONPATH=/app PYTHONUNBUFFERED=1
 EXPOSE 8000
 
 # tini reaps Redis and forwards SIGTERM to uvicorn (the entrypoint execs it).
-ENTRYPOINT ["/usr/local/bin/tini", "--", "/usr/local/bin/beam-entrypoint"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/beam-entrypoint"]

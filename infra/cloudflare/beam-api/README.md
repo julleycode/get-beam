@@ -121,7 +121,10 @@ scripts/smoke.sh https://api.getbeam.fyi
 The domain is not in `wrangler.jsonc`, so check it is still attached after the
 next deploy. Once it is, set `workers_dev` to `false` and deploy again.
 
-**9. Turn on all flags.** Read the next table first. Then set `FLAG_PROFILE` to
+**9. Move the website.** Only now: it needs the API for the blog. Follow
+[`apps/web/CLOUDFLARE.md`](../../../apps/web/CLOUDFLARE.md).
+
+**10. Turn on all flags.** Read the next table first. Then set `FLAG_PROFILE` to
 `all` in `wrangler.jsonc` and deploy.
 
 ## What `FLAG_PROFILE=all` does

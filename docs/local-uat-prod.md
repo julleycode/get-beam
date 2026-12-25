@@ -19,8 +19,8 @@ Knowledge graph (AST): `apps/graphify-out/graph.html` + `GRAPH_REPORT.md`.
 
 | Piece | Reality |
 |-------|---------|
-| API deploy | Railway via root `Dockerfile` + `railway.json` (alembic then uvicorn) |
-| Web | Vercel implied (`@vercel/analytics`, no `vercel.json`) |
+| API deploy | Moving to Cloudflare: `infra/cloudflare/beam-api/README.md`. Railway has nothing running |
+| Web | Vercel until the switch, then Cloudflare: `apps/web/CLOUDFLARE.md` |
 | Pixel CDN | Cloudflare Worker `apps/pixel/wrangler.toml` → `pixel.getbeam.fyi` |
 | CI | `.github/workflows/test.yml` on PR + push `main` (unit / integration / e2e) |
 | Branch `UAT` | **`origin/UAT` exists** from `main` — intended for UAT deploy target |

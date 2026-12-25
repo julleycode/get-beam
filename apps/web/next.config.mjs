@@ -5,11 +5,6 @@ const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  experimental: {
-    missingSuspenseWithCSRBailout: false,
-    // Next.js 14 does not load instrumentation.ts unless this is on.
-    instrumentationHook: true,
-  },
   // Canonical host is https://getbeam.fyi (non-www), matching robots.txt Host and
   // the homepage canonical. These run at the edge, including for static files the
   // middleware matcher skips. Permanent = 308. Preview hosts are left alone.

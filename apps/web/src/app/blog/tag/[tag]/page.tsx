@@ -13,14 +13,14 @@ import { PostList } from "@/components/blog/post-list";
 // See blog/page.tsx. The tag's post list is still cached on the fetch.
 export const dynamic = "force-dynamic";
 
-type Params = { params: { tag: string } };
+type Params = { params: Promise<{ tag: string }> };
 
 function decodeTag(raw: string): string {
   return decodeURIComponent(raw);
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const tag = decodeTag(params.tag);
+  const tag = decodeTag((await params).tag);
   const title = `Posts tagged “${tag}”`;
   const description = `Beam blog articles about ${tag}: visitor identification, retargeting, and turning anonymous traffic into pipeline.`;
   const canonical = `${SITE_URL}/blog/tag/${encodeURIComponent(tag)}`;
@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function BlogTagPage({ params }: Params) {
-  const tag = decodeTag(params.tag);
+  const tag = decodeTag((await params).tag);
   const posts = await fetchAllPublishedPosts(tag, {
     revalidate: REVALIDATE_SECONDS,
   });
