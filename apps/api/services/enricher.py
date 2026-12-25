@@ -401,7 +401,8 @@ class Enricher:
         if not person_data:
             # "failed" is final, so it needs a real answer from every provider we
             # have. With none configured, or one of them down, try again later.
-            if missed and not unavailable:
+            # Somebody already enriched keeps what is known about them.
+            if missed and not unavailable and visitor.enrichment_status != "enriched":
                 visitor.enrichment_status = "failed"
                 await self.db.commit()
             return None
@@ -478,7 +479,9 @@ class Enricher:
         completeness = self._profile_completeness(profile)
         profile.enrichment_completeness = completeness
         if retry_later:
-            visitor.enrichment_status = "partial"
+            # An outage says nothing about somebody who is already enriched.
+            if visitor.enrichment_status != "enriched":
+                visitor.enrichment_status = "partial"
         else:
             visitor.enrichment_status = "enriched" if completeness >= 0.3 else "partial"
         await self.db.commit()
