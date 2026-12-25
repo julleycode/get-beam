@@ -14,7 +14,6 @@ import pytest
 
 import apps.api.main  # noqa: F401  registers ORM mappers
 from apps.api.config import settings
-from apps.api.services import daily_cap
 from apps.api.services import enricher as mod
 from apps.api.services.enricher import Enricher, _domain_enrichment
 
@@ -35,13 +34,6 @@ class FakeRedis:
 
     async def set(self, key, value, ex=None):
         self.data[key] = value
-
-    async def incr(self, key):
-        self.data[key] = str(int(self.data.get(key, 0)) + 1)
-        return int(self.data[key])
-
-    async def expire(self, key, ttl):
-        return True
 
 
 class BrokenRedis:
@@ -101,7 +93,6 @@ def _env(monkeypatch):
 def redis(monkeypatch):
     fake = FakeRedis()
     monkeypatch.setattr(mod, "get_redis", lambda: fake)
-    monkeypatch.setattr(daily_cap, "get_redis", lambda: fake)
     return fake
 
 
@@ -220,13 +211,9 @@ async def test_domain_only_during_an_outage_is_partial(monkeypatch, redis):
 # ── the outage spending cap ──
 
 
-def _cap_used(redis) -> int:
-    return sum(int(v) for k, v in redis.data.items() if "outage" in k)
-
-
-async def test_an_ordinary_pdl_miss_uses_no_outage_budget(monkeypatch, redis):
+async def test_an_ordinary_pdl_miss_uses_no_outage_budget(monkeypatch, redis, claims):
     await _run(monkeypatch, apollo=(200, APOLLO_HIT))
-    assert _cap_used(redis) == 0
+    assert not claims.used
 
 
 @pytest.mark.parametrize("cap,calls", [(0, 0), (2, 2)])
@@ -242,20 +229,29 @@ async def test_outage_spending_stops_at_the_cap(monkeypatch, redis, cap, calls):
     assert run.visitor.enrichment_status == "pending"
 
 
-async def test_a_cached_apollo_answer_uses_no_outage_budget(monkeypatch, redis):
+async def test_a_cached_apollo_answer_uses_no_outage_budget(monkeypatch, redis, claims):
     await _run(monkeypatch, apollo=(200, APOLLO_HIT))
     redis.data = {k: v for k, v in redis.data.items() if "apollo" in k}  # PDL not cached
     run = await _run(monkeypatch, pdl=(402, {}), apollo=(200, APOLLO_HIT))
     assert _saved(run)["job_title"] == "Founder"
     assert run.provider.count("apollo") == 0
-    assert _cap_used(redis) == 0
+    assert not claims.used
 
 
-async def test_no_paid_call_during_an_outage_when_redis_is_down(monkeypatch):
-    monkeypatch.setattr(mod, "get_redis", lambda: BrokenRedis())
+async def test_no_paid_call_during_an_outage_when_the_cap_cannot_be_read(
+    monkeypatch, redis, claims
+):
+    claims.down = True
     run = await _run(monkeypatch, pdl=(402, {}), apollo=(200, APOLLO_HIT))
     assert run.provider.count("apollo") == 0
     assert run.visitor.enrichment_status == "partial"  # the domain still helped
+
+
+async def test_a_lost_redis_does_not_reset_the_cap(monkeypatch, claims):
+    monkeypatch.setattr(mod, "get_redis", lambda: BrokenRedis())
+    monkeypatch.setattr(settings, "apollo_outage_daily_cap", 1)
+    runs = [await _run(monkeypatch, pdl=(402, {}), apollo=(200, APOLLO_HIT)) for _ in range(3)]
+    assert [run.provider.count("apollo") for run in runs] == [1, 0, 0]
 
 
 async def test_job_change_check_still_gets_none_from_a_failing_apollo(monkeypatch, redis):

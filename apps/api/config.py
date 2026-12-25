@@ -1584,7 +1584,8 @@ class Settings(BaseSettings):
     email_verification_enabled: bool = False     # free checks and the campaign send gate
     email_verify_provider_enabled: bool = False  # adds a paid Hunter check
     reach_out_reasons_enabled: bool = False
-    # Calls per day across all sites, counted in Redis. If Redis is down, no call is made.
+    # Calls per day (UTC) across all sites, counted in the database so that a restart does
+    # not start them over. If they cannot be counted, no call is made.
     company_facts_lookup_daily_cap: int = 20
     email_verify_daily_cap: int = 0              # 0: pick a number before spending anything
     apollo_outage_daily_cap: int = 25            # Apollo calls made while PDL is unavailable

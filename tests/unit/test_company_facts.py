@@ -10,7 +10,6 @@ import pytest
 import apps.api.main  # noqa: F401  registers ORM mappers
 from apps.api.config import settings
 from apps.api.services import company_facts as cf
-from apps.api.services import daily_cap
 from apps.api.services.enrichment_evidence import Recorded
 from apps.api.services.identity_providers import pdl
 
@@ -52,7 +51,6 @@ def world(monkeypatch):
     }.items():
         monkeypatch.setattr(settings, name, value)
     monkeypatch.setattr(cf, "get_redis", lambda: w.redis)
-    monkeypatch.setattr(daily_cap, "get_redis", lambda: w.redis)
 
     async def existing(*a, **kw):
         return w.existing
@@ -126,7 +124,7 @@ async def test_second_visitor_of_one_owner_is_free(world):
     await world.run()
     assert len(world.calls) == 1 and len(world.stored) == 2
     assert world.stored[0]["fetched_at"] == world.stored[1]["fetched_at"]
-    (key,) = [k for k in world.redis.data if "company_facts:" in k and "daily_cap" not in k]
+    (key,) = [k for k in world.redis.data if "company_facts:" in k]
     assert world.redis.ttl[key] == 30 * 86400
 
 
@@ -151,12 +149,8 @@ async def test_spending_stops_at_the_cap(world, monkeypatch):
     assert len(world.calls) == 2
 
 
-async def test_no_redis_means_no_spending(world, monkeypatch):
-    def down():
-        raise ConnectionError
-
-    monkeypatch.setattr(cf, "get_redis", down)
-    monkeypatch.setattr(daily_cap, "get_redis", down)
+async def test_no_readable_cap_means_no_spending(world, claims):
+    claims.down = True
     await world.run()
     assert world.calls == []
 

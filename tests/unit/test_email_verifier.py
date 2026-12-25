@@ -13,7 +13,6 @@ from structlog.testing import capture_logs
 
 import apps.api.main  # noqa: F401  registers ORM mappers
 from apps.api.config import settings
-from apps.api.services import daily_cap
 from apps.api.services import email_verifier as ev
 from apps.api.services import email_verify_providers as providers
 
@@ -21,22 +20,10 @@ EMAIL = "ada@acme.example"
 KEY = "secret-hunter-key"
 
 
-class FakeRedis:
-    def __init__(self):
-        self.used = 0
-
-    async def incr(self, key):
-        self.used += 1
-        return self.used
-
-    async def expire(self, key, ttl):
-        return True
-
-
 @pytest.fixture
-def world(monkeypatch):
+def world(monkeypatch, claims):
     w = SimpleNamespace(
-        redis=FakeRedis(), dns={"MX": ["mx.acme.example."]}, answers=[], requests=[], lookups=[]
+        claims=claims.used, dns={"MX": ["mx.acme.example."]}, answers=[], requests=[], lookups=[]
     )
     for name, value in {
         "email_verification_enabled": True,
@@ -46,7 +33,6 @@ def world(monkeypatch):
         "mock_external_apis": False,
     }.items():
         monkeypatch.setattr(settings, name, value)
-    monkeypatch.setattr(daily_cap, "get_redis", lambda: w.redis)
 
     async def no_wait(_seconds):
         return None
@@ -204,7 +190,7 @@ async def test_provider_trouble_is_unknown(world, answers, reason, sent):
     check = await ev.verify_address(EMAIL)
     assert (check.status, check.reason) == ("unknown", reason)
     assert len(world.requests) == sent
-    assert world.redis.used == sent, "every request sent counts, 202 and retries included"
+    assert world.claims.total() == sent, "every request sent counts, 202 and retries included"
 
 
 async def test_a_passing_glitch_is_retried(world):
@@ -233,11 +219,11 @@ async def test_without_provider_or_key_nothing_is_asked(world, monkeypatch, name
     monkeypatch.setattr(settings, name, value)
     check = await ev.verify_address(EMAIL)
     assert (check.status, check.reason) == ("unknown", "basic_checks_only")
-    assert not world.requests and world.redis.used == 0
+    assert not world.requests and not world.claims
 
 
-async def test_redis_down_spends_nothing(world, monkeypatch):
-    monkeypatch.setattr(daily_cap, "get_redis", lambda: (_ for _ in ()).throw(ConnectionError()))
+async def test_no_readable_cap_spends_nothing(world, claims):
+    claims.down = True
     assert (await ev.verify_address(EMAIL)).reason == "basic_checks_only"
     assert not world.requests
 
@@ -291,5 +277,5 @@ async def test_mock_mode_needs_no_key_network_or_cap(world, monkeypatch):
     monkeypatch.setattr(settings, "email_verify_daily_cap", 0)
     check = await ev.verify_address(EMAIL)
     assert (check.status, check.provider) == ("valid", "hunter")
-    assert not world.requests and not world.lookups and world.redis.used == 0
+    assert not world.requests and not world.lookups and not world.claims
     assert await ev.resolver_works() is True
