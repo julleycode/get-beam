@@ -145,11 +145,15 @@ Rank: `manual` > `pdl` > `apollo` > `tinyfish` > `email_domain` > `unrecorded`.
 
 Manual identify, reject-then-resolve and `_save_identified` can all replace a visitor's email. Without a guard, the old person's `pdl` row would outrank the new person's `apollo` answer.
 
-- `record` compares `subject_bidx` with the current address. On a mismatch it deletes the old provider rows and clears the evidence-tracked profile columns before applying the new values. `manual` rows go too: they were typed about the old person.
-- Where an identity is overwritten (manual identify, `_save_identified`, a merge), `person_change.settle_identity_change` decides first. The same person means the same address, the same first and last name, or, when one side has no name, an address that spells it. Anything less certain is somebody else: every person column and all evidence is cleared. For the same person the evidence moves to the new address.
-- A profile from before evidence existed does not say whose it is. Once the providers have answered, it is kept only when the employer, a link or the name ties it to the current person.
-- The person is checked again, under the lock, before anything a slow lookup found is saved.
-- `load_evidence` hides mismatched provider rows, for the page and the subject export alike. For a merged visitor, the current address is the one on `canonical_visitor_id`.
+An identity is an address plus a name. Nothing guesses whether two identities are one human being: names and addresses cannot show that, and each such guess either showed somebody else's details or destroyed the right ones.
+
+- The identity changes when the address changes, or when a write on the same address replaces one non-empty name with another. Only Unicode form, case and spacing are evened out (`identity_rule.py`). Learning a missing name or address is no change, and neither is any provider answer.
+- While the identity stays the same, nothing is cleared, whatever providers answer.
+- On a change, `person_change.settle_identity_change` moves everything about the previous identity into one encrypted `previous_identities` row: profile columns, evidence, identity details, email check, job changes, segment memberships and pending drafts. Live tables only describe today's identity, so no reader has to check. If that write fails, the identity does not change either.
+- When an identity returns, its values are current again. What is live stays; a better source is shown first; a value that could not be made live stays in history.
+- Members see "Earlier details" and can say "Same person, keep these". Viewers get null.
+- The identity is checked again, under the lock, before anything a slow lookup found is saved. Cached provider answers are keyed by address and name.
+- Erasing a visitor, a site or an address covers history, and the subject export includes it. Retention is that of the profile: kept until one of those deletes it.
 
 ### Concurrency and erasure
 
@@ -609,6 +613,17 @@ These do not block code. They block turning flags on.
 | Review | Erasure and site delete also clear TinyFish, Twitter and OSINT cache entries, and a lookup that ends after them clears its own | They held personal data for up to 30 days. Clearing also makes other customers of a shared entry look it up again |
 | Review | `email_domain` never counts as a disagreeing source | A guess from an address is not a second opinion |
 | Extra | Three demo log lines now record the error type, not its text | PDL's request URL contains the address |
+
+| Second review | Guessing whether two identities are one person is gone, with "clear when unsure". Previous values move to `previous_identities` (added to the unreleased migration `e2b7c94d1f63`). This replaces the `manual` row above | The guess failed both ways: titles and middle names made strangers one person, and a fixed typo destroyed typed values |
+| Second review | A false alarm (Bob and Robert, a married name) moves the values to history until a member keeps them | Decided: a click is cheaper than a wrong profile or lost data |
+| Second review | An email check stays when only the name changes | It is about the address |
+| Second review | Pending drafts of a previous identity become rejected with reason `identity_changed`, and pending again when it returns. Approved, sent and failed ones are left alone | A human has already decided about those |
+| Second review | Company facts from before a job change are kept as history without a keep button | They are about the former employer |
+| Second review | An identity changed before this release, on a profile without evidence, is not noticed and nothing is cleared | Nothing stored says whose the values are |
+| Second review | Provider cache keys include the name. A renamed identity costs one more lookup | The next person behind a shared inbox got the previous person's answer |
+| Second review | Daily caps count in Redis and are rebuilt from `api_usage_logs` when the counter is missing. This replaces the advisory lock | Every claim waited for a second connection while holding one; five at once froze the pool |
+| Second review | An enrichment holds no connection while it waits for a provider or a claim | Same |
+| Second review | If Redis loses its counter during a claim, one call may be counted twice | Never one too many spent |
 
 ## Validate Contract
 
