@@ -10,6 +10,9 @@ from unittest.mock import AsyncMock
 
 import fakeredis.aioredis
 import pytest
+from sqlalchemy import func, select
+
+from apps.api.models.visitor import IdentifiedVisitor
 
 
 class Claims:
@@ -65,7 +68,17 @@ def _the_same_person(monkeypatch):
         visitor.canonical_visitor_id = canonical.visitor_id
 
     async def lock(db, visitor, *, email=None):
-        return (await db.execute("who has it")).scalar_one_or_none() if email else None
+        if not email:
+            return None
+        # The lookup of the real lock_people: a test's database may read the statement.
+        found = await db.execute(
+            select(IdentifiedVisitor).where(
+                IdentifiedVisitor.site_id == visitor.site_id,
+                func.lower(IdentifiedVisitor.email) == email,
+                IdentifiedVisitor.visitor_id != visitor.visitor_id,
+            )
+        )
+        return found.scalar_one_or_none()
 
     monkeypatch.setattr("apps.api.services.identity_resolver.join_visitor", join)
     monkeypatch.setattr("apps.api.services.identity_resolver.lock_people", lock)
