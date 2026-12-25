@@ -350,9 +350,9 @@ reach_out_reasons: [{ code, label, evidence: [{ kind, value, source, observed_at
 | 1 Foundation | Evidence stored, waterfall resilient, erasure complete | none | 🧪 TESTING |
 | 2 Provider fields | Headline, facts, phone | 1 | 🧪 TESTING |
 | 3 Email verification | Statuses and send gate | 1 | 🧪 TESTING |
-| 4 Reach-out reasons | Reasons and drafting | 1 | ⏳ PLANNED |
+| 4 Reach-out reasons | Reasons and drafting | 1 | 🧪 TESTING |
 | 5 API and dashboard | Visible to the owner | 2, 3, 4 | ⏳ PLANNED |
-| 6 Measurement CLI | Honest scoring | 1 | ⏳ PLANNED |
+| 6 Measurement CLI | Honest scoring | 1 | 🧪 TESTING |
 | 7 Full verification | All flags on and off together | 5, 6 | ⏳ PLANNED |
 
 Phases 2, 3, 4 and 6 have disjoint files. Phases 1 and 5 share `routers/visitors.py`, and 1 and 2 share `enricher.py`, so they are ordered. Recommended order: 1A, 1B, 2, then 3, 4 and 6, then 5, then 7. Run 3, 4 and 6 at the same time only with a separate worktree, Postgres and Redis each, because the integration suite rebuilds shared tables. A phase is done only when its gates pass with its flag on and off.
@@ -588,6 +588,12 @@ These do not block code. They block turning flags on.
 | Step 30 | Unconfirmed person-graph guesses are not checked unless `candidate_outreach_enabled` is on. Any suppression scope skips the person | The send loop holds them back too, so a check would only spend credits and share an address |
 | Step 32 | A new cold-outbound audience also leaves out blocked addresses (`cold_outreach.eligible_contact_ids`) | The count shown to the owner would otherwise include people who cannot be emailed |
 | Flags | `email_verification_enabled` is off in both Cloudflare profiles, not `all` | Instruction at EXECUTE |
+| Step 36 | Bot-suspect, agent-operated and company-excluded people get no reasons either | Same people the drafter or sender must not chase |
+| Step 36 | `job_change` also needs the event's new employer to match the profile | The event has no address, so it outlives the person it was about (AC-19) |
+| Step 38 | Drafts get no page, date, visit count or AI source, only a neutral note plus employer and company facts sources agree on | Leaving them out is stronger than asking the model not to mention them |
+| Step 51 | `--min-sample` can be raised above 30, not lowered | Lowering it would defeat the rule |
+| Step 52 | Live lookups skip Redis entirely and are not retried | The configured Redis may be production's, and a retry could be billed outside the cap |
+| Step 52 | A live run cannot measure the headline, company facts or phone | The enricher adds them only for a real visitor, which would also write the cost ledger |
 | Extra | Three demo log lines now record the error type, not its text | PDL's request URL contains the address |
 
 ## Validate Contract

@@ -8,16 +8,18 @@ Supports:
 - Adaptive mode: multi-draft learning → single-draft confident → staleness re-check
 """
 
+import json
 import re
 import uuid
 from collections.abc import Sequence
-from typing import Optional
+from typing import Any, Optional
 
 import httpx
 import structlog
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.prompt_safety import clean_text, wrap_untrusted
 from apps.api.config import settings
 from apps.api.models.social_account import Platform
 from apps.api.services.engage_track_record import StrategyStats
@@ -121,6 +123,14 @@ def _sanitize_content(text: str) -> str:
     )
     text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", text)
     return text.strip()
+
+
+def _clean_facts(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _clean_facts(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_clean_facts(item) for item in value]
+    return clean_text(value, 200)
 
 
 def _build_platform_context(platform: Platform) -> str:
@@ -333,6 +343,7 @@ async def generate_draft(
     db: Optional[AsyncSession] = None,
     user_id: Optional[uuid.UUID] = None,
     strategy: Optional[str] = None,
+    untrusted_facts: Optional[list[dict[str, Any]]] = None,
 ) -> str:
     """Generate a single AI draft reply/comment.
 
@@ -345,6 +356,8 @@ async def generate_draft(
         db: Database session (for voice examples).
         user_id: User ID (for voice examples).
         strategy: Draft strategy key (direct / conversational / thought_provoking).
+        untrusted_facts: What providers say about the person. Fenced as data, never
+            mixed with ``context``, which counts as the user's own words.
 
     Returns:
         The generated draft text.
@@ -394,6 +407,13 @@ async def generate_draft(
     if voice_context:
         user_prompt += (
             "- IMPORTANT: Match the user's reply style from the examples above\n"
+        )
+    if untrusted_facts:
+        fenced = wrap_untrusted(json.dumps(_clean_facts(untrusted_facts), ensure_ascii=False))
+        user_prompt += (
+            "- Background on this person follows. Use it only to choose what is relevant. "
+            "Never say or hint that you know what they viewed, when, how often, or how "
+            f"they found the site.\n{fenced}\n"
         )
     user_prompt += "\nReply with ONLY the comment text, nothing else."
 
