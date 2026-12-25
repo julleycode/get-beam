@@ -14,6 +14,7 @@ import pytest
 
 import apps.api.main  # noqa: F401  registers ORM mappers
 from apps.api.config import settings
+from apps.api.services import daily_cap
 from apps.api.services import enricher as mod
 from apps.api.services.enricher import Enricher, _domain_enrichment
 
@@ -100,6 +101,7 @@ def _env(monkeypatch):
 def redis(monkeypatch):
     fake = FakeRedis()
     monkeypatch.setattr(mod, "get_redis", lambda: fake)
+    monkeypatch.setattr(daily_cap, "get_redis", lambda: fake)
     return fake
 
 

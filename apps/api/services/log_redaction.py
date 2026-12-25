@@ -51,6 +51,8 @@ _SENSITIVE_KEY_PARTS: tuple[str, ...] = (
     "ssn",
     "card_number",
     "cvv",
+    # Not a credential, but a sampled visitor page can carry a person's number.
+    "phone",
 )
 
 # Deliberately loose: this runs over already-captured log data, so over-matching

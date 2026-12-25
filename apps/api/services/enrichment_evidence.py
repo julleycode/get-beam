@@ -213,7 +213,7 @@ def _decode(field: str, value: Any, ciphertext: str | None) -> Any | None:
         return None
 
 
-def _keys_ready() -> bool:
+def encryption_ready() -> bool:
     """False without a working key: encrypt_pii would then store plain text."""
     global _missing_key_logged
     if (settings.pii_hmac_key or settings.encryption_key) and _get_fernet() is not None:
@@ -313,7 +313,7 @@ async def record(
     without_evidence = Recorded(
         "skipped", {f: v for f, v in cleaned.items() if f in PROFILE_FIELDS}
     )
-    if not _keys_ready():
+    if not encryption_ready():
         return without_evidence
     try:
         with db.no_autoflush:
@@ -387,6 +387,16 @@ async def _store(
         for name in [f for f in columns if "manual" not in known.get(f, {})]:
             updates[name] = None
             del columns[name]
+
+    if corroborated_change:
+        # Headcount and funding describe the employer this person has left.
+        await db.execute(
+            delete(_row).where(
+                _row.c.site_id == keys["site_id"],
+                _row.c.visitor_id == keys["visitor_id"],
+                _row.c.field.in_(COMPANY_FACT_FIELDS),
+            )
+        )
 
     held_back = (
         frozenset()

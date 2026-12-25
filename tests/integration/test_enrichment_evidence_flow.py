@@ -566,6 +566,13 @@ async def test_job_change_is_shown_and_not_undone(db, recheck):
     assert (await _profile(db)).company_name == "Initech"
 
 
+async def test_job_change_drops_facts_about_the_old_employer(db, recheck):
+    await _record(db, "pdl", {"company_name": "Acme", "company_headcount": 40})
+    assert await recheck(db) is not None
+    evidence = await ev.load_evidence(db, SITE, VID)
+    assert "company_headcount" not in evidence and "company_name" in evidence
+
+
 async def test_job_change_does_not_replace_what_the_owner_typed(db, recheck):
     await _record(db, "manual", {"company_name": "Acme"})
     assert await recheck(db) is not None

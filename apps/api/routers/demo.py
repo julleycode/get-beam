@@ -219,7 +219,7 @@ async def demo_identify(request: Request, body: IdentifyBody = IdentifyBody()) -
                     "twitter_handle": prof.get("twitter_handle"),
                 })
         except Exception as e:
-            logger.warning("demo_identify_enrich_error", error=str(e))
+            logger.warning("demo_identify_enrich_error", error_type=type(e).__name__)
 
         logger.info("demo_identify", ip=ip[:8], level="person", matched=True, provider=best_provider)
         return base
@@ -275,7 +275,7 @@ async def demo_identify(request: Request, body: IdentifyBody = IdentifyBody()) -
                     "twitter_handle": prof.get("twitter_handle"),
                 })
         except Exception as e:
-            logger.warning("demo_identify_enrich_error", error=str(e))
+            logger.warning("demo_identify_enrich_error", error_type=type(e).__name__)
     else:
         base.update({"matched": True, "level": "company", "company_domain": domain})
 
@@ -587,7 +587,7 @@ async def demo_identify_by_email(request: Request, body: EmailIdentifyRequest) -
                 "country": prof.get("country"),
             })
     except Exception as e:
-        logger.warning("demo_identify_by_email_error", error=str(e))
+        logger.warning("demo_identify_by_email_error", error_type=type(e).__name__)
 
     logger.info("demo_identify_by_email", matched=base["matched"])
     return base

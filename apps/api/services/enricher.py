@@ -40,10 +40,28 @@ from apps.api.models.api_key import UserApiKey
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.site import Site
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
-from apps.api.services.enrichment_evidence import lock_visitor, record
+from apps.api.services.company_facts import add_company_facts
+from apps.api.services.daily_cap import claim_daily_call
+from apps.api.services.enrichment_evidence import (
+    encryption_ready,
+    lock_visitor,
+    record,
+    visible_fields,
+)
 from apps.api.services.gemini_client import GeminiError, gemini_generate
 from apps.api.services.identity_classification import is_unconfirmed_capture
 from apps.api.services.key_vault import decrypt_key
+from apps.api.services.pii_crypto import decrypt_pii, encrypt_pii
+from apps.api.services.provider_mapping import (
+    PHONES_KEY,
+    apollo_person_extras,
+    handle_from_url,
+    number,
+    pdl_person_extras,
+    pdl_phones,
+    record_or_empty,
+    text,
+)
 from apps.api.services.redis_client import get_redis
 from apps.api.services.usage_logger import log_api_call
 
@@ -182,21 +200,44 @@ async def forget_provider_records(emails: Iterable[str], scopes: Iterable[str]) 
         logger.warning("provider_cache_clear_failed", error_type=type(exc).__name__)
 
 
-async def _claim_apollo_outage_call() -> bool:
-    """Reserve one of today's Apollo calls for a PDL outage. No Redis, no call."""
-    key = f"enrich:apollo_outage:{datetime.now(timezone.utc):%Y%m%d}"
-    try:
-        redis = get_redis()
-        used = int(await redis.incr(key))
-        if used == 1:
-            await redis.expire(key, 2 * 86400)
-        return used <= settings.apollo_outage_daily_cap
-    except Exception:
-        return False
-
-
 def _fetched_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+_MOCK_EXTRAS = {
+    "linkedin_headline": "Mock headline",
+    "company_headcount": 40,
+    "company_revenue_range": "$1M-$10M",
+}
+
+
+def _add_extras(
+    data: dict, visitor: Visitor | None, extras: dict, phones: Iterable[str] = ()
+) -> None:
+    """Add the flagged fields to a provider record, phone numbers encrypted.
+
+    Only for a site's own visitor: the public demo gets none of them.
+    """
+    if visitor is None:
+        return
+    if settings.enrichment_extended_fields_enabled:
+        data.update(extras)
+    numbers = list(phones)
+    if numbers and settings.provider_phone_enabled and encryption_ready():
+        data[PHONES_KEY] = encrypt_pii(jsonlib.dumps(numbers))
+
+
+def _storable(data: dict) -> dict:
+    """The part of a record that may be stored with today's flags. A record cached
+    while a flag was on still holds its fields after the flag is turned off."""
+    fields = visible_fields()
+    values = {name: value for name, value in data.items() if name in fields}
+    if "phone" in fields and data.get(PHONES_KEY):
+        try:
+            values["phone"] = jsonlib.loads(decrypt_pii(data[PHONES_KEY]) or "[]")[0]
+        except (ValueError, IndexError):
+            logger.warning("provider_phone_unreadable")
+    return values
 
 
 def fetched_at(data: dict) -> datetime | None:
@@ -375,6 +416,13 @@ class Enricher:
             return None
         # Release the visitor lock before the network calls below.
         await self.db.commit()
+        await add_company_facts(
+            self.db,
+            visitor,
+            email=identified.email,
+            domain=person_data.get("company_domain"),
+            cache_scope=await self.cache_scope(visitor),
+        )
 
         # ── Step 3: Cascade — Twitter (handle → bio/followers) ──
         # Runs when EITHER the official X bearer token OR the TwitterAPI.io
@@ -562,7 +610,7 @@ class Enricher:
             site_id=visitor.site_id,
             visitor_id=visitor.visitor_id,
             source=source,
-            values=data,
+            values=_storable(data),
             subject_email=email,
             fetched_at=(
                 datetime.now(timezone.utc) if source == "email_domain" else fetched_at(data)
@@ -675,6 +723,7 @@ class Enricher:
                 "seniority_level": "manager",
                 "_fetched_at": _fetched_now(),
             }
+            _add_extras(data, visitor, _MOCK_EXTRAS, ["+12025550123"])
             await self._cache_set(cache_key, data)
             return data
 
@@ -702,19 +751,19 @@ class Enricher:
                     await self._log_enrich(visitor, "pdl", "person_enrich", False)
                     raise _PDLNonTransientError("PDL response not understood")
                 data = {
-                    "full_name": p.get("full_name"),
-                    "job_title": p.get("job_title"),
-                    "company_name": p.get("job_company_name"),
-                    "company_domain": p.get("job_company_website"),
-                    "company_size": p.get("job_company_size"),
-                    "industry": p.get("industry"),
+                    "full_name": text(p.get("full_name")),
+                    "job_title": text(p.get("job_title")),
+                    "company_name": text(p.get("job_company_name")),
+                    "company_domain": text(p.get("job_company_website")),
+                    "company_size": text(p.get("job_company_size")),
+                    "industry": text(p.get("industry")),
                     "seniority_level": _most_senior_level(p.get("job_title_levels")),
-                    "linkedin_url": p.get("linkedin_url"),
-                    "twitter_handle": (p.get("twitter_url", "") or "").rstrip("/").split("/")[-1] or None,
-                    "facebook_url": p.get("facebook_url"),
-                    "github_url": p.get("github_url"),
-                    "city": p.get("location_locality"),
-                    "country": p.get("location_country"),
+                    "linkedin_url": text(p.get("linkedin_url")),
+                    "twitter_handle": handle_from_url(p.get("twitter_url")),
+                    "facebook_url": text(p.get("facebook_url")),
+                    "github_url": text(p.get("github_url")),
+                    "city": text(p.get("location_locality")),
+                    "country": text(p.get("location_country")),
                 }
                 if not any(data.values()):
                     logger.warning("pdl_enrich_unmapped_response", person_keys=sorted(p)[:25])
@@ -722,6 +771,7 @@ class Enricher:
                     raise _PDLNonTransientError("PDL response not understood")
                 data["_fetched_at"] = _fetched_now()
                 data["_likelihood"] = body.get("likelihood")
+                _add_extras(data, visitor, pdl_person_extras(p), pdl_phones(p))
                 await self._cache_set(cache_key, data)
                 await self._log_enrich(visitor, "pdl", "person_enrich", True)
                 return data
@@ -786,6 +836,7 @@ class Enricher:
                 "seniority_level": "manager",
                 "_fetched_at": _fetched_now(),
             }
+            _add_extras(data, visitor, _MOCK_EXTRAS)
             await self._cache_set(cache_key, data)
             return data
 
@@ -793,7 +844,9 @@ class Enricher:
             if strict:
                 raise ProviderUnavailable(reason)
 
-        if outage and not await _claim_apollo_outage_call():
+        if outage and not await claim_daily_call(
+            "apollo_outage", settings.apollo_outage_daily_cap
+        ):
             return unusable("Apollo outage budget spent")
 
         async with httpx.AsyncClient(timeout=10.0) as client:
@@ -836,21 +889,23 @@ class Enricher:
                 await self._log_enrich(visitor, "apollo", "person_enrich", False)
                 return None
 
-            org = person.get("organization") or {}
+            org = record_or_empty(person.get("organization"))
+            size = org.get("estimated_num_employees")
             data = {
-                "full_name": person.get("name"),
-                "job_title": person.get("title"),
-                "company_name": org.get("name"),
-                "company_domain": org.get("primary_domain") or org.get("website_url"),
-                "company_size": org.get("estimated_num_employees"),
-                "industry": org.get("industry"),
-                "seniority_level": person.get("seniority"),
-                "linkedin_url": person.get("linkedin_url"),
-                "twitter_handle": (person.get("twitter_url", "") or "").rstrip("/").split("/")[-1] or None,
-                "facebook_url": person.get("facebook_url"),
-                "github_url": person.get("github_url"),
-                "city": person.get("city"),
-                "country": person.get("country"),
+                "full_name": text(person.get("name")),
+                "job_title": text(person.get("title")),
+                "company_name": text(org.get("name")),
+                "company_domain": text(org.get("primary_domain")) or text(org.get("website_url")),
+                # Arrives as a number; the column is text.
+                "company_size": text(size) if number(size) is None else str(size),
+                "industry": text(org.get("industry")),
+                "seniority_level": text(person.get("seniority")),
+                "linkedin_url": text(person.get("linkedin_url")),
+                "twitter_handle": handle_from_url(person.get("twitter_url")),
+                "facebook_url": text(person.get("facebook_url")),
+                "github_url": text(person.get("github_url")),
+                "city": text(person.get("city")),
+                "country": text(person.get("country")),
             }
             if not any(data.get(f) for f in ("job_title", "company_name", "linkedin_url")):
                 # Shape drift guard: a 200 that maps to nothing usable means the
@@ -864,10 +919,8 @@ class Enricher:
                 await self._log_enrich(visitor, "apollo", "person_enrich", False)
                 return unusable("Apollo response not understood")
 
-            # company_size arrives as an int; the column is a string.
-            if data["company_size"] is not None:
-                data["company_size"] = str(data["company_size"])
             data["_fetched_at"] = _fetched_now()
+            _add_extras(data, visitor, apollo_person_extras(person))
             await self._cache_set(cache_key, data)
             await self._log_enrich(visitor, "apollo", "person_enrich", True)
             logger.info("cascade_apollo_ok")
