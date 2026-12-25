@@ -58,6 +58,7 @@
     "HUBSPOT_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/crm/callback/hubspot",
     "PIPEDRIVE_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/crm/callback/pipedrive",
     "SALESFORCE_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/crm/callback/salesforce",
+    "SLACK_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/slack/callback",
     "META_ADS_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/ads/callback/meta",
     "GOOGLE_ADS_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/ads/callback/google",
     "LINKEDIN_ADS_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/ads/callback/linkedin",
