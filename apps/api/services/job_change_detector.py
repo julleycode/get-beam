@@ -311,6 +311,7 @@ async def _fetch_fresh_profile(
     from apps.api.services.enricher import Enricher
 
     enricher = Enricher(db)
+    outage = False
     try:
         data = await enricher._enrich_pdl(email, visitor=visitor)
         if data:
@@ -319,13 +320,15 @@ async def _fetch_fresh_profile(
         # Never log str(exc): the PDL/Apollo enrich calls put the email in the
         # request URL, so an httpx.HTTPStatusError message embeds ?email=... —
         # log only the exception class + HTTP status (no PII).
+        # Without PDL every check would cost an Apollo credit: count it in the cap.
+        outage = True
         logger.debug(
             "job_change_pdl_failed",
             error_type=type(exc).__name__,
             status=getattr(getattr(exc, "response", None), "status_code", None),
         )
     try:
-        data = await enricher._enrich_apollo(email, visitor=visitor)
+        data = await enricher._enrich_apollo(email, visitor=visitor, outage=outage)
         if data:
             return (data, "apollo")
     except Exception as exc:
