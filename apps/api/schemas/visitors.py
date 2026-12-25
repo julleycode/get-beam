@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -84,6 +84,55 @@ class VisitorOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class EvidenceSourceOut(BaseModel):
+    """What one source said about one field. None means the source did not say."""
+
+    value: Any
+    source: str
+    fetched_at: datetime | None = None
+    confidence: float | None = None
+    confidence_basis: str | None = None
+    source_url: str | None = None
+    displayed: bool = False
+
+
+class FieldEvidenceOut(BaseModel):
+    status: Literal["recorded", "not_recorded"]
+    conflict: bool
+    sources: list[EvidenceSourceOut]
+
+
+class CompanyFactsOut(BaseModel):
+    headcount: float | None = None
+    revenue_range: str | None = None
+    funding_total_usd: float | None = None
+    funding_stage: str | None = None
+    last_funding_date: str | None = None
+    technologies: list[str] | None = None
+
+
+class EmailVerificationOut(BaseModel):
+    status: Literal["valid", "invalid", "catch_all", "unknown", "unchecked"]
+    reason: str | None = None
+    provider: str | None = None
+    checked_at: datetime | None = None
+
+    model_config = {"from_attributes": True}
+
+
+class ReasonEvidenceOut(BaseModel):
+    kind: str
+    value: Any
+    source: str
+    observed_at: datetime | None = None
+
+
+class ReachOutReasonOut(BaseModel):
+    code: str
+    label: str
+    evidence: list[ReasonEvidenceOut]
+
+
 class VisitorDetailOut(VisitorOut):
     email: str | None = None
     full_name: str | None = None
@@ -136,6 +185,13 @@ class VisitorDetailOut(VisitorOut):
     handoff_delta_seconds: int | None = None
     handoff_matched_page: str | None = None
     handoff_fetch_at: datetime | None = None
+    # Enrichment with proof. DETAIL-ONLY: never move these to VisitorOut. None =
+    # the feature is off, there is nothing to say, or the read failed.
+    enrichment_evidence: dict[str, FieldEvidenceOut] | None = None
+    company_facts: CompanyFactsOut | None = None
+    email_verification: EmailVerificationOut | None = None
+    # An empty list means "no reason", also for people Beam may not contact.
+    reach_out_reasons: list[ReachOutReasonOut] | None = None
 
 
 class AgentTimelineEntry(BaseModel):

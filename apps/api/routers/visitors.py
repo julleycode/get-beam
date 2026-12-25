@@ -37,6 +37,9 @@ from apps.api.routers.visitors_helpers import (
 from apps.api.schemas.visitors import (
     AgentTimelineEntry,
     AgentTimelineOut,
+    CompanyFactsOut,
+    EmailVerificationOut,
+    FieldEvidenceOut,
     InternalOverrideRequest,
     ManualIdentifyRequest,
     VisitorAiSourceOut,
@@ -50,13 +53,20 @@ from apps.api.services.agent_visitor_filters import human_only_visitor_filter
 from apps.api.services.billing import check_usage_allowed, increment_usage
 from apps.api.services.conviction import build_conviction
 from apps.api.services.enricher import Enricher, forget_provider_records
-from apps.api.services.enrichment_evidence import current_email, load_evidence
+from apps.api.services.email_verifier import get_statuses
+from apps.api.services.enrichment_evidence import (
+    COMPANY_FACT_FIELDS,
+    current_email,
+    load_evidence,
+    visible_fields,
+)
 from apps.api.services.enrichment_evidence import record as record_evidence
 from apps.api.services.identity_classification import identity_level, is_unconfirmed_capture
 from apps.api.services.identity_resolver import IdentityResolver
 from apps.api.services.known_hash import email_hash
 from apps.api.services.pii_crypto import email_hash as pii_email_hash
 from apps.api.services.rate_limiter import limiter
+from apps.api.services.reach_out_reasons import reasons_if_enabled
 from apps.api.services.resolution_claim import resolution_claim
 from apps.api.services.resolution_eligibility import (
     first_win_boost_site_ids,
@@ -796,6 +806,60 @@ async def cleanup_test_visitors(
     }
 
 
+async def _or_none(db: AsyncSession, visitor_id: str, what: str, read):
+    """The answer, or None when it cannot be read: evidence must never cost the
+    owner the page. The savepoint keeps the rest of the request working."""
+    try:
+        async with db.begin_nested():
+            return await read()
+    except Exception as exc:
+        # The type only: a driver error can repeat the row.
+        logger.warning(
+            "visitor_proof_read_failed",
+            what=what,
+            visitor_id=visitor_id[:8],
+            error_type=type(exc).__name__,
+        )
+        return None
+
+
+async def _visitor_proof(db: AsyncSession, visitor: Visitor, email: str | None) -> dict:
+    """Where the values came from, whether the address works, and why to write now.
+
+    Stored rows only: opening the page never calls a provider.
+    """
+    site_id, visitor_id = visitor.site_id, visitor.visitor_id
+
+    async def evidence() -> tuple[dict, CompanyFactsOut | None]:
+        found = await load_evidence(db, site_id, visitor_id, fields=visible_fields())
+        shown = {
+            field.removeprefix("company_"): source["value"]
+            for field in COMPANY_FACT_FIELDS
+            for source in found.get(field, {}).get("sources", [])
+            if source["displayed"]
+        }
+        return (
+            {field: FieldEvidenceOut(**entry) for field, entry in found.items()},
+            CompanyFactsOut(**shown) if shown else None,
+        )
+
+    async def verification() -> EmailVerificationOut:
+        statuses = await get_statuses(db, site_id, [(visitor_id, email)])
+        return EmailVerificationOut.model_validate(statuses[visitor_id])
+
+    fields, facts = await _or_none(db, visitor_id, "evidence", evidence) or (None, None)
+    return {
+        "reach_out_reasons": await reasons_if_enabled(db, visitor),
+        "enrichment_evidence": fields,
+        "company_facts": facts,
+        "email_verification": (
+            await _or_none(db, visitor_id, "email_verification", verification)
+            if email and settings.email_verification_enabled
+            else None
+        ),
+    }
+
+
 @router.get("/{site_id}/{visitor_id}", response_model=VisitorDetailOut)
 async def get_visitor_detail(
     site_id: str,
@@ -948,6 +1012,7 @@ async def get_visitor_detail(
             "handoff_fetch_at": fetch_event.created_at,
         })
 
+    data.update(await _visitor_proof(db, visitor, data.get("email")))
     return VisitorDetailOut(**data)
 
 
