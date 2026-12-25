@@ -9,7 +9,7 @@ feature: visitors-identity
 
 **Date**: 25-12-26
 **Complexity**: COMPLEX (one plan, seven small phases)
-**Status**: 🧪 Phases 1 and 2 built, automated gates green, nothing checked against a live provider. Phases 3-7 not started.
+**Status**: 🧪 Phases 1 to 6 built, automated gates green, nothing checked against a live provider. Phase 7 not started.
 **Branch**: `enrichment-proof`. The repository is public: no real addresses, account ids, keys or customer names in code, tests, fixtures or this folder.
 
 ## TL;DR
@@ -351,7 +351,7 @@ reach_out_reasons: [{ code, label, evidence: [{ kind, value, source, observed_at
 | 2 Provider fields | Headline, facts, phone | 1 | 🧪 TESTING |
 | 3 Email verification | Statuses and send gate | 1 | 🧪 TESTING |
 | 4 Reach-out reasons | Reasons and drafting | 1 | 🧪 TESTING |
-| 5 API and dashboard | Visible to the owner | 2, 3, 4 | ⏳ PLANNED |
+| 5 API and dashboard | Visible to the owner | 2, 3, 4 | 🧪 TESTING |
 | 6 Measurement CLI | Honest scoring | 1 | 🧪 TESTING |
 | 7 Full verification | All flags on and off together | 5, 6 | ⏳ PLANNED |
 
@@ -565,10 +565,10 @@ These do not block code. They block turning flags on.
 ## Resume and Execution Handoff
 
 1. **Plan path:** `process/features/visitors-identity/active/enrichment-with-proof_25-12-26/enrichment-with-proof_PLAN_25-12-26.md`
-2. **Last completed step:** 35 (Phases 1A, 1B, 2 and 3). See Deviations.
+2. **Last completed step:** 55 (Phases 1 to 6). See Deviations.
 3. **Validate-contract status:** written 25-12-26, below.
 4. **Context loaded:** `process/context/all-context.md`, `process/context/tests/all-tests.md`, orchestration protocol, visitors-identity feature files, outbound-prospecting provider research.
-5. **Next step:** EXECUTE Phases 4 and 6, then 5. Do not hand one worker all seven phases.
+5. **Next step:** Phase 7, then the operator checks.
 
 ## Deviations
 
@@ -594,6 +594,12 @@ These do not block code. They block turning flags on.
 | Step 51 | `--min-sample` can be raised above 30, not lowered | Lowering it would defeat the rule |
 | Step 52 | Live lookups skip Redis entirely and are not retried | The configured Redis may be production's, and a retry could be billed outside the cap |
 | Step 52 | A live run cannot measure the headline, company facts or phone | The enricher adds them only for a real visitor, which would also write the cost ledger |
+| Step 36 | `job_change` also needs evidence for the current address that is as old as the event | Matching the employer alone let a new person at the same company inherit the change |
+| Step 41 | A visitor without an address gets a null email status, not `unchecked` | There is nothing to check |
+| Step 45 | Team viewers no longer see the research and confirm buttons | Those spend credits or quota, and the API already refuses viewers |
+| Step 45 | "Verified visitor" now reads "Identified visitor" | It could sit next to an address that is not verified |
+| Step 45 | The action buttons wrap on a phone | The second one ran off the screen |
+| Step 46 | `vitest.config.ts` compiles JSX the way Next does | No component could be rendered in a test before |
 | Extra | Three demo log lines now record the error type, not its text | PDL's request URL contains the address |
 
 ## Validate Contract
