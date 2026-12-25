@@ -9,7 +9,7 @@ feature: visitors-identity
 
 **Date**: 25-12-26
 **Complexity**: COMPLEX (one plan, seven small phases)
-**Status**: ⏳ PLANNED. No code written, no gate run.
+**Status**: 🧪 Phases 1 and 2 built, automated gates green, nothing checked against a live provider. Phases 3-7 not started.
 **Branch**: `enrichment-proof`. The repository is public: no real addresses, account ids, keys or customer names in code, tests, fixtures or this folder.
 
 ## TL;DR
@@ -347,8 +347,8 @@ reach_out_reasons: [{ code, label, evidence: [{ kind, value, source, observed_at
 
 | Phase | Outcome | Depends on | Status |
 |---|---|---|---|
-| 1 Foundation | Evidence stored, waterfall resilient, erasure complete | none | ⏳ PLANNED |
-| 2 Provider fields | Headline, facts, phone | 1 | ⏳ PLANNED |
+| 1 Foundation | Evidence stored, waterfall resilient, erasure complete | none | 🧪 TESTING |
+| 2 Provider fields | Headline, facts, phone | 1 | 🧪 TESTING |
 | 3 Email verification | Statuses and send gate | 1 | ⏳ PLANNED |
 | 4 Reach-out reasons | Reasons and drafting | 1 | ⏳ PLANNED |
 | 5 API and dashboard | Visible to the owner | 2, 3, 4 | ⏳ PLANNED |
@@ -565,10 +565,24 @@ These do not block code. They block turning flags on.
 ## Resume and Execution Handoff
 
 1. **Plan path:** `process/features/visitors-identity/active/enrichment-with-proof_25-12-26/enrichment-with-proof_PLAN_25-12-26.md`
-2. **Last completed step:** none. Planning only.
+2. **Last completed step:** 27 (Phases 1A, 1B and 2). See Deviations.
 3. **Validate-contract status:** written 25-12-26, below.
 4. **Context loaded:** `process/context/all-context.md`, `process/context/tests/all-tests.md`, orchestration protocol, visitors-identity feature files, outbound-prospecting provider research.
-5. **Next step:** EXECUTE Phase 1A, then 1B, in this worktree. Do not hand one worker all seven phases.
+5. **Next step:** EXECUTE Phase 3, then 4 and 6, then 5. Do not hand one worker all seven phases.
+
+## Deviations
+
+| Where | What differs | Why |
+|---|---|---|
+| Step 9 | A domain-derived company does not replace a populated column that has no evidence. The old value is stored as `unrecorded` and stays shown | Rank alone would let a guess overwrite a value that probably came from a provider |
+| Step 12 | `record` runs before `_apply`, not after | It also clears a previous person's values, which `_apply` would otherwise leave in place |
+| Step 12 | An answer about an address the visitor no longer has is refused, like an erased visitor | The rules covered a stale row, not a stale answer still in flight |
+| Step 12 | A corroborated job change deletes the company facts | They describe the employer the person left |
+| Step 20 | Both vendors' documentation hosts are blocked from the build environment. Fields come from PDL's SDK types and the table above | Flags stay off until one live answer is checked |
+| Step 23 | Apollo phone numbers are never read | They need a paid reveal, and the same list can hold a switchboard number |
+| Step 23 | The demo gets no extended field or phone, not even encrypted | It has no visitor to store them for |
+| Step 25 | The daily cap lives in `services/daily_cap.py` | The Apollo outage cap and Phase 3 need the same thing |
+| Extra | Three demo log lines now record the error type, not its text | PDL's request URL contains the address |
 
 ## Validate Contract
 
