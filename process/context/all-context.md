@@ -137,7 +137,9 @@ Details + evidence: `process/general-plans/backlog/repo-audit_REPORT_14-11-26.md
 
 - **Railway API is gone** since about 2026-12-01 (`api.getbeam.fyi` answers Railway's "Application
   not found"). Statements below that a merge to `main` deploys the API or runs migrations are history.
-- **Vercel still serves `getbeam.fyi`** behind Cloudflare DNS, and still deploys `main`.
+- **Vercel still serves `getbeam.fyi`** behind Cloudflare DNS, frozen on Next.js 14
+  (`157dde0`). `apps/web/vercel.json` stops `main` from deploying. Do not redeploy production there:
+  the blog lives only in that deployment's cache, and Next.js 15 cannot read it.
 - **Target:** Worker `beam-api` (`infra/cloudflare/beam-api/README.md`) and Worker `beam-web`
   (`apps/web/CLOUDFLARE.md`, Next.js 15 + OpenNext). Both deploy by hand, never on merge.
 - **Order is fixed: database, API, then website.** The new website has an empty cache, so the blog

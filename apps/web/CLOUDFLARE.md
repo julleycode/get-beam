@@ -8,6 +8,11 @@ The website and dashboard run as one Worker, `beam-web`, built with
 is down every blog page fails. The deploy script refuses to run until
 `https://api.getbeam.fyi` returns blog posts.
 
+**Do not redeploy the Vercel production site.** `vercel.json` stops `main` from
+deploying there. The live site runs Next.js 14 and shows the blog only from its
+cache, because the API is down. Next.js 15 names cache entries differently, so a
+new deployment would start empty and every blog page would fail.
+
 ## Go live
 
 Run everything from `apps/web`, or use the GitHub workflow "Cloudflare web". The
