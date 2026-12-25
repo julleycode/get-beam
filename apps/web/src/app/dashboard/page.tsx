@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { StatTile } from "@/components/stat-tile";
 import { AskAi } from "@/components/ask-ai";
+import { EngageTrackRecord } from "@/components/engage-track-record";
 import { TodayActions } from "@/components/today-actions";
 import { UsageWarningBanner } from "@/components/usage-warning-banner";
 
@@ -511,6 +512,9 @@ export default function DashboardPage() {
 
           {/* Beam Loop — engagement flywheel, secondary */}
           <BeamLoopWidget />
+
+          {/* Reply track record — the evidence behind each approach */}
+          <EngageTrackRecord sites={sites} />
         </div>
       )}
     </>

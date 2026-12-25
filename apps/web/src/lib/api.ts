@@ -93,6 +93,7 @@ import type {
   DraftListResponse,
   GenerateMultiDraftResponse,
   EngagementROI,
+  EngageTrackRecord,
   BillingPlan,
   BillingInterval,
   LimitKind,
@@ -1649,6 +1650,12 @@ class ApiClient {
     );
   }
 
+  async getEngageTrackRecord(siteId: string) {
+    return this.request<EngageTrackRecord>(
+      `/api/v1/engagement/${encodeURIComponent(siteId)}/track-record`
+    );
+  }
+
   async trackEngagement(data: {
     platform: string;
     engagement_type: string;
@@ -2250,6 +2257,7 @@ export type {
   DraftListResponse,
   GenerateMultiDraftResponse,
   EngagementROI,
+  EngageTrackRecord,
   BillingPlan,
   BillingInterval,
   LimitKind,
