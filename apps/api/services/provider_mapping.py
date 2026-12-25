@@ -37,14 +37,31 @@ _PHONE_SEPARATORS = re.compile(r"[\s().\-]")
 _PHONE = re.compile(r"\+?\d{7,15}")
 
 
+# Postgres refuses these two in text and JSON; one of them loses the whole write.
+_UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
+# Far above any headcount or funding total. Also rules out infinity and NaN.
+_MAX_NUMBER = 10**15
+
+
+def storable(value: Any) -> Any:
+    """The same value, nested ones included, without characters Postgres refuses."""
+    if isinstance(value, str):
+        return _UNSTORABLE.sub("", value)
+    if isinstance(value, list):
+        return [storable(item) for item in value]
+    if isinstance(value, dict):
+        return {storable(key): storable(item) for key, item in value.items()}
+    return value
+
+
 def text(value: Any) -> str | None:
-    return value.strip() or None if isinstance(value, str) else None
+    return storable(value).strip() or None if isinstance(value, str) else None
 
 
 def number(value: Any) -> int | float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return value if value >= 0 else None
+    return value if 0 <= value <= _MAX_NUMBER else None
 
 
 def _names(value: Any, key: str | None = None) -> list[str] | None:

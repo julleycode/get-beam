@@ -60,6 +60,7 @@ from apps.api.services.provider_mapping import (
     pdl_person_extras,
     pdl_phones,
     record_or_empty,
+    storable,
     text,
 )
 from apps.api.services.redis_client import get_redis
@@ -251,6 +252,8 @@ def fetched_at(data: dict) -> datetime | None:
 def _apply_twitter(profile, twitter_data: dict) -> None:
     """Copy Twitter fields onto the profile. Never clobber existing values with
     nulls; topics are populate-only (a fresh empty response won't wipe prior)."""
+    # Cleaned here, not where it is fetched: cached answers pass through as well.
+    twitter_data = storable(twitter_data)
     if (v := twitter_data.get("twitter_bio")) is not None:
         profile.twitter_bio = v
     if (v := twitter_data.get("twitter_follower_count")) is not None:
@@ -1073,7 +1076,7 @@ class Enricher:
             # Read-modify-write: preserve osint_scan / social_resolution /
             # deep_research sub-keys already on social_context.
             merged = dict(profile.social_context or {})
-            merged.update(fetched)
+            merged.update(storable(fetched))
             profile.social_context = merged
             profile.social_context_updated_at = now
 
@@ -1129,7 +1132,7 @@ class Enricher:
             # Read-modify-write: preserve osint_scan / social_resolution /
             # deep_research / youtube / reddit sub-keys already on social_context.
             merged = dict(profile.social_context or {})
-            merged["github"] = data
+            merged["github"] = storable(data)
             profile.social_context = merged
             profile.social_context_updated_at = datetime.now(timezone.utc)
 
@@ -1295,6 +1298,7 @@ OUTPUT FORMAT — keep it SHORT (max ~200 words total):
                 "message": f"Gemini API error: {e}",
             }
 
+        research_text = storable(research_text)
         if not research_text.strip():
             logger.warning("deep_research_empty_response", visitor_id=visitor.visitor_id[:8])
             return {

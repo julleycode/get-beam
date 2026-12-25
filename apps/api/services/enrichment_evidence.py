@@ -37,6 +37,7 @@ from apps.api.models.enrichment_evidence import EVIDENCE_SOURCES, EnrichmentFiel
 from apps.api.models.job_change_event import JobChangeEvent
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services.pii_crypto import _get_fernet, decrypt_pii, email_hash, encrypt_pii
+from apps.api.services.provider_mapping import number, text
 
 logger = structlog.get_logger()
 
@@ -121,15 +122,15 @@ def _clean(field: str, value: Any) -> Any | None:
     if value is None or isinstance(value, bool):
         return None
     if field in _NUMBER_FIELDS:
-        return value if isinstance(value, (int, float)) and value >= 0 else None
+        return number(value)
     if field in _LIST_FIELDS:
         if not isinstance(value, (list, tuple)):
             return None
-        names = [v.strip()[:_MAX_TEXT] for v in value if isinstance(v, str) and v.strip()]
+        names = [name[:_MAX_TEXT] for v in value if (name := text(v))]
         return names[:_MAX_LIST] or None
     if field == "company_size" and isinstance(value, int):
         value = str(value)
-    if not isinstance(value, str) or not (value := value.strip()):
+    if (value := text(value)) is None:
         return None
     limit = _profile.c[field].type.length if field in PROFILE_FIELDS else _MAX_TEXT
     if len(value) > limit:

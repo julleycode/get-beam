@@ -40,6 +40,7 @@ from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services import tinyfish_client
 from apps.api.services.enrichment_evidence import record
 from apps.api.services.gemini_client import gemini_generate_json
+from apps.api.services.provider_mapping import text
 from apps.api.services.redis_client import get_redis
 
 logger = structlog.get_logger()
@@ -194,7 +195,7 @@ def _normalize(data: dict) -> dict[str, str | None]:
     out: dict[str, str | None] = {}
     for k, cap in (("job_title", 200), ("company_name", 200), ("summary", 300)):
         v = data.get(k)
-        out[k] = v.strip()[:cap] or None if isinstance(v, str) else None
+        out[k] = (text(v) or "")[:cap] or None
     out["linkedin_url"] = safe_url(data.get("linkedin_url"), linkedin=True)
     out["personal_website"] = safe_url(data.get("personal_website"))
     return out
