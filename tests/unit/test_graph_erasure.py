@@ -70,7 +70,13 @@ def _work_session(delete_raises: bool = False) -> MagicMock:
     async def _execute(stmt, *a, **kw):
         label = type(stmt).__name__
         text = str(stmt)
-        if "suppression_list" in text:
+        if "lock_timeout" in text:
+            label = "lock_timeout"
+        elif "pg_advisory_xact_lock" in text:
+            label = "contact_lock"
+        elif "enrichment_profiles" in text:
+            label = "enrichment_select"
+        elif "suppression_list" in text:
             label = "tombstone_insert"
         elif "beam_identity_graph" in text:
             label = "graph_delete"
@@ -80,7 +86,7 @@ def _work_session(delete_raises: bool = False) -> MagicMock:
         elif "identity_signals" in text:
             label = "identity_signals_delete"
         elif "engage_contact_memory" in text:
-            label = "engage_memory_delete"
+            label = f"engage_memory_{text.split(None, 1)[0].lower()}"
         elif "engage_outcomes" in text:
             label = "engage_outcomes_unlink"
         elif "crm_closed_won_contacts" in text:
@@ -388,6 +394,10 @@ async def test_t_u8_boundary2_single_transaction_tombstone_first_happy_path():
     # closed-won-lookalikes (Gap 8): seed contacts are erased by bidx inside the
     # same transaction, after the tombstone.
     assert inside == [
+        # Committed before the transaction, so no producer can miss it.
+        "tombstone_insert", "lock_timeout",
+        # Emails, then the handles found through them, then every delete.
+        "contact_lock", "engage_memory_select", "enrichment_select", "contact_lock",
         "tombstone_insert", "graph_delete", "identity_signals_delete",
         "engage_memory_delete", "engage_outcomes_unlink", "closed_won_delete",
     ], (

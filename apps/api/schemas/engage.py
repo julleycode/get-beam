@@ -1,11 +1,9 @@
 """Response models for the engage track record. Counts only, no person fields."""
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
 
 class StrategyTrackRecord(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     strategy: str
     sends: int
     replies: int
@@ -13,7 +11,8 @@ class StrategyTrackRecord(BaseModel):
     # Distinct contacts observed, and how many of them reacted.
     sample_n: int
     positive_contacts: int
-    positive_rate: float
+    # None while there are too few contacts for a rate to mean anything.
+    positive_rate: float | None
 
 
 class TrackRecordResponse(BaseModel):

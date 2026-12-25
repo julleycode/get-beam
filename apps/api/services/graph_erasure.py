@@ -16,6 +16,10 @@ it: its one-commit-per-row shape is the WRONG shape here. It has no
 ``processing`` state and no lease, so it is not a state-machine precedent — the
 transaction boundaries below are specified from scratch.
 
+PRODUCERS OF ENGAGEMENT DATA run concurrently with this sweep. How the two are
+kept apart is described in ``services/engage_memory.py``; the sweep's half is the
+lock order in ``_process_claimed``.
+
 THREE BINDING TRANSACTION BOUNDARIES (do not "simplify" these):
 
 1. The claim commits ALONE, before any destructive statement, and its RETURNING
@@ -46,6 +50,8 @@ reusing the stored blind index directly as ``SuppressionEntry.email_hash``
 """
 
 import re
+import uuid
+from collections.abc import Collection
 from datetime import datetime, timedelta, timezone
 
 import structlog
@@ -65,8 +71,13 @@ from apps.api.models.identity_signal import IdentitySignal
 from apps.api.models.suppression import SuppressionEntry
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.models.visitor_email import VisitorEmail
-from apps.api.services.engage_memory import ERASABLE_PLATFORM, contact_key
-from apps.api.services.pii_crypto import email_hash
+from apps.api.services.engage_memory import (
+    ERASABLE_PLATFORM,
+    contact_key,
+    lock_contacts_for_erasure,
+    visitors_by_email,
+)
+from apps.api.services.pii_crypto import decrypt_pii, email_hash
 
 logger = structlog.get_logger()
 
@@ -84,6 +95,12 @@ GRAPH_WRITE_BLOCKING_SCOPES: tuple[str, ...] = ("erased", "do_not_process")
 
 # Bound on rows drained per pass so one sweep tick can never run unboundedly.
 _MAX_ROWS_PER_PASS = 200
+
+# How long one request may wait for a lock before it is put back for the next
+# pass. Producers hold theirs for one short write, so this only trips on a stuck
+# transaction, which must not hold up every other person's erasure.
+_LOCK_TIMEOUT_MS = 2000
+_LOCK_NOT_AVAILABLE = "55P03"
 
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 
@@ -121,6 +138,16 @@ async def _release_lock(db: AsyncSession) -> None:
 
 
 # ─────────────────────────── producer ───────────────────────────
+
+
+def _handle_keys(rows) -> list[str]:
+    """Contact keys for (twitter_handle, twitter_handle_ciphertext) rows."""
+    keys = (
+        contact_key(ERASABLE_PLATFORM, handle)
+        for plain, ciphertext in rows
+        for handle in (plain, decrypt_pii(ciphertext))
+    )
+    return [k for k in keys if k]
 
 
 async def _collect_match_keys(
@@ -162,13 +189,16 @@ async def _collect_match_keys(
 
     handles = (
         await db.execute(
-            select(EnrichmentProfile.twitter_handle).where(
+            select(
+                EnrichmentProfile.twitter_handle,
+                EnrichmentProfile.twitter_handle_ciphertext,
+            ).where(
                 EnrichmentProfile.site_id == site_id,
                 EnrichmentProfile.visitor_id == visitor_id,
             )
         )
-    ).scalars().all()
-    authors = [k for h in handles if (k := contact_key(ERASABLE_PLATFORM, h))]
+    ).all()
+    authors = _handle_keys(handles)
     if bidx:
         # Handles other sites already linked to the same email.
         known = select(EngageContactMemory.author_bidx).where(
@@ -317,17 +347,22 @@ async def _reclaim_stale(db: AsyncSession) -> int:
     return n
 
 
-async def _claim_next(db: AsyncSession) -> dict | None:
+async def _claim_next(
+    db: AsyncSession, skip: Collection[uuid.UUID] = ()
+) -> dict | None:
     """Boundary 1: claim ONE pending row and COMMIT that claim on its own.
 
     The claim query filters on ``status='pending'`` and MUST NOT grow a
     ``throttle_flagged`` filter — a flagged row is claimed and processed exactly
-    like any other, by design.
+    like any other, by design. ``skip`` holds the ids this pass already put back
+    because a producer was still busy with the contact.
     """
     candidate = (
         await db.execute(
             select(ErasureRequest.id)
-            .where(ErasureRequest.status == "pending")
+            .where(
+                ErasureRequest.status == "pending", ErasureRequest.id.notin_(skip)
+            )
             .order_by(ErasureRequest.created_at.asc())
             .limit(1)
         )
@@ -423,6 +458,46 @@ def _identity_signals_delete_stmt(bidx_list: list[str]):
     )
 
 
+async def _author_bidxs_for_emails(
+    db: AsyncSession, bidx_list: list[str]
+) -> list[str]:
+    """Contact keys that memory or enrichment ties to these emails, on any site.
+
+    ``engage_outcomes`` carries no email key, so for a request without a handle these
+    are the only routes to that person's outcome rows. The site asking for the erasure
+    is often not the one that knows the handle. If several people share it they all
+    lose their key: erasing too much is the safe error.
+    """
+    b = cast(bidx_list, ARRAY(String))
+    remembered = (
+        await db.execute(
+            select(EngageContactMemory.author_bidx)
+            .where(EngageContactMemory.email_bidx == func.any(b))
+            .distinct()
+        )
+    ).scalars().all()
+    linked = visitors_by_email()
+    enriched = (
+        await db.execute(
+            select(
+                EnrichmentProfile.twitter_handle,
+                EnrichmentProfile.twitter_handle_ciphertext,
+            )
+            .join(
+                linked,
+                (EnrichmentProfile.site_id == linked.c.site_id)
+                & (EnrichmentProfile.visitor_id == linked.c.visitor_id),
+            )
+            .where(linked.c.email_bidx == func.any(b))
+        )
+    ).all()
+    return list(dict.fromkeys([*remembered, *_handle_keys(enriched)]))
+
+
+def _is_lock_timeout(exc: BaseException) -> bool:
+    return getattr(getattr(exc, "orig", None), "sqlstate", None) == _LOCK_NOT_AVAILABLE
+
+
 def _engage_memory_delete_stmt(bidx_list: list[str], author_bidxs: list[str]):
     """Delete contact memory on every site, by social or email blind index."""
     return EngageContactMemory.__table__.delete().where(
@@ -454,19 +529,52 @@ def _closed_won_delete_stmt(bidx_list: list[str]):
 
 
 async def _process_claimed(db: AsyncSession, claimed: dict) -> bool:
-    """Run one claimed row's destructive work. Never raises."""
+    """Run one claimed row's destructive work. Never raises.
+
+    Contact keys found through memory or enrichment are saved back onto the request
+    in the SAME transaction as the deletes: ``engage_memory`` reads that column as the
+    do-not-key list, and the rows they came from may be gone afterwards.
+
+    ORDER MATTERS, against producers running at the same time:
+
+    1. Commit the email tombstone. A producer that checks after this refuses. One
+       that checked before it used an email-to-handle link that was already
+       committed, so step 3 finds that handle too. (Usually a no-op: enqueue wrote
+       the tombstone. It is the backstop for when that failed.)
+    2. Lock the emails, waiting for any memory row being written under them.
+    3. Look up the handles, then lock those. Emails always before handles, so
+       concurrent sweeps cannot deadlock.
+    4. Delete. Every earlier producer has committed, so its rows are visible.
+    """
     bidx = claimed["email_bidx_list"]
     fps = claimed["fingerprint_list"]
-    author_bidxs = claimed.get("author_bidx_list") or []
+    stored = list(claimed.get("author_bidx_list") or [])
+    # The engage targets always run: a process still on the previous release can
+    # enqueue the shorter list after the migration has extended the older rows.
+    targets = dict.fromkeys(
+        [*claimed["targets"], "engage_contact_memory", "engage_outcomes"]
+    )
     try:
-        if bidx or fps or author_bidxs:
+        if bidx:
+            await db.execute(_tombstone_stmt(bidx))
+            await db.commit()
+        if bidx or fps or stored:
             # Boundary 2: ONE explicit transaction, tombstone-first, no
             # intervening commit. The `async with` makes that structurally
             # obvious at the call site rather than prose-only.
             async with db.begin():
+                await db.execute(
+                    text(f"SET LOCAL lock_timeout = {int(_LOCK_TIMEOUT_MS)}")
+                )
+                await lock_contacts_for_erasure(db, bidx)
+                # Read first, whatever the target order: the deletes below remove
+                # the rows this lookup depends on.
+                found = await _author_bidxs_for_emails(db, bidx) if bidx else []
+                author_bidxs = list(dict.fromkeys([*stored, *found]))
+                await lock_contacts_for_erasure(db, author_bidxs)
                 if bidx:
                     await db.execute(_tombstone_stmt(bidx))
-                for target in claimed["targets"]:
+                for target in targets:
                     if target == "beam_identity_graph":
                         await db.execute(_graph_delete_stmt(bidx, fps))
                     elif target == "identity_signals":
@@ -484,6 +592,12 @@ async def _process_claimed(db: AsyncSession, claimed: dict) -> bool:
                 # erased by blind index on every request that carries one.
                 if bidx:
                     await db.execute(_closed_won_delete_stmt(bidx))
+                if author_bidxs != stored:
+                    await db.execute(
+                        update(ErasureRequest)
+                        .where(ErasureRequest.id == claimed["id"])
+                        .values(author_bidx_list=author_bidxs)
+                    )
 
         await db.execute(
             update(ErasureRequest)
@@ -500,17 +614,24 @@ async def _process_claimed(db: AsyncSession, claimed: dict) -> bool:
         # committed), then a FRESH update using the CAPTURED attempts — the ORM
         # attribute is expired by the rollback and must not be read.
         await db.rollback()
-        terminal = (
-            "failed"
-            if claimed["attempts"] >= settings.graph_erasure_max_attempts
-            else "pending"
-        )
+        attempts = claimed["attempts"]
+        if _is_lock_timeout(exc):
+            # Nothing is wrong with the request, it only has to wait. Give the
+            # attempt back, or a busy contact could end up "failed" for good.
+            claimed["deferred"] = True
+            attempts -= 1
+            terminal = "pending"
+        elif attempts >= settings.graph_erasure_max_attempts:
+            terminal = "failed"
+        else:
+            terminal = "pending"
         try:
             await db.execute(
                 update(ErasureRequest)
                 .where(ErasureRequest.id == claimed["id"])
                 .values(
                     status=terminal,
+                    attempts=attempts,
                     last_error=sanitize_error(exc),
                     updated_at=func.now(),
                 )
@@ -522,7 +643,7 @@ async def _process_claimed(db: AsyncSession, claimed: dict) -> bool:
         logger.warning(
             "erasure_request_failed",
             request_id=str(claimed["id"]),
-            attempts=claimed["attempts"],
+            attempts=attempts,
             terminal=terminal,
             error=sanitize_error(exc),
         )
@@ -612,6 +733,7 @@ async def run_graph_erasure_sweep() -> int:
         return 0
 
     processed = 0
+    deferred: set[uuid.UUID] = set()
     async with async_session() as db:
         got = await _try_acquire_lock(db)
         if got is False:
@@ -620,10 +742,12 @@ async def run_graph_erasure_sweep() -> int:
         try:
             await _reclaim_stale(db)
             while processed < _MAX_ROWS_PER_PASS:
-                claimed = await _claim_next(db)
+                claimed = await _claim_next(db, deferred)
                 if claimed is None:
                     break
                 await _process_claimed(db, claimed)
+                if claimed.get("deferred"):
+                    deferred.add(claimed["id"])
                 processed += 1
             await _emit_queue_health(db)
         finally:
