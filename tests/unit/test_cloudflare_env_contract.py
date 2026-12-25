@@ -135,6 +135,9 @@ def test_redirect_uris_and_hosts_match_the_paths_in_config():
     redirects = {n.upper(): f.default for n, f in Settings.model_fields.items()
                  if n.endswith("_redirect_uri")}
     assert redirects
+    # No default in config.py: the API checks it is set when Slack is on.
+    assert redirects.pop("SLACK_REDIRECT_URI") == ""
+    assert variables["SLACK_REDIRECT_URI"] == "https://api.getbeam.fyi/api/v1/slack/callback"
     for name, default in redirects.items():
         assert variables[name] == "https://api.getbeam.fyi" + urlsplit(default).path
     assert variables["API_BASE_URL"] == "https://api.getbeam.fyi"
@@ -154,6 +157,8 @@ def test_secret_copy_reads_the_same_defaults_as_pydantic():
             assert actual == str(field.default).lower(), name
         elif isinstance(field.default, (int, float)):
             assert float(actual) == field.default, name
+        elif isinstance(field.default, list):
+            assert json.loads(actual) == field.default, name
         else:
             assert actual == (field.default or ""), name
 

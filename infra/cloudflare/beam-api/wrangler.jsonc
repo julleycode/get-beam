@@ -66,6 +66,7 @@
     "INSTAGRAM_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/social/callback/instagram",
     "LINKEDIN_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/social/callback/linkedin",
     "TIKTOK_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/social/callback/tiktok",
-    "GOOGLE_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/email/callback/google"
+    "GOOGLE_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/email/callback/google",
+    "SLACK_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/slack/callback"
   }
 }

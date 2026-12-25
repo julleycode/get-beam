@@ -60,8 +60,9 @@ auto-identify for a site, or move a post back to draft.
 
 **3. APPROVAL 1: change the production database.**
 
-Three migrations are waiting: `e8c4a1b67d02`, `b4d9e1a7c052` and `c5e0f2b8d163`.
-They only add things. From the repository root, with the production
+If production is still at `d3f8a2c61b47` (last checked 2026-11-14), 16 migrations
+are waiting, up to `b3d9e6a2f174`. They only add things. The first command shows
+where production really is. From the repository root, with the production
 `DATABASE_URL` set in your shell:
 
 ```sh
@@ -117,7 +118,10 @@ scripts/smoke.sh https://api.getbeam.fyi
 The domain is not in `wrangler.jsonc`, so check it is still attached after the
 next deploy. Once it is, set `workers_dev` to `false` and deploy again.
 
-**9. Turn on all flags.** Read the next table first. Then set `FLAG_PROFILE` to
+**9. Move the website.** Only now: it needs the API for the blog. Follow
+[`apps/web/CLOUDFLARE.md`](../../../apps/web/CLOUDFLARE.md).
+
+**10. Turn on all flags.** Read the next table first. Then set `FLAG_PROFILE` to
 `all` in `wrangler.jsonc` and deploy.
 
 ## What `FLAG_PROFILE=all` does
@@ -133,6 +137,7 @@ lists every flag, and says why each one that stays off does so.
 | Publishes on its own | `CHANGELOG_SYNC`: AI-written entries from merged pull requests, 30 seconds after start |
 | Spends credits or quota | `ENRICH_CAPTURED_EMAIL_PDL`, `ENGAGE_OUTCOME_CAPTURE`, `SITE_ANALYSIS`, `CAMPAIGN_PLANNER_TOOLS`, `ENABLE_CONTENT_READER`, `ENABLE_GITHUB_READER` |
 | Can mislabel real data | `SITE_INGEST_LIMIT` and `INGEST_VELOCITY` (untuned limits; flagged visitors drop out of metrics and outreach), `FINGERPRINT_V2_FALLBACK`, `OSINT_SITE_OVERLAP_PROMOTES`, `CADENCE_BOT_FLAG`, `WS2_CLASSIFIER` |
+| Shows new screens to owners | `GTM_PLAN` (Strategy), `TEAM_SEATS`, `COMPANY_EXCLUSION`, `CTA_TYPES`, `ONSITE_GREETING`, `ACCOUNT_ROLLUP`, `SIGNAL_CREATIVE`, `AD_INSIGHTS`. `BROWSER_CAPTURE_REVIEW` also makes owners confirm each email a browser reports |
 | Needs a key or data first | `INFLOW_X402`: without a key, paid routes answer 503. With a key, `INFLOW_ENVIRONMENT` is still `sandbox` and accepts test money. `IP_ORG_*`: the tables are empty until the first load |
 
 To keep one flag off, change its value in `config/flags.json` to
