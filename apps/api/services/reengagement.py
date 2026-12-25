@@ -42,8 +42,9 @@ from apps.api.models.database import async_session
 from apps.api.models.event import Event
 from apps.api.models.site import Site
 from apps.api.models.user import User
-from apps.api.models.visitor import IdentifiedVisitor, Visitor
+from apps.api.models.visitor import Visitor
 from apps.api.services.email_sender import EmailSender
+from apps.api.services.metrics import identified_since_by_site
 
 logger = structlog.get_logger()
 
@@ -320,19 +321,10 @@ async def _stage_remind(db, sender: EmailSender, now: datetime) -> int:
             if since.tzinfo is not None:
                 since = since.astimezone(timezone.utc).replace(tzinfo=None)
 
-            identified_count = int(
-                (
-                    await db.execute(
-                        select(func.count())
-                        .select_from(IdentifiedVisitor)
-                        .where(
-                            IdentifiedVisitor.site_id.in_(site_ids),
-                            IdentifiedVisitor.resolved_at >= since,
-                        )
-                    )
-                ).scalar()
-                or 0
+            identified = await identified_since_by_site(
+                db, site_ids, since=since, population="all_resolved"
             )
+            identified_count = sum(identified.values())
             new_visitor_count = int(
                 (
                     await db.execute(

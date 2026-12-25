@@ -17,6 +17,7 @@ from apps.api.models.visitor import Visitor
 from apps.api.services.identity_providers.base import (
     ProviderUnavailableError,
     _http_retry,
+    query_ip,
 )
 
 logger = structlog.get_logger()
@@ -79,7 +80,7 @@ class CapturifyMixin:
                     or cap_visitor.get("ipAddress")
                     or cap_visitor.get("ip_address")
                 )
-                if not cap_ip or cap_ip != visitor.ip_address:
+                if not cap_ip or cap_ip != query_ip(self, visitor):
                     continue
 
                 matched, weak = self._record_matches_visitor(
@@ -95,7 +96,7 @@ class CapturifyMixin:
                     )
                 return person
 
-            logger.debug("capturify_no_ip_match", ip=visitor.ip_address[:8])
+            logger.debug("capturify_no_ip_match", ip=query_ip(self, visitor)[:8])
             return None
 
     @staticmethod

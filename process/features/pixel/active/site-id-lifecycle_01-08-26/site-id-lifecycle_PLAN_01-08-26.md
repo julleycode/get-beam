@@ -10,7 +10,7 @@ feature: pixel
 > **Status reconciliation 14-11-26 (repo audit):** `Status: ACTIVE — VALIDATE pending` below is stale — the feature is on main at `1a16662` (site-id lifecycle with delete tombstones) and its migration is applied on prod (prod head `d3f8a2c61b47`). Kept active for `backlog/site-id-lifecycle-ac6-playwright-auth-harness_NOTE_04-08-26.md` (blocked on the Clerk Playwright auth harness).
 
 **Date**: 01-08-26
-**Status**: ACTIVE — plan written, VALIDATE pending
+**Status**: CODE DONE, on main (`1a16662`); the browser test for the delete dialog is still open.
 **Complexity:** COMPLEX
 **Feature:** pixel
 

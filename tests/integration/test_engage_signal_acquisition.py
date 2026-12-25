@@ -418,10 +418,16 @@ class TestReplyBackCorrelation:
                 assert "PRIVATE-BODY-SENTINEL" not in str(value), (
                     f"inbound body leaked into engage_outcomes.{column}"
                 )
-        # Without engage_memory_enabled the contact is not keyed in any form.
-        assert settings.engage_memory_enabled or all(
-            row.contact_bidx is None for row in rows
+        # Whoever replied is not recorded either. The contact key is for the author
+        # of the post WE answered, and only while engage memory is ON.
+        from apps.api.services.engage_memory import contact_key
+
+        expected = (
+            contact_key(Platform.twitter, bundle["post"].author_username)
+            if settings.engage_memory_enabled
+            else None
         )
+        assert [row.contact_bidx for row in rows] == [expected]
 
 
 # ─────────────────────────── AC-3 metrics poller ───────────────────────────

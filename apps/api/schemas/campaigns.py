@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class CampaignOut(BaseModel):
@@ -28,6 +28,34 @@ class CampaignListResponse(BaseModel):
 
 class CampaignStatusUpdate(BaseModel):
     status: str
+
+
+class CampaignEmailUpdate(BaseModel):
+    """Owner's edited copy for the campaign email, plus an optional reason."""
+
+    subject: str = Field(max_length=300)
+    body: str = Field(max_length=20_000)
+    note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("subject")
+    @classmethod
+    def _single_line_subject(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Subject cannot be empty")
+        return v
+
+    @field_validator("body")
+    @classmethod
+    def _non_empty_body(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Body cannot be empty")
+        return v
+
+    @field_validator("note")
+    @classmethod
+    def _blank_note_is_none(cls, v: str | None) -> str | None:
+        return (v or "").strip() or None
 
 
 class CampaignTestSendRequest(BaseModel):

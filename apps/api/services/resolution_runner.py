@@ -24,7 +24,9 @@ from apps.api.models.site import Site
 from apps.api.models.visitor import Visitor
 from apps.api.services.billing import check_usage_allowed, increment_usage
 from apps.api.services.enricher import Enricher
+from apps.api.services.identity_classification import is_unconfirmed_capture
 from apps.api.services.identity_resolver import IdentityResolver
+from apps.api.services.resolution_claim import resolution_claim
 from apps.api.services.resolution_eligibility import (
     ai_attributable_visitor_filter,
     first_win_boost_site_ids,
@@ -156,31 +158,35 @@ async def run_resolution_for_site(
     enricher = Enricher(db)
 
     for index, visitor in enumerate(visitors):
-        # Monthly plan limit (free=10, pro=50). Checked per visitor because
-        # each successful resolution increments the counter.
-        if not await check_usage_allowed(db, site.user_id):
-            counters["skipped_plan_limit"] = len(visitors) - index
-            logger.info(
-                "resolution_stopped_plan_limit",
-                site_id=site.site_id,
-                resolved_before_stop=counters["resolved"],
-                skipped=counters["skipped_plan_limit"],
-            )
-            break
-        counters["processed"] += 1
-        try:
-            identified = await resolver.resolve(
-                visitor,
-                deterministic_only=(visitor.identity_status == "candidate"),
-            )
-            if identified:
-                counters["resolved"] += 1
-                await increment_usage(db, site.user_id)
-                profile = await enricher.enrich_tier1(visitor, identified)
-                if profile:
-                    counters["enriched"] += 1
-        except Exception as e:
-            logger.warning("resolve_visitor_error", visitor_id=visitor.visitor_id, error=str(e))
+        async with resolution_claim(db, visitor) as claimed:
+            if not claimed:
+                continue
+            # Monthly plan limit (free=10, pro=50). Checked per visitor because
+            # each successful resolution increments the counter.
+            if not await check_usage_allowed(db, site.user_id):
+                counters["skipped_plan_limit"] = len(visitors) - index
+                logger.info(
+                    "resolution_stopped_plan_limit",
+                    site_id=site.site_id,
+                    resolved_before_stop=counters["resolved"],
+                    skipped=counters["skipped_plan_limit"],
+                )
+                break
+            counters["processed"] += 1
+            try:
+                identified = await resolver.resolve(
+                    visitor,
+                    deterministic_only=(visitor.identity_status == "candidate"),
+                )
+                if identified:
+                    counters["resolved"] += 1
+                    if not is_unconfirmed_capture(identified.resolution_provider):
+                        await increment_usage(db, site.user_id)
+                    profile = await enricher.enrich_tier1(visitor, identified)
+                    if profile:
+                        counters["enriched"] += 1
+            except Exception as e:
+                logger.warning("resolve_visitor_error", visitor_id=visitor.visitor_id, error=str(e))
 
     logger.info(
         "resolution_job_complete",

@@ -71,11 +71,7 @@ def email_hash(email: str) -> str:
 
 
 def blind_index(value: str) -> str:
-    """HMAC-SHA256 hex digest of ``value`` exactly as given (generic blind index).
-
-    Same key as :func:`email_hash` but NO normalization — callers own the canonical
-    form. ``blind_index(normalize_email(e)) == email_hash(e)``.
-    """
+    """Like ``email_hash`` for any other identifier. The caller normalizes."""
     return hmac.new(_hmac_key(), value.encode(), hashlib.sha256).hexdigest()
 
 

@@ -4,20 +4,20 @@ import asyncio
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import desc, select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 import structlog
 
+from apps.api.config import settings
 from apps.api.dependencies import get_current_user
 from apps.api.models.database import get_db
 from apps.api.models.draft import Draft, DraftStatus, DraftType
 from apps.api.models.post import Post
 from apps.api.models.user import User
 from apps.api.models.social_account import Platform, SocialAccount
-from apps.api.models.voice_example import FeedbackType, VoiceExample
 
 logger = structlog.get_logger()
 from apps.api.schemas.drafts import (
@@ -35,13 +35,25 @@ from apps.api.services.ai_reply import (
     generate_multi_drafts,
     _count_voice_examples,
 )
+from apps.api.services.engage_track_record import compute_track_record
 from apps.api.services.sender import SocialTokenExpiredError, send_draft
+from apps.api.services.company_exclusion import CompanyExcludedError, draft_is_company_excluded
+from apps.api.services import slack_notifier
+from apps.api.services.draft_approval import (
+    REJECTION_AUTO_SIBLING,  # noqa: F401 — re-exported (tests import it from here)
+    REJECTION_USER,
+    VIA_DASHBOARD,
+    auto_reject_siblings as _auto_reject_siblings,  # noqa: F401 — re-exported
+    claim_draft_for_approval,
+    finish_approved_draft,
+    save_voice_example as _save_voice_example,
+)
 
 router = APIRouter(tags=["drafts"])
 
-# Values for Draft.rejection_reason — why a draft ended up `rejected`.
-REJECTION_USER = "user_rejected"
-REJECTION_AUTO_SIBLING = "auto_rejected_sibling"
+# REJECTION_USER / REJECTION_AUTO_SIBLING and the sibling + voice-example helpers
+# now live in services/draft_approval.py (shared with the Slack approve path);
+# they stay importable from here under their historical names.
 
 
 def _draft_to_response(
@@ -117,6 +129,7 @@ async def list_drafts(
 @router.post("/generate", response_model=GenerateMultiDraftResponse)
 async def generate_new_draft(
     body: GenerateDraftRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -142,11 +155,24 @@ async def generate_new_draft(
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
 
+    # Resolve the site key once for the whole batch. This path constructs drafts
+    # with NO visitor_id, so derivation can only reach precedence step 2 (the
+    # user owns exactly one site); a multi-site user resolves to None and every
+    # consumer fails closed. Documented limit, not a silent guess.
+    from apps.api.services.engagement_tracker import derive_draft_site_id
+
+    derived_site_id = await derive_draft_site_id(db, user_id=current_user.id)
+
+    outcome_stats = None
+    if settings.engage_outcome_learning_enabled and derived_site_id:
+        outcome_stats = await compute_track_record(db, derived_site_id)
+
     # Determine mode and strategies
     mode, strategies, _preferred = await determine_draft_mode(
         platform=post.platform,
         db=db,
         user_id=current_user.id,
+        outcome_stats=outcome_stats,
     )
 
     voice_count = await _count_voice_examples(db, current_user.id, post.platform)
@@ -193,16 +219,9 @@ async def generate_new_draft(
     if not draft_results:
         raise HTTPException(status_code=500, detail="Failed to generate any drafts")
 
-    # Resolve the site key once for the whole batch. This path constructs drafts
-    # with NO visitor_id, so derivation can only reach precedence step 2 (the
-    # user owns exactly one site); a multi-site user resolves to None and every
-    # consumer fails closed. Documented limit, not a silent guess.
-    from apps.api.services.engagement_tracker import derive_draft_site_id
-
-    derived_site_id = await derive_draft_site_id(db, user_id=current_user.id)
-
     # Save all drafts to DB
     saved_drafts: list[DraftResponse] = []
+    new_draft_ids: list[uuid.UUID] = []
     for dr in draft_results:
         draft = Draft(
             id=uuid.uuid4(),
@@ -216,11 +235,17 @@ async def generate_new_draft(
             site_id=derived_site_id,
         )
         db.add(draft)
+        new_draft_ids.append(draft.id)
         saved_drafts.append(
             _draft_to_response(draft, post.content, post.author_username)
         )
 
     await db.commit()
+
+    # Slack approval (flag-gated, fire-and-forget after the response).
+    if settings.slack_approval_enabled:
+        for new_id in new_draft_ids:
+            background_tasks.add_task(slack_notifier.notify_draft_ready_bg, new_id)
 
     return GenerateMultiDraftResponse(
         mode=mode,
@@ -277,23 +302,26 @@ async def approve_draft(
         raise HTTPException(status_code=404, detail="Draft not found")
     if draft.status != DraftStatus.pending:
         raise HTTPException(status_code=400, detail="Can only approve pending drafts")
+    # Company exclusion list: refuse before approve/commit, sibling auto-reject
+    # and voice example, so the draft stays pending.
+    if settings.company_exclusion_enabled and await draft_is_company_excluded(db, draft):
+        raise HTTPException(status_code=409, detail="company_excluded")
 
-    draft.status = DraftStatus.approved
-    await db.commit()
+    # Atomic pending -> approved claim (shared with the Slack approve path): a
+    # concurrent approve elsewhere loses here and nothing is sent twice.
+    if not await claim_draft_for_approval(db, draft, via=VIA_DASHBOARD):
+        raise HTTPException(status_code=400, detail="Can only approve pending drafts")
 
-    # Auto-reject sibling drafts (other pending drafts for the same post)
-    await _auto_reject_siblings(db, draft)
-
-    # Save voice example for GBrain learning
-    await _save_voice_example(db, draft)
-
-    # Send immediately. A dead token raises SocialTokenExpiredError (the draft
-    # is already marked failed inside send_draft) — surface the actionable
-    # "reconnect" message instead of the generic send-failure error.
+    # Auto-reject siblings, save the voice example, then send immediately. A
+    # dead token raises SocialTokenExpiredError (the draft is already marked
+    # failed inside send_draft) — surface the actionable "reconnect" message
+    # instead of the generic send-failure error.
     try:
-        success = await send_draft(db, draft)
+        success = await finish_approved_draft(db, draft, send_fn=send_draft)
     except SocialTokenExpiredError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except CompanyExcludedError as exc:
+        raise HTTPException(status_code=409, detail="company_excluded") from exc
     await db.refresh(draft)
 
     if success:
@@ -334,6 +362,7 @@ async def reject_draft(
 
     # Save as rejected voice example for GBrain learning
     await _save_voice_example(db, draft)
+    await slack_notifier.refresh_message(db, "draft", draft.id, "rejected")
 
     return DraftActionResponse(
         id=str(draft.id),
@@ -365,6 +394,8 @@ async def retry_draft(
         raise HTTPException(status_code=404, detail="Draft not found")
     if draft.status != DraftStatus.failed:
         raise HTTPException(status_code=400, detail="Can only retry failed drafts")
+    if settings.company_exclusion_enabled and await draft_is_company_excluded(db, draft):
+        raise HTTPException(status_code=409, detail="company_excluded")
 
     # Re-approve so send_draft's status guard passes, then re-send.
     draft.status = DraftStatus.approved
@@ -375,7 +406,10 @@ async def retry_draft(
         success = await send_draft(db, draft)
     except SocialTokenExpiredError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except CompanyExcludedError as exc:
+        raise HTTPException(status_code=409, detail="company_excluded") from exc
     await db.refresh(draft)
+    await slack_notifier.refresh_message(db, "draft", draft.id, slack_notifier.draft_outcome(draft.status))
 
     if success:
         return DraftActionResponse(
@@ -388,77 +422,3 @@ async def retry_draft(
         detail=draft.failure_reason
         or f"Still couldn't send to {draft.platform.value}. Please try again.",
     )
-
-
-# ── Multi-draft: auto-reject siblings ──────────────────
-
-async def _auto_reject_siblings(db: AsyncSession, approved_draft: Draft) -> None:
-    """When a draft is approved, reject other pending drafts for the same post."""
-    if not approved_draft.post_id:
-        return
-    try:
-        result = await db.execute(
-            select(Draft).where(
-                Draft.post_id == approved_draft.post_id,
-                Draft.user_id == approved_draft.user_id,
-                Draft.id != approved_draft.id,
-                Draft.status == DraftStatus.pending,
-            )
-        )
-        siblings = result.scalars().all()
-        for sibling in siblings:
-            sibling.status = DraftStatus.rejected
-            sibling.rejection_reason = REJECTION_AUTO_SIBLING
-            await _save_voice_example(db, sibling)
-            logger.info(
-                "sibling_draft_auto_rejected",
-                draft_id=str(sibling.id),
-                strategy=sibling.strategy,
-            )
-        if siblings:
-            await db.commit()
-    except Exception:
-        logger.exception("auto_reject_siblings_failed")
-
-
-# ── GBrain: voice example collection ──────────────────
-
-async def _save_voice_example(db: AsyncSession, draft: Draft) -> None:
-    """Save a voice example from an approved/rejected draft for GBrain learning."""
-    try:
-        if draft.status == DraftStatus.rejected:
-            feedback = FeedbackType.rejected
-        elif draft.edited_content and draft.edited_content != draft.ai_content:
-            feedback = FeedbackType.edited
-        else:
-            feedback = FeedbackType.approved
-
-        original_content: Optional[str] = None
-        if draft.post_id:
-            result = await db.execute(select(Post).where(Post.id == draft.post_id))
-            post = result.scalar_one_or_none()
-            if post:
-                original_content = post.content
-
-        example = VoiceExample(
-            id=uuid.uuid4(),
-            user_id=draft.user_id,
-            platform=draft.platform,
-            original_content=original_content,
-            ai_draft=draft.ai_content,
-            final_content=draft.edited_content or draft.ai_content,
-            feedback_type=feedback,
-            strategy=draft.strategy,
-        )
-        db.add(example)
-        await db.commit()
-        logger.info(
-            "voice_example_saved",
-            user_id=str(draft.user_id),
-            platform=draft.platform.value,
-            feedback=feedback.value,
-            strategy=draft.strategy,
-        )
-    except Exception:
-        logger.exception("voice_example_save_failed")
-        await db.rollback()

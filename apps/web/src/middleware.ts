@@ -19,6 +19,7 @@ if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
   const isPublicRoute = createRouteMatcher([
     "/",            // public Beam marketing landing page
     "/onboarding(.*)",  // public aha-before-commit onboarding
+    "/apply(.*)",   // public waitlist application
     "/login(.*)",
     "/signup(.*)",
     "/sign-in(.*)",
@@ -27,6 +28,7 @@ if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     "/blog(.*)",    // public marketing blog (SEO). /dashboard/blog stays protected.
     "/.well-known/(.*)",  // public agent-discovery manifests (ai-plugin.json)
     "/pricing-overview(.*)",  // public citation-watermark probe page (H4) — must never 302 to /sign-in
+    "/team-invite(.*)",  // public team-invite landing: must render pre-auth, else the accept link 302s before the invitee sees anything
   ]);
   handler = clerkMiddleware((auth: () => { protect: () => void }, request: NextRequest) => {
     if (!isPublicRoute(request)) {

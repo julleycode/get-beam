@@ -18,8 +18,7 @@ Three properties that matter more than they look:
   track record is exactly the input Phase 3b's autonomy gate reads.
 - **The inbound body is never persisted, and never even passed to the writer.**
   Only the platform id (`platform_ref`) is stored. The inbound AUTHOR is not
-  recorded in any form; the only contact Phase 2 keys is the author of the post
-  Beam replied to (see `services/engage_memory.py`).
+  recorded either: the contact key belongs to the author of the post WE replied to.
 - **Per-row fail-open handlers log the caught exception TYPE.** A bare `except`
   here is the difference between a visible failure and a sweep that looks
   perfectly healthy while writing nothing — asyncpg raises
@@ -37,9 +36,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import settings
 from apps.api.models.draft import Draft, DraftStatus
+from apps.api.models.engage_outcome import record_outcome
 from apps.api.models.post import Post
 from apps.api.models.social_account import SocialAccount
-from apps.api.services.engage_memory import record_engage_outcome
+from apps.api.services.engage_memory import contact_for_draft, record_engage_outcome
 
 logger = structlog.get_logger()
 
@@ -188,8 +188,10 @@ async def run_engage_outcome_sweep(db: AsyncSession) -> int:
                         if draft is None:
                             continue
                         # NOTE: the mention body is deliberately not read here and
-                        # is not an argument to record_engage_outcome.
-                        did_write = await record_engage_outcome(
+                        # is not an argument to record_outcome.
+                        now = datetime.now(timezone.utc)
+                        contact = await contact_for_draft(db, draft.id)
+                        did_write = await record_outcome(
                             db,
                             draft_id=draft.id,
                             site_id=draft.site_id,
@@ -197,8 +199,18 @@ async def run_engage_outcome_sweep(db: AsyncSession) -> int:
                             platform_comment_id=draft.platform_comment_id,
                             platform_ref=inbound_id,
                             strategy=draft.strategy,
-                            observed_at=datetime.now(timezone.utc),
+                            contact_bidx=contact.bidx if contact else None,
+                            observed_at=now,
                         )
+                        if did_write and contact:
+                            await record_engage_outcome(
+                                db,
+                                site_id=draft.site_id,
+                                platform=contact.platform,
+                                author_identifier=contact.handle,
+                                fact_kind="reply_received",
+                                observed_at=now,
+                            )
                         await db.commit()
                         if did_write:
                             written += 1

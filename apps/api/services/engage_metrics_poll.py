@@ -35,10 +35,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import settings
 from apps.api.models.draft import Draft, DraftStatus
-from apps.api.models.engage_outcome import EngageOutcome
+from apps.api.models.engage_outcome import EngageOutcome, record_outcome
 from apps.api.models.post import Post
 from apps.api.models.social_account import SocialAccount
-from apps.api.services.engage_memory import record_engage_outcome
+from apps.api.services.engage_memory import contact_for_draft
 
 logger = structlog.get_logger()
 
@@ -213,7 +213,8 @@ async def run_engage_metrics_poll(db: AsyncSession) -> int:
                         )
                         continue
                     try:
-                        did_write = await record_engage_outcome(
+                        contact = await contact_for_draft(db, draft.id)
+                        did_write = await record_outcome(
                             db,
                             draft_id=draft.id,
                             site_id=draft.site_id,
@@ -224,6 +225,7 @@ async def run_engage_metrics_poll(db: AsyncSession) -> int:
                             platform_ref=day_key,
                             counts=counts,
                             strategy=draft.strategy,
+                            contact_bidx=contact.bidx if contact else None,
                             observed_at=now,
                         )
                         await db.commit()

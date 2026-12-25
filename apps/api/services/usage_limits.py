@@ -6,6 +6,7 @@ BYOK tier:  Unlimited — user provides their own keys for ALL required APIs.
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime, timezone
 
 import structlog
@@ -16,7 +17,8 @@ from apps.api.config import settings
 from apps.api.models.api_key import UserApiKey
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.site import Site
-from apps.api.models.visitor import IdentifiedVisitor, ResolutionLog
+from apps.api.models.visitor import ResolutionLog
+from apps.api.services.metrics import IdentifiedPopulation, identified_since_by_site
 from apps.api.services.redis_client import get_redis
 
 logger = structlog.get_logger()
@@ -25,7 +27,6 @@ BYOK_REQUIRED_PROVIDERS: set[str] = {
     "anthropic",
     "openrouter",
     "rb2b",
-    "proxycurl",
     "twitter",
     "facebook",
 }
@@ -91,14 +92,26 @@ async def check_resolution_attempt_budget(db: AsyncSession, site_id: str) -> boo
 
 async def get_identify_usage(db: AsyncSession, site_id: str) -> int:
     """Count identifications performed today for a site."""
-    today = await _today_start()
-    result = await db.execute(
-        select(func.count()).select_from(IdentifiedVisitor).where(
-            IdentifiedVisitor.site_id == site_id,
-            IdentifiedVisitor.resolved_at >= today,
-        )
+    usage = await identify_usage_by_site(db, [site_id], population=budget_population())
+    return usage.get(site_id, 0)
+
+
+async def identify_usage_by_site(
+    db: AsyncSession, site_ids: Sequence[str], *, population: IdentifiedPopulation
+) -> dict[str, int]:
+    """Today's identifications per site; a site with none is absent."""
+    return await identified_since_by_site(
+        db, site_ids, since=await _today_start(), population=population
     )
-    return result.scalar() or 0
+
+
+def budget_population() -> IdentifiedPopulation:
+    """Which identifications spend the daily budget.
+
+    Unconfirmed browser claims are free: a script could otherwise use up the
+    day's allowance.
+    """
+    return "exclude_browser_claims"
 
 
 async def get_enrich_usage(db: AsyncSession, site_id: str) -> int:

@@ -5,17 +5,17 @@ Waterfall enrichment — output of provider A becomes input for provider B:
 1. PDL Enrich (email → job title, company, LinkedIn URL, Twitter handle)
    1b. Apollo people/match — fallback when PDL has no record for the address
    1c. Email domain → company name/domain — free last resort, no job title
-2. Proxycurl (LinkedIn URL from step 1 → headline, summary, followers)
+2. (removed — Proxycurl shut down 2025-07-04; later steps keep their numbers)
 3. Twitter (handle from step 1 → bio, followers, topics)
 4. Deep Research (Claude API + web search → comprehensive social profile)
 
-Steps 2-4 consume step 1's OUTPUT, so a step-1 miss used to mean zero
+Steps 3-4 consume step 1's OUTPUT, so a step-1 miss used to mean zero
 enrichment for that visitor — and PDL, a US-centric B2B dataset, misses most
 non-US and small-company addresses. Steps 1b/1c exist to keep the waterfall
 producing something in that (common) case. Consumer mailboxes deliberately get
 nothing from 1c: an employer cannot be inferred from gmail.com.
 
-System-level API keys (PDL, Apollo, Proxycurl) are used automatically.
+System-level API keys (PDL, Apollo, Twitter) are used automatically.
 BYOK keys (user-provided) extend coverage when system keys are absent.
 """
 
@@ -30,10 +30,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
 
 from apps.api.config import settings
+from apps.api.definitions.intent_bands import DEEP_SIGNAL
 from apps.api.models.api_key import UserApiKey
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services.gemini_client import GeminiError, gemini_generate
+from apps.api.services.identity_classification import is_unconfirmed_capture
 from apps.api.services.key_vault import decrypt_key
 from apps.api.services.redis_client import get_redis
 from apps.api.services.usage_logger import log_api_call
@@ -126,7 +128,7 @@ ENRICHMENT_FIELDS: list[str] = [
 
 # Business rule: cache enrichment API results for 7 days (cost control —
 # the same email re-identified under another visitor/site must not re-pay
-# PDL/Proxycurl/Twitter). Misses are negative-cached too: a known-missing
+# PDL/Twitter). Misses are negative-cached too: a known-missing
 # person costs as much to re-query as a hit.
 ENRICH_CACHE_TTL_SECONDS = 7 * 86400
 _CACHE_MISS_MARKER = "__no_match__"
@@ -135,17 +137,6 @@ _CACHE_MISS_MARKER = "__no_match__"
 class _PDLNonTransientError(Exception):
     """PDL returned a non-transient, non-404 error (e.g. 401 bad key, 400).
     NOT a definitive no-match — the caller must leave the visitor retryable."""
-
-
-def _apply_proxycurl(profile, proxycurl_data: dict) -> None:
-    """Copy Proxycurl fields onto the profile. Never clobber an existing value
-    with a null/missing key — a partial 200 response must not wipe good data."""
-    if (v := proxycurl_data.get("linkedin_headline")) is not None:
-        profile.linkedin_headline = v
-    if (v := proxycurl_data.get("linkedin_summary")) is not None:
-        profile.linkedin_summary = v
-    if (v := proxycurl_data.get("linkedin_follower_count")) is not None:
-        profile.linkedin_follower_count = v
 
 
 def _apply_twitter(profile, twitter_data: dict) -> None:
@@ -228,7 +219,6 @@ class Enricher:
 
         Clay-style waterfall:
         1. PDL Enrich (email → professional data + social URLs)
-        2. Proxycurl (linkedin_url from step 1 → headline, summary, followers)
         3. Twitter (handle from step 1 → bio, followers, topics)
 
         Uses system API keys first, falls back to BYOK if available.
@@ -236,6 +226,8 @@ class Enricher:
         if not identified.email:
             logger.info("enrichment_skipped_no_email", visitor_id=visitor.visitor_id[:8])
             return None
+        if is_unconfirmed_capture(getattr(identified, "resolution_provider", None)):
+            return None  # never spend on a claim nobody has confirmed
 
         # Known-contact routing: if this email is already in the customer's CRM
         # list, they own its data — skip the paid enrichment waterfall entirely.
@@ -281,7 +273,7 @@ class Enricher:
         # ── Step 1b: PDL missed → Apollo person-match ──
         # PDL is a US-centric B2B dataset, so it 404s on most non-US and
         # small-company addresses. Before this fallback existed a PDL miss meant
-        # zero enrichment: steps 2 and 3 below consume PDL's own output, so they
+        # zero enrichment: step 3 below consumes PDL's own output, so it
         # cannot run without it.
         if not person_data:
             person_data = await self._enrich_apollo(identified.email, visitor=visitor)
@@ -303,16 +295,6 @@ class Enricher:
 
         # Upsert enrichment profile with whichever provider matched
         profile = await self._upsert_profile(visitor, person_data)
-
-        # ── Step 2: Cascade — Proxycurl (linkedin_url → details) ──
-        linkedin_url = person_data.get("linkedin_url") or (profile.linkedin_url if profile else None)
-        if linkedin_url:
-            proxycurl_key = self._get_system_proxycurl_key()
-            if proxycurl_key:
-                proxycurl_data = await self._enrich_proxycurl(linkedin_url, api_key=proxycurl_key, visitor=visitor)
-                if proxycurl_data:
-                    _apply_proxycurl(profile, proxycurl_data)
-                    logger.info("cascade_proxycurl_ok", visitor_id=visitor.visitor_id[:8])
 
         # ── Step 3: Cascade — Twitter (handle → bio/followers) ──
         # Runs when EITHER the official X bearer token OR the TwitterAPI.io
@@ -380,7 +362,7 @@ class Enricher:
         """Run BYOK enrichment using user's own API keys.
 
         Fills gaps left by cascade enrichment (e.g. if system has no
-        Proxycurl key, user can provide their own).
+        Twitter key, user can provide their own).
         """
         profile = await self._get_existing_profile(visitor)
         if not profile:
@@ -394,15 +376,6 @@ class Enricher:
             return None
 
         updated = False
-
-        # Proxycurl (fill if cascade didn't run or returned nothing)
-        if "proxycurl" in keys and profile.linkedin_url and not profile.linkedin_headline:
-            proxycurl_data = await self._enrich_proxycurl(
-                profile.linkedin_url, api_key=keys["proxycurl"], visitor=visitor
-            )
-            if proxycurl_data:
-                _apply_proxycurl(profile, proxycurl_data)
-                updated = True
 
         # Twitter (fill if cascade didn't run or returned nothing)
         if "twitter" in keys and profile.twitter_handle and not profile.twitter_bio:
@@ -467,12 +440,6 @@ class Enricher:
         """Calculate completeness from a live profile object."""
         filled = sum(1 for f in ENRICHMENT_FIELDS if getattr(profile, f, None))
         return round(filled / len(ENRICHMENT_FIELDS), 2)
-
-    @staticmethod
-    def _get_system_proxycurl_key() -> str | None:
-        """Return system-level Proxycurl API key (if configured)."""
-        key = settings.proxycurl_api_key
-        return key if key else None
 
     @staticmethod
     def _get_system_twitter_key() -> str | None:
@@ -673,37 +640,6 @@ class Enricher:
             logger.info("cascade_apollo_ok", email_prefix=email[:5])
             return data
 
-    async def _enrich_proxycurl(
-        self, linkedin_url: str, *, api_key: str, visitor: Visitor | None = None
-    ) -> dict:
-        cache_key = f"enrich:proxycurl:{hashlib.sha256(linkedin_url.strip().lower().encode()).hexdigest()}"
-        hit, cached = await self._cache_get(cache_key)
-        if hit:
-            return cached or {}
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            try:
-                resp = await client.get(
-                    "https://nubela.co/proxycurl/api/v2/linkedin",
-                    headers={"Authorization": f"Bearer {api_key}"},
-                    params={"url": linkedin_url},
-                )
-                if resp.status_code == 200:
-                    p = resp.json()
-                    data = {
-                        "linkedin_headline": p.get("headline"),
-                        "linkedin_summary": p.get("summary"),
-                        "linkedin_follower_count": p.get("follower_count"),
-                    }
-                    await self._cache_set(cache_key, data)
-                    await self._log_enrich(visitor, "proxycurl", "linkedin", True)
-                    return data
-                if resp.status_code == 404:
-                    await self._cache_set(cache_key, None)
-                await self._log_enrich(visitor, "proxycurl", "linkedin", resp.status_code == 200)
-            except httpx.HTTPError as e:
-                logger.error("proxycurl_error", error=str(e))
-        return {}
-
     async def _enrich_twitter(
         self, handle: str, *, api_key: str | None = None, visitor: Visitor | None = None
     ) -> dict:
@@ -816,8 +752,7 @@ class Enricher:
         """
         if not settings.enable_content_reader:
             return
-        # Match the social-intelligence intent gate (SOCIAL_CONTEXT_MIN_INTENT).
-        if (visitor.intent_score or 0) < 60:
+        if (visitor.intent_score or 0) < DEEP_SIGNAL:
             return
 
         try:

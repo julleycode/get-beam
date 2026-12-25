@@ -119,7 +119,7 @@ DESIRED STATE (job-change detection, same-tenant only)
                  separate from resolution/enrichment budgets)
                           │
                           ▼
-                 re-run existing provider tier (PDL / Proxycurl —
+                 re-run existing provider tier (PDL —
                  no new provider integration)
                           │
                           ▼
@@ -312,7 +312,7 @@ actual PII fields.
   co-op's consent model (`identity-coop_07-08-26`) exists and is live. v1 is same-tenant only.
 - Full longitudinal job history (every company a person has ever had on file, or every re-check
   attempt ever made). Only confirmed transitions are recorded, as a minimal before/after pair.
-- Any new enrichment provider integration. This SPEC re-uses the existing PDL/Proxycurl tier the
+- Any new enrichment provider integration. This SPEC re-uses the existing PDL tier the
   waterfall already has; no new vendor is added.
 - Auto-sending outreach as a direct result of a detected job change. Every trigger is a draft
   requiring human approval, matching Business Guardrail #1.
@@ -430,8 +430,9 @@ Research (verified against source during this SPEC session, per the task's Prior
   lives only in `EnrichmentProfile`, joined by `(site_id, visitor_id)` — confirms the comparison
   baseline for AC-5 is scoped per-site by construction, supporting the same-tenant-only decision
   (AC-11) as the natural default, not an arbitrary restriction.
-- Providers already returning job data: PDL and Proxycurl both return
-  `job_title`/`company_name`/`company_size`/`industry`/`seniority` today
+- Providers already returning job data: PDL returns
+  `job_title`/`company_name`/`company_size`/`industry`/`seniority` today (corrected: Proxycurl, since shut
+  down, only ever returned headline/summary/follower_count)
   (`apps/api/services/enricher.py:410,511-516,607-608`) — confirming AC-2/AC-3's "no new provider
   integration" requirement is achievable with existing wiring.
 - Reusable infra precedents: the celery `beat_schedule` crontab pattern, the identity-program

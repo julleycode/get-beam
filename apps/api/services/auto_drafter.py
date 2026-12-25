@@ -76,6 +76,13 @@ class AutoDrafter:
         Returns:
             A saved Draft instance, or None if generation is not possible.
         """
+        # Company exclusion list: first statement, before any LLM call.
+        if settings.company_exclusion_enabled:
+            from apps.api.services.company_exclusion import excluded_visitor_ids, log_applied
+
+            if await excluded_visitor_ids(self.db, visitor.site_id, [visitor.visitor_id]):
+                log_applied(visitor.site_id, "auto_draft", 1)
+                return None
         recent_posts = social_context.get("recent_posts", [])
         if len(recent_posts) < _MIN_POSTS_FOR_DRAFT:
             if not trigger_reason:
@@ -146,6 +153,12 @@ class AutoDrafter:
             platform=platform_str,
             draft_id=str(draft.id)[:8],
         )
+        # Slack approval (flag-gated). notify_draft_ready never raises: the
+        # draft above is already committed whatever Slack does.
+        if settings.slack_approval_enabled:
+            from apps.api.services.slack_notifier import notify_draft_ready
+
+            await notify_draft_ready(self.db, draft)
         return draft
 
     # ── Private helpers ────────────────────────────────────────────────

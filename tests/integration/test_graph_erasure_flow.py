@@ -365,6 +365,26 @@ async def test_t_i7_operator_lookup_reports_contributing_sites(
 
 
 @pytest.mark.asyncio
+async def test_t_i7e_operator_lookup_reports_who_still_holds_the_person(
+    admin_client, sessions
+):
+    from apps.api.models.visitor import IdentifiedVisitor
+    from apps.api.models.visitor_email import VisitorEmail
+
+    async with sessions() as s:
+        s.add(IdentifiedVisitor(site_id=SITE_A, visitor_id="v1", email=EMAIL))
+        s.add(VisitorEmail(site_id=SITE_B, visitor_id="v2", email=EMAIL, source="form_capture"))
+        s.add(IdentifiedVisitor(site_id="site_other", visitor_id="v3", email="x@example.com"))
+        await s.commit()
+
+    resp = await admin_client.get(
+        "/api/v1/privacy/graph-identity", params={"email": EMAIL}
+    )
+    assert resp.json()["holding_site_ids"] == sorted([SITE_A, SITE_B])
+    assert EMAIL not in resp.text
+
+
+@pytest.mark.asyncio
 async def test_t_i7b_lookup_requires_exactly_one_selector(admin_client):
     both = await admin_client.get(
         "/api/v1/privacy/graph-identity",

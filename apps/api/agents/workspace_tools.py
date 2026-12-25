@@ -25,7 +25,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents.prompt_safety import clean_text, sanitize_profiles
 from apps.api.agents.segmenter import build_visitor_profiles
 from apps.api.models.campaign import Campaign
-from apps.api.models.draft import Draft, DraftStatus
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.segment import Segment, SegmentMember
 from apps.api.models.site import Site
@@ -34,6 +33,8 @@ from apps.api.models.user import User
 from apps.api.models.visitor import Visitor
 from apps.api.services.content_reader import build_recent_content
 from apps.api.services.gemini_client import ToolSpec
+from apps.api.services.metrics import pending_drafts_count
+from apps.api.services.team import accessible_sites, get_membership_role
 
 _NO_ARGS = {"type": "object", "properties": {}}
 _SITE_ID_ARG = {
@@ -87,23 +88,31 @@ async def site_snapshot(db: AsyncSession, site: Site) -> dict:
 
 
 async def _owned_site(db: AsyncSession, user: User, site_id: object) -> Site | None:
-    """Resolve a model-supplied site_id to one of the CALLER'S sites, or None."""
+    """Resolve a model-supplied site_id to a site the CALLER can read, or None.
+
+    Own sites plus any shared with them through an active team membership.
+    Every tool here is read-only, so viewer access is sufficient; the None
+    return keeps the existing no-such-id-vs-not-yours indistinguishability.
+    """
     if not isinstance(site_id, str) or not site_id or len(site_id) > 50:
         return None
-    return (
-        await db.execute(
-            select(Site).where(Site.site_id == site_id, Site.user_id == user.id)
-        )
+    site = (
+        await db.execute(select(Site).where(Site.site_id == site_id))
     ).scalar_one_or_none()
+    if site is None:
+        return None
+    if site.user_id == user.id:
+        return site
+    if await get_membership_role(db, site.user_id, user.id) is None:
+        return None
+    return site
 
 
 def build_ask_tools(db: AsyncSession, user: User) -> list[ToolSpec]:
     """The /ai/ask allowlist: read-only lookups over the caller's workspace."""
 
     async def list_sites() -> dict:
-        rows = (
-            await db.execute(select(Site).where(Site.user_id == user.id))
-        ).scalars().all()
+        rows = [s for s, _ in await accessible_sites(db, user)]
         return {
             "sites": [
                 {
@@ -175,15 +184,18 @@ def build_ask_tools(db: AsyncSession, user: User) -> list[ToolSpec]:
             seg_uuid = uuid.UUID(str(segment_id))
         except (TypeError, ValueError, AttributeError):
             return {"error": "segment not found"}
-        seg = (
+        row = (
             await db.execute(
-                select(Segment)
+                select(Segment, Site)
                 .join(Site, Site.site_id == Segment.site_id)
-                .where(Segment.id == seg_uuid, Site.user_id == user.id)
+                .where(Segment.id == seg_uuid)
             )
-        ).scalar_one_or_none()
-        if seg is None:
+        ).first()
+        # Membership-aware: the segment's SITE must be one the caller can read
+        # (own, or shared via an active team membership).
+        if row is None or await _owned_site(db, user, row[1].site_id) is None:
             return {"error": "segment not found"}
+        seg = row[0]
         try:
             limit_n = max(1, min(int(limit), 10))
         except (TypeError, ValueError):
@@ -263,14 +275,7 @@ def build_ask_tools(db: AsyncSession, user: User) -> list[ToolSpec]:
         }
 
     async def get_pending_drafts_count() -> dict:
-        pending = (
-            await db.execute(
-                select(func.count())
-                .select_from(Draft)
-                .where(Draft.user_id == user.id, Draft.status == DraftStatus.pending)
-            )
-        ).scalar() or 0
-        return {"pending_drafts": int(pending)}
+        return {"pending_drafts": await pending_drafts_count(db, user.id)}
 
     return [
         ToolSpec(

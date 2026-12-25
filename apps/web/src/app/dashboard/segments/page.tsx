@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useIsViewer } from "@/lib/use-site-role";
 
 function priorityColor(priority: string) {
   switch (priority) {
@@ -27,6 +28,7 @@ function priorityColor(priority: string) {
 export default function SegmentsPage() {
   const searchParams = useSearchParams();
   const [siteId, setSiteId] = useState(searchParams.get("site") || "");
+  const isViewer = useIsViewer(siteId);
   const [triggering, setTriggering] = useState(false);
   const [triggerError, setTriggerError] = useState<string | null>(null);
   const [generatingId, setGeneratingId] = useState<string | null>(null);
@@ -93,7 +95,7 @@ export default function SegmentsPage() {
         actions={
           <>
             <SiteSelector value={siteId} onChange={setSiteId} />
-            {siteId && (
+            {siteId && !isViewer && (
               <Button size="sm" onClick={handleTrigger} disabled={triggering}>
                 {triggering ? "Running..." : "Re-run segmentation"}
               </Button>
@@ -123,9 +125,11 @@ export default function SegmentsPage() {
           title="No segments yet"
           description="Segments are auto-generated when 10+ new visitors are enriched. You can also trigger one manually."
           action={
-            <Button size="sm" onClick={handleTrigger} disabled={triggering}>
-              {triggering ? "Running..." : "Re-run segmentation"}
-            </Button>
+            isViewer ? undefined : (
+              <Button size="sm" onClick={handleTrigger} disabled={triggering}>
+                {triggering ? "Running..." : "Re-run segmentation"}
+              </Button>
+            )
           }
         />
       ) : (
@@ -137,14 +141,16 @@ export default function SegmentsPage() {
                   <CardTitle className="text-base">{seg.name}</CardTitle>
                   <div className="flex items-center gap-1.5">
                     <Badge variant={priorityColor(seg.priority)}>{seg.priority}</Badge>
-                    <IconButton
-                      label={`Delete segment ${seg.name}`}
-                      danger
-                      onClick={() => handleDelete(seg.id, seg.name)}
-                      disabled={deletingId !== null}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </IconButton>
+                    {!isViewer && (
+                      <IconButton
+                        label={`Delete segment ${seg.name}`}
+                        danger
+                        onClick={() => handleDelete(seg.id, seg.name)}
+                        disabled={deletingId !== null}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </IconButton>
+                    )}
                   </div>
                 </div>
                 <CardDescription>{seg.description}</CardDescription>
@@ -170,15 +176,17 @@ export default function SegmentsPage() {
                     <p className="mt-1">{seg.messaging_angle}</p>
                   </div>
                 )}
-                <Button
-                  size="sm"
-                  className="w-full"
-                  onClick={() => handleGenerateCampaign(seg.id)}
-                  disabled={generatingId !== null}
-                >
-                  <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                  {generatingId === seg.id ? "Generating campaign..." : "Generate campaign"}
-                </Button>
+                {!isViewer && (
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    onClick={() => handleGenerateCampaign(seg.id)}
+                    disabled={generatingId !== null}
+                  >
+                    <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                    {generatingId === seg.id ? "Generating campaign..." : "Generate campaign"}
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ))}

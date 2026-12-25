@@ -23,9 +23,14 @@ import {
   Gift,
   Bot,
   Target,
+  Building2,
+  Sparkles,
+  Compass,
+  UserPlus,
 } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ClerkAppShell } from "@/components/clerk-app-shell";
+import { INVITE_ONLY_DETAIL } from "@/lib/apply-options";
 import { api } from "@/lib/api";
 import { useBillingStatus } from "@/lib/use-billing";
 import { planLabel } from "@/lib/plans";
@@ -62,8 +67,17 @@ const EASYTRACK_ITEMS: NavItem[] = [
   { href: "/dashboard/segments", label: "Segments", icon: Layers, tour: "segments" },
   { href: "/dashboard/campaigns", label: "Campaigns", icon: Megaphone, tour: "campaigns" },
   { href: "/dashboard/outcomes", label: "Outcomes", icon: Target },
+  { href: "/dashboard/accounts", label: "Accounts", icon: Building2 },
+  { href: "/dashboard/content-opportunities", label: "Content Ideas", icon: Sparkles },
   { href: "/dashboard/connectors", label: "Connectors", icon: Plug, tour: "connectors" },
 ];
+
+// First in the menu, but only when the deployment has Strategy switched on.
+const STRATEGY_ITEM: NavItem = {
+  href: "/dashboard/strategy",
+  label: "Strategy",
+  icon: Compass,
+};
 
 const EASYENGAGE_ITEMS: NavItem[] = [
   { href: "/dashboard/feed", label: "Feed", icon: Rss, tour: "feed" },
@@ -75,6 +89,7 @@ const EASYENGAGE_ITEMS: NavItem[] = [
 const GENERAL_ITEMS: NavItem[] = [
   { href: "/dashboard/feature-board", label: "Feature Board", icon: Lightbulb },
   { href: "/dashboard/referrals", label: "Referrals", icon: Gift },
+  { href: "/dashboard/team", label: "Team", icon: UserPlus },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
 ];
 
@@ -206,6 +221,29 @@ function ClerkSignOutButton() {
     >
       Sign out
     </Button>
+  );
+}
+
+/** Signed in, but the email has no invite: without this the dashboard is blank. */
+function NotInvited() {
+  return (
+    <main className="flex min-h-screen items-center justify-center p-6">
+      <div className="max-w-md space-y-4 text-center">
+        <h1 className="font-serif text-2xl font-semibold tracking-tight">
+          This email isn&apos;t on the invite list
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Beam is invite-only right now. If you were invited at another address,
+          sign out and use that one. Otherwise, apply for access.
+        </p>
+        <div className="flex items-center justify-center gap-2">
+          <Button asChild size="sm">
+            <Link href="/apply">Apply for access</Link>
+          </Button>
+          {HAS_CLERK ? <ClerkSignOutButton /> : <LegacySignOutButton />}
+        </div>
+      </div>
+    </main>
   );
 }
 
@@ -359,6 +397,8 @@ function ClerkTokenGate({ children }: { children: React.ReactNode }) {
 function SidebarBody({
   userEmail,
   isAdmin,
+  showStrategy,
+  showTeam,
   pathname,
   onNavigate,
   onReplayTour,
@@ -366,12 +406,19 @@ function SidebarBody({
 }: {
   userEmail: string;
   isAdmin: boolean;
+  showStrategy: boolean;
+  showTeam: boolean;
   pathname: string;
   onNavigate?: () => void;
   onReplayTour?: () => void;
   /** href → why this tab isn't useful yet. Absent href = not dimmed. */
   dimMap?: Record<string, string>;
 }) {
+  const generalItems = showTeam
+    ? GENERAL_ITEMS
+    : GENERAL_ITEMS.filter((item) => item.href !== "/dashboard/team");
+  const trackItems = showStrategy ? [STRATEGY_ITEM, ...EASYTRACK_ITEMS] : EASYTRACK_ITEMS;
+
   return (
     <>
       <div className="mb-6">
@@ -385,7 +432,7 @@ function SidebarBody({
         <p className="px-3 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Track
         </p>
-        {EASYTRACK_ITEMS.filter((item) => !item.adminOnly || isAdmin).map((item) => (
+        {trackItems.filter((item) => !item.adminOnly || isAdmin).map((item) => (
           <NavLink
             key={item.href}
             href={item.href}
@@ -420,7 +467,7 @@ function SidebarBody({
 
         <Separator className="my-2" />
 
-        {GENERAL_ITEMS.map((item) => (
+        {generalItems.map((item) => (
           <NavLink
             key={item.href}
             href={item.href}
@@ -491,13 +538,15 @@ function DashboardLayoutInner({
   const [tourOpen, setTourOpen] = useState(false);
 
   // Shared ["me"] cache with the Overview page — one /auth/me request, not two.
-  const { data: me, isError: meError } = useQuery({
+  const { data: me, isError: meError, error: meErrorDetail } = useQuery({
     queryKey: ["me"],
     queryFn: () => api.getMe(),
     staleTime: 5 * 60_000,
   });
   const userEmail = me?.email ?? "";
   const isAdmin = me?.is_admin === true;
+  const showStrategy = me?.strategy_enabled === true;
+  const showTeam = me?.team_enabled === true;
 
   // Progressive nav gating: tabs are only useful once their prerequisite data
   // exists. Gated on `me` so they don't fire before the auth token is synced.
@@ -568,6 +617,10 @@ function DashboardLayoutInner({
   // <TabIntro> the first time it's opened. The full tour stays available on
   // demand from the Help button in the sidebar (onReplayTour → setTourOpen).
 
+  if (meError && meErrorDetail?.message === INVITE_ONLY_DETAIL) {
+    return <NotInvited />;
+  }
+
   if (isOnboarding) {
     return (
       <div className="flex min-h-screen flex-col">
@@ -614,6 +667,8 @@ function DashboardLayoutInner({
         <SidebarBody
           userEmail={userEmail}
           isAdmin={isAdmin}
+          showStrategy={showStrategy}
+          showTeam={showTeam}
           pathname={pathname}
           onReplayTour={() => setTourOpen(true)}
           dimMap={dimMap}
@@ -630,6 +685,8 @@ function DashboardLayoutInner({
             <SidebarBody
               userEmail={userEmail}
               isAdmin={isAdmin}
+              showStrategy={showStrategy}
+              showTeam={showTeam}
               pathname={pathname}
               onNavigate={() => setMobileNavOpen(false)}
               onReplayTour={() => setTourOpen(true)}
@@ -639,7 +696,7 @@ function DashboardLayoutInner({
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
 
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar (below md) */}
         <header className="flex items-center gap-3 border-b border-border bg-card px-4 py-3 md:hidden">
           <button

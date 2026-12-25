@@ -32,11 +32,8 @@ from apps.api.models.database import Base
 # email_ciphertext keyed by the same blind index this queue already carries, so
 # it must be erased in the same sweep — otherwise decryptable PII for an erased
 # person survives the erasure.
-# "engage_contact_memory" rows are deleted; "engage_outcomes" rows are only
-# UNLINKED (contact_bidx set NULL), because the rest of the row is Beam's own
-# non-PII analytics. Every name here needs a branch in
-# graph_erasure._process_claimed — without one the request still ends "done"
-# having erased nothing.
+# "engage_contact_memory" rows are deleted; "engage_outcomes" rows only lose their
+# contact key. A name added here also needs a branch in graph_erasure._process_claimed.
 ERASURE_TARGETS: tuple[str, ...] = (
     "beam_identity_graph",
     "identity_signals",
@@ -61,12 +58,6 @@ class ErasureRequest(Base):
     __table_args__ = (
         Index("idx_erasure_requests_status_created", "status", "created_at"),
         Index("idx_erasure_requests_site", "requesting_site_id"),
-        # engage_memory._erasure_requested runs on every outcome write.
-        Index(
-            "ix_erasure_requests_author_bidx_list",
-            "author_bidx_list",
-            postgresql_using="gin",
-        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -84,8 +75,8 @@ class ErasureRequest(Base):
     fingerprint_list: Mapped[list[str] | None] = mapped_column(
         ARRAY(String(64)), nullable=True
     )
-    # Social-handle blind indexes (engage_memory.derive_author_bidx). Also read as a
-    # tombstone: a contact named here is never given a new engagement key.
+    # Blind indexes of the person's social handles. Rows are kept after processing,
+    # which is what stops engage memory from being written for them again.
     author_bidx_list: Mapped[list[str] | None] = mapped_column(
         ARRAY(String(64)), nullable=True
     )

@@ -411,8 +411,11 @@ async def _acquire_slot(key: str) -> bool | None:
 
     try:
         r = get_redis()
-        n = int(await r.incr(key))
-        await r.expire(key, _INFLIGHT_TTL_SECONDS)
+        # One transaction: a slot counted without its TTL would never free itself.
+        async with r.pipeline(transaction=True) as pipe:
+            pipe.incr(key)
+            pipe.expire(key, _INFLIGHT_TTL_SECONDS)
+            n = int((await pipe.execute())[0])
         if n > settings.paid_max_inflight_per_payer:
             await r.decr(key)
             return False

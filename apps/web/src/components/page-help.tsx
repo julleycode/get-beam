@@ -6,6 +6,8 @@
 //   • agent detection: apps/api/services/agent_classifier.py + agent_verification.py
 //   • outreach guardrail: draft → approve → send, never auto-send
 
+import { RESOLUTION_FLOOR } from "@/lib/definitions";
+
 function Help({
   title,
   children,
@@ -32,7 +34,7 @@ export function VisitorsHelp() {
       <ul className="space-y-1 text-muted-foreground">
         <li>
           <span className="font-medium text-foreground">Identified</span> — resolved
-          to a real person (needs intent 20+).
+          to a real person (needs intent {RESOLUTION_FLOOR}+).
         </li>
         <li>
           <span className="font-medium text-foreground">Enriched</span> — LinkedIn,

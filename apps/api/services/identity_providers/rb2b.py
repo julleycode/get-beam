@@ -10,6 +10,7 @@ from apps.api.models.visitor import Visitor
 from apps.api.services.identity_providers.base import (
     ProviderUnavailableError,
     _http_retry,
+    query_ip,
 )
 
 logger = structlog.get_logger()
@@ -179,14 +180,14 @@ class RB2BMixin:
                 "https://api.rb2b.com/api/v1/ip_to_hem",
                 headers=rb2b_headers,
                 json={
-                    "ip_address": visitor.ip_address,
+                    "ip_address": query_ip(self, visitor),
                     "user_agent": getattr(visitor, "user_agent", "") or "",
                     "include_sha256": True,
                 },
             )
 
             if resp.status_code == 404:
-                logger.debug("rb2b_no_match", ip=visitor.ip_address[:8])
+                logger.debug("rb2b_no_match", ip=query_ip(self, visitor)[:8])
                 return None
             if resp.status_code in (401, 403):
                 # Account/permission failure, not a verdict about this visitor.
@@ -210,7 +211,7 @@ class RB2BMixin:
             hem_data = resp.json()
             results = hem_data.get("results", [])
             if not results:
-                logger.debug("rb2b_no_hem", ip=visitor.ip_address[:8])
+                logger.debug("rb2b_no_hem", ip=query_ip(self, visitor)[:8])
                 return None
 
             def _raw_score(row: dict) -> float:
@@ -223,7 +224,7 @@ class RB2BMixin:
             md5 = best.get("md5")
             hem = md5 or best.get("sha256")
             if not hem:
-                logger.debug("rb2b_no_hem_hash", ip=visitor.ip_address[:8])
+                logger.debug("rb2b_no_hem_hash", ip=query_ip(self, visitor)[:8])
                 return None
 
             # Step 2: HEM → Business Profile (name/LinkedIn; email often hashed)
@@ -244,7 +245,7 @@ class RB2BMixin:
                 logger.debug(
                     "rb2b_profile_unavailable",
                     status=profile_resp.status_code,
-                    ip=visitor.ip_address[:8],
+                    ip=query_ip(self, visitor)[:8],
                 )
 
             # Step 3: Full Business Enrichment — plaintext work email when available.
@@ -266,7 +267,7 @@ class RB2BMixin:
                     if enriched and enriched.get("email"):
                         logger.info(
                             "rb2b_identity_business_email",
-                            ip=visitor.ip_address[:8],
+                            ip=query_ip(self, visitor)[:8],
                         )
                 elif enrich_resp.status_code not in (404, 403, 400):
                     logger.warning(
@@ -278,7 +279,7 @@ class RB2BMixin:
             if not parsed:
                 logger.debug(
                     "rb2b_no_identity_in_profile",
-                    ip=visitor.ip_address[:8],
+                    ip=query_ip(self, visitor)[:8],
                 )
                 return None
             return parsed

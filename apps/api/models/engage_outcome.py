@@ -23,10 +23,11 @@ joins go to ``sites.site_id`` directly, NEVER to ``sites.id``.
 reply's body is never persisted, never passed into ``record_outcome``, and never
 logged. ``platform_ref`` holds an *id* (or a date key), which is not a body.
 
-**``contact_bidx`` is the only PII-derived column (Phase 2).** It is a blind index
-of the contact's handle, minted by ``services/engage_memory.py`` for NEW rows only
-and never backfilled. Erasure UNLINKS it (sets NULL) and keeps the row, because
-the rest is Beam's own analytics and feeds the site's track record.
+**``contact_bidx`` is the only personal data here (Phase 2).** It is a blind index of
+the contact we replied to, set for new rows only and only while
+``engage_memory_enabled`` is ON. Erasure sets it to NULL and keeps the row, because
+the rest is Beam's own post facts that the track record needs. It is never
+backfilled: that could re-create a key for someone already erased.
 """
 
 import uuid
@@ -108,12 +109,11 @@ class EngageOutcome(Base):
     # Denormalized from Draft.strategy so the Phase 3a per-playbook aggregate is
     # a single-table scan. playbook == Draft.strategy (pinned here).
     strategy: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
-    observed_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    # Phase 2: see the module docstring. NULL = contact unknown or erased.
     contact_bidx: Mapped[Optional[str]] = mapped_column(
         String(64), nullable=True, index=True
+    )
+    observed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -171,17 +171,13 @@ async def record_outcome(
     platform_ref: Optional[str] = None,
     counts: Optional[dict[str, Optional[int]]] = None,
     strategy: Optional[str] = None,
-    observed_at: Optional[datetime] = None,
     contact_bidx: Optional[str] = None,
+    observed_at: Optional[datetime] = None,
 ) -> bool:
     """Write one outcome fact. Returns True when a row was inserted or updated.
 
     NEVER accepts a text/body argument — that is the structural half of AC-6.
     ``counts`` carries only the four integer engagement counters.
-
-    ``contact_bidx`` is stored on INSERT only. It is deliberately absent from the
-    metrics upsert's SET list, so a re-poll can neither backfill a historical row
-    nor restore a key that erasure removed.
 
     Write semantics differ by kind (A3b):
     - ``metrics_snapshot`` → ON CONFLICT DO UPDATE (latest-wins; the counters are
@@ -208,8 +204,8 @@ async def record_outcome(
         "quote_count": counts.get("quote_count"),
         "reply_count": counts.get("reply_count"),
         "strategy": strategy,
-        "observed_at": observed_at,
         "contact_bidx": contact_bidx,
+        "observed_at": observed_at,
     }
 
     stmt = pg_insert(EngageOutcome).values(**values)

@@ -19,7 +19,7 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex items-center justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <h1 className="flex items-center gap-1.5 text-2xl font-serif font-semibold tracking-tight">
         {title}
         {info ? (

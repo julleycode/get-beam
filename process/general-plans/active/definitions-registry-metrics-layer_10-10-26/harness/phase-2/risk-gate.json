@@ -1,0 +1,10 @@
+{
+  "task": "Metrics layer phase 2: one calculation per headline number",
+  "planPath": "process/general-plans/active/definitions-registry-metrics-layer_10-10-26/phase-2-metrics-layer_PLAN_12-10-26.md",
+  "riskLevel": "medium",
+  "riskClasses": ["billing/credits (by effect)"],
+  "mustStopBeforeFinalize": true,
+  "humanApprovalRequired": true,
+  "approver": "founder",
+  "why": "No rule and no value changes, but get_identify_usage is rewritten. It is the input to the check that allows or blocks paid lookups, so a wrong count would let a site pass its cap or block it wrongly."
+}

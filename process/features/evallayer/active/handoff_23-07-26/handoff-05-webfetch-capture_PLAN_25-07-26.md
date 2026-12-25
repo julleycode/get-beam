@@ -15,7 +15,7 @@ metadata:
 
 **Date**: 25-07-26
 **Complexity**: COMPLEX (single phase; new trust boundary + cross-runtime web↔API wiring)
-**Status**: ⏳ PLANNED
+**Status**: CODE DONE, on main (`agent_fetch_beacon.py`, `apps/web/src/lib/fetch-beacon.ts`). Corrected 24-12-26.
 **Program:** Handoff Detection (`handoff_23-07-26`) — new phase added after H1–H4 (all DONE)
 **Umbrella:** `process/features/evallayer/active/handoff_23-07-26/handoff-umbrella_PLAN_23-07-26.md`
 **SPEC (governs all phases; INNER loop skips SPEC):** `process/features/evallayer/active/handoff_23-07-26/handoff_SPEC_23-07-26.md`

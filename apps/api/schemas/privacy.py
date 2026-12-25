@@ -18,6 +18,8 @@ class GraphIdentityLookupOut(BaseModel):
     exists: bool
     row_count: int
     contributing_site_ids: list[str]
+    # Sites whose own records still hold this email (a lower bound).
+    holding_site_ids: list[str] = []
     erased_tombstone: bool
     matched_by: str
 

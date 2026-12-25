@@ -7,7 +7,7 @@ feature: visitors-identity
 
 # Seed Verified Visitors + TinyFish Enrichment — PLAN (COMPLEX, 2 workstreams)
 
-**Status**: PLANNED — validated CONDITIONAL
+**Status**: CODE DONE, on main (`1e975c2`, `86fa8d4`, `f4ab833`, `cf7c879`). Corrected 24-12-26; this line had said PLANNED.
 **Complexity**: COMPLEX
 
 TL;DR: (A) new idempotent `scripts/seed_verified_visitors.py`, fail-closed to a localhost DSN, 5 fake `example.com` people with emailable provider `form_capture`. (B) new `services/tinyfish_client.py` + `services/tinyfish_reader.py`, wired as enricher Step 4c after the GitHub reader, writing ONLY `social_context["web"]` + empty profile fields. Flag `tinyfish_enrichment_enabled` default OFF.

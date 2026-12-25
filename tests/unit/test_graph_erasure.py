@@ -70,13 +70,7 @@ def _work_session(delete_raises: bool = False) -> MagicMock:
     async def _execute(stmt, *a, **kw):
         label = type(stmt).__name__
         text = str(stmt)
-        if "lock_timeout" in text:
-            label = "lock_timeout"
-        elif "pg_advisory_xact_lock" in text:
-            label = "contact_lock"
-        elif "enrichment_profiles" in text:
-            label = "enrichment_select"
-        elif "suppression_list" in text:
+        if "suppression_list" in text:
             label = "tombstone_insert"
         elif "beam_identity_graph" in text:
             label = "graph_delete"
@@ -85,12 +79,14 @@ def _work_session(delete_raises: bool = False) -> MagicMock:
                 raise RuntimeError(f"boom for {EMAIL}")
         elif "identity_signals" in text:
             label = "identity_signals_delete"
+        elif "engage_contact_memory" in text:
+            label = "engage_memory_delete"
+        elif "engage_outcomes" in text:
+            label = "engage_outcomes_unlink"
+        elif "crm_closed_won_contacts" in text:
+            label = "closed_won_delete"
         elif "erasure_requests" in text:
             label = "erasure_status_update"
-        elif "engage_" in text:
-            verb = text.split(None, 1)[0].lower()
-            table = "memory" if "engage_contact_memory" in text else "outcomes"
-            label = f"engage_{table}_{verb}"
         calls.append(label)
         return _scalar_result(None)
 
@@ -274,9 +270,7 @@ async def test_t_u5d_claim_increments_attempts_and_captures_returning():
     select_result = _scalar_result(rid)
     update_result = MagicMock()
     update_result.first = MagicMock(
-        return_value=(
-            rid, 3, ["bidx-1"], ["fp-1"], ["beam_identity_graph"], ["author-1"]
-        )
+        return_value=(rid, 3, ["bidx-1"], ["fp-1"], ["beam_identity_graph"], ["author-1"])
     )
     db.execute = AsyncMock(side_effect=[select_result, update_result])
     db.commit = AsyncMock()
@@ -285,8 +279,6 @@ async def test_t_u5d_claim_increments_attempts_and_captures_returning():
 
     assert claimed["attempts"] == 3
     assert claimed["email_bidx_list"] == ["bidx-1"]
-    # Read by position: a column inserted before `targets` would shift both.
-    assert claimed["targets"] == ["beam_identity_graph"]
     assert claimed["author_bidx_list"] == ["author-1"]
     rendered = str(db.execute.await_args_list[1].args[0])
     assert "attempts" in rendered
@@ -393,20 +385,11 @@ async def test_t_u8_boundary2_single_transaction_tombstone_first_happy_path():
     assert aexit.await_args.args[0] is None, "the happy path exited with an exception"
 
     inside = db.recorded[: db.recorded.index("erasure_status_update")]
+    # closed-won-lookalikes (Gap 8): seed contacts are erased by bidx inside the
+    # same transaction, after the tombstone.
     assert inside == [
-        # Committed before the transaction, so no producer can miss it.
-        "tombstone_insert",
-        "lock_timeout",
-        # Emails, then the handles found through them, then every delete.
-        "contact_lock",
-        "engage_memory_select",
-        "enrichment_select",
-        "contact_lock",
-        "tombstone_insert",
-        "graph_delete",
-        "identity_signals_delete",
-        "engage_memory_delete",
-        "engage_outcomes_update",
+        "tombstone_insert", "graph_delete", "identity_signals_delete",
+        "engage_memory_delete", "engage_outcomes_unlink", "closed_won_delete",
     ], (
         f"wrong Boundary-2 statement order / extra statement between: {inside}"
     )

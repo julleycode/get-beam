@@ -1,18 +1,8 @@
-"""Cross-tenant engagement benchmark — pooled, k-anonymous aggregates.
+"""Cross-tenant reply-strategy aggregate: pooled counts, k-anonymous (engage Phase 2).
 
-engage-learning-agent Phase 2 (AC-9/AC-10). Mirrors ``campaign_benchmark``: a row
-says only "in this category, this reply approach reached this many contacts and
-this many responded, pooled over N sites, for this week".
-
-* **No tenant identifier, no contact key, no text authored by anyone.**
-  ``category_normalized`` and ``strategy`` both come from closed vocabularies.
-* **No prior-period or delta column**, and a published period is never rewritten —
-  differencing two values near the k-floor could expose one tenant.
-* Nothing references a person, so GDPR erasure has nothing to sweep here.
-
-``contributing_site_count`` counts sites. The k-floor is applied to distinct site
-owners, which are not stored, so this can be larger than what the floor saw. It must
-never appear on a tenant-visible surface.
+Same privacy shape as ``campaign_benchmark``: no site, person or free text, so there
+is nothing here for an erasure request to match. A row exists only when at least
+``ENGAGE_BENCHMARK_K_FLOOR`` accounts contributed to it.
 """
 
 import uuid
@@ -39,19 +29,16 @@ class EngageBenchmark(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
+    # From the closed vocabulary in services/campaign_benchmark.py, never raw text.
     category_normalized: Mapped[str] = mapped_column(String(50), nullable=False)
     strategy: Mapped[str] = mapped_column(String(50), nullable=False)
-    # ISO week label, e.g. "2026-W33", with its exact half-open UTC bounds.
+    # ISO week label, e.g. "2026-W33".
     period: Mapped[str] = mapped_column(String(20), nullable=False)
-    period_start: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
-    period_end: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
     sends: Mapped[int] = mapped_column(Integer, nullable=False)
-    sample_contacts: Mapped[int] = mapped_column(Integer, nullable=False)
+    replies: Mapped[int] = mapped_column(Integer, nullable=False)
+    contacts: Mapped[int] = mapped_column(Integer, nullable=False)
     positive_contacts: Mapped[int] = mapped_column(Integer, nullable=False)
+    # An anonymity parameter, not a stat: never show it to a tenant.
     contributing_site_count: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

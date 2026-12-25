@@ -209,3 +209,17 @@ Three adversarial review lenses never completed (the workflow agents died on env
 2. **`implementation-blast-radius` unknown.** Which existing tests assert that a form capture DOES produce an identified visitor or DOES write the graph is unknown (those tests will need deliberate inversion, not deletion). Whether a migration is needed is unknown.
 3. **`better-alternative` never evaluated.** No competing design was scored against the chosen candidate-tier approach. The product decision is locked; INNOVATE may still compare mechanisms *within* it.
 4. **Unmeasured:** whether `site_id` is enumerable in bulk from any public surface (affects attack scale, not validity — one target's page source suffices); and the real share of `beam_identity_graph` rows currently seeded by `form_capture` (determines the graph-growth cost of this change and whether retroactive cleanup is worth a follow-up task).
+
+---
+
+## Build status (24-12-26)
+
+Built behind `browser_capture_review_enabled`, default OFF. Migration `b9e3d7f25a14`.
+
+- AC-1 to AC-8 have tests in `tests/integration/test_browser_capture_review.py`, which posts to the
+  public ingest endpoint and then runs the real sweep. AC-9 to AC-11 rest on the existing suites.
+- Sink census: CSV export, CRM push and ad-audience push all read
+  `csv_exporter._get_segment_visitors`, which asks `is_emailable_identity`. The owner's own surfaces
+  (dashboard, digest, hot alert) still show the unconfirmed address, on purpose (AC-8).
+- Still true with the flag OFF: anyone who knows a site id can create an emailable identity.
+- Cost of turning it on: every genuine form capture needs one click to confirm.

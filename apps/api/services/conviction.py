@@ -7,6 +7,8 @@ compose the strongest 2-3 signals available — role/company, return visits, the
 pages they hit, attention depth — plus the intent score.
 """
 
+from apps.api.definitions.intent_bands import HIGH_INTENT
+
 # Substrings in a page path that signal buying intent.
 _HOT_PAGES = (
     ("pricing", "pricing"),
@@ -18,8 +20,6 @@ _HOT_PAGES = (
     ("contact", "contact"),
     ("/book", "booking"),
 )
-
-HIGH_INTENT = 40
 
 
 def _hot_page(pages: list[str] | None) -> str | None:

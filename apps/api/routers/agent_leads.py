@@ -48,7 +48,7 @@ async def list_agent_leads(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> AgentLeadListResponse:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     rows = (
         await db.execute(
             select(AgentLead)

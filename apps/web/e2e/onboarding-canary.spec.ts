@@ -106,7 +106,7 @@ async function mockFeedback(page: Page) {
 
 /** No third-party network I/O in CI, and a tile that always succeeds. */
 async function mockTiles(page: Page) {
-  await page.route("**/tile.openstreetmap.org/**", (route) =>
+  await page.route("**/*.tile.openstreetmap.org/**", (route) =>
     route.fulfill({ status: 200, contentType: "image/png", body: PNG_1PX }),
   );
 }

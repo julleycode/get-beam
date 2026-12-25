@@ -11,8 +11,12 @@ import structlog
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.definitions.predicates import (
+    candidate_filter,
+    high_intent_filter,
+    identified_filter,
+)
 from apps.api.models.visitor import Visitor
-from apps.api.services.kpi import HIGH_INTENT
 
 logger = structlog.get_logger()
 
@@ -47,19 +51,12 @@ async def compute_timeseries(db: AsyncSession, site_id: str, days: int = 30) -> 
     since = datetime.utcnow() - timedelta(days=days)
     day = func.date(Visitor.last_seen)
     # case()-sum instead of count().filter() for SQLite (tests) portability.
-    identified_case = case((Visitor.identity_status == "identified", 1), else_=0)
+    identified_case = case((identified_filter(), 1), else_=0)
     # Identity-honesty Phase 1 (B4) — explicit decision for this site: candidates
     # get their OWN daily series, never folded into `identified`, never dropped.
     # The chart therefore matches the funnel's own identified/candidates split.
-    candidate_case = case((Visitor.identity_status == "candidate", 1), else_=0)
-    high_intent_case = case(
-        (
-            (Visitor.identity_status == "identified")
-            & (Visitor.intent_score >= HIGH_INTENT),
-            1,
-        ),
-        else_=0,
-    )
+    candidate_case = case((candidate_filter(), 1), else_=0)
+    high_intent_case = case((identified_filter() & high_intent_filter(), 1), else_=0)
     result = await db.execute(
         select(
             day.label("date"),

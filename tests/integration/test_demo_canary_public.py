@@ -76,7 +76,7 @@ def flag_on(monkeypatch):
 
 @pytest.fixture
 def geo_ok(monkeypatch):
-    async def _fake(_ip):
+    async def _fake(_ip, **_):
         return _GEO
 
     monkeypatch.setattr("apps.api.services.geoip.resolve_geoip_full", _fake)
@@ -93,7 +93,7 @@ async def test_flag_off_returns_404_and_calls_no_provider(test_client, monkeypat
 
     monkeypatch.setattr(settings, "location_reveal_enabled", False)
 
-    async def _boom(_ip):
+    async def _boom(_ip, **_):
         raise AssertionError("provider must not be called when the flag is off")
 
     monkeypatch.setattr("apps.api.services.geoip.resolve_geoip_full", _boom)
@@ -195,7 +195,7 @@ async def test_body_supplied_ip_is_ignored(test_client, flag_on, monkeypatch):
     """
     seen: list[str] = []
 
-    async def _capture(ip):
+    async def _capture(ip, **_):
         seen.append(ip)
         return _GEO
 
@@ -223,7 +223,7 @@ async def test_x_forwarded_for_is_not_trusted(test_client, flag_on, monkeypatch)
     """
     seen: list[str] = []
 
-    async def _capture(ip):
+    async def _capture(ip, **_):
         seen.append(ip)
         return _GEO
 
@@ -245,7 +245,7 @@ async def test_x_forwarded_for_is_not_trusted(test_client, flag_on, monkeypatch)
 
 @pytest.mark.asyncio
 async def test_provider_failure_degrades_not_500(test_client, flag_on, monkeypatch):
-    async def _fail(_ip):
+    async def _fail(_ip, **_):
         raise RuntimeError("provider down")
 
     monkeypatch.setattr("apps.api.services.geoip.resolve_geoip_full", _fail)

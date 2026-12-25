@@ -12,7 +12,7 @@ metadata:
 
 # Engage learning: two gaps left open on purpose
 
-**Status:** open. Found in the review of Phases 2 and 3a. Not fixed on `engage-learning-fixes`.
+**Status:** open. Found in the review of Phases 2 and 3a. Not fixed.
 
 ## 1. A contact who was never a visitor cannot be erased by handle
 
@@ -25,7 +25,7 @@ and new ones keep being minted.
 (`test_erasure_deletes_memory_for_author_bidx_only_request`). Only the way in is missing.
 
 **Fix.** An operator-only action that takes an X handle, derives the key with
-`derive_author_bidx` and queues the request. Decide first how a requester proves they own
+`contact_key` and queues the request. Decide first how a requester proves they own
 the handle.
 
 **Needed before:** `engage_memory_enabled` is turned ON.

@@ -1,128 +1,91 @@
-"""Weekly k-anonymous engagement benchmark across consenting sites (Phase 2).
+"""Weekly cross-tenant reply-strategy aggregate (engage Phase 2).
 
-Same posture as ``services/campaign_benchmark.py``, whose category vocabulary it
-reuses. The invariants, all load-bearing:
+Follows ``campaign_benchmark``: consenting sites only, a category below the floor
+gets no row at all, and nothing here compares one period with another, because the
+difference between two pooled totals can expose a single tenant near the floor.
 
-* **Its own consent.** Only ``Site.engage_learning_contribution_enabled`` counts.
-  The identity co-op flag and the campaign-benchmark flag were agreed to for other
-  purposes and are never read here.
-* **No trace.** A site that has not consented is never fetched, counted or logged.
-* **k-floor.** A (category, approach) pool with fewer than
-  ``ENGAGE_BENCHMARK_K_FLOOR`` distinct OWNERS that actually supplied data is
-  discarded — never written as a partial row. Owners, not sites: someone with
-  several sites could subtract their own and read what is left.
-  ``contributing_site_count`` still records sites, so it can exceed the owners.
-* **No deltas.** Only the last COMPLETED ISO week is written, once. A published
-  row is never revised, so two versions of it cannot be differenced to isolate a
-  site that joined or left in between.
+Consent is ``Site.engage_learning_contribution_enabled`` alone. The identity co-op
+and campaign-benchmark flags cover other purposes and are never read here.
 """
 
 from datetime import datetime, timedelta, timezone
 
 import structlog
-from sqlalchemy import select, text
-from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import delete, func, select
 
 from apps.api.config import settings
+from apps.api.models.database import async_session
 from apps.api.models.engage_benchmark import EngageBenchmark
 from apps.api.models.site import Site
-from apps.api.services.ai_reply import DRAFT_STRATEGIES
 from apps.api.services.campaign_benchmark import normalize_category, period_label
 from apps.api.services.engage_track_record import compute_track_record
 
 logger = structlog.get_logger()
 
+# Counted in accounts, not sites, so one owner with five sites cannot clear it alone.
 ENGAGE_BENCHMARK_K_FLOOR = 5
 
 _LOCK_KEY = "engage_benchmark_aggregate"
+_WINDOW = timedelta(days=7)
 
 
-def last_completed_week(now: datetime) -> tuple[datetime, datetime]:
-    """Half-open UTC bounds ``[Monday, next Monday)`` of the week before ``now``."""
-    now = now.astimezone(timezone.utc)
-    this_monday = (now - timedelta(days=now.weekday())).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
-    return this_monday - timedelta(days=7), this_monday
-
-
-async def aggregate_engage_benchmarks(db: AsyncSession) -> int:
-    """Publish the last completed week. Returns the number of rows written.
-
-    Runs as ONE transaction holding a transaction-scoped advisory lock, so the
-    lock cannot outlive the work or be released on a different pooled connection.
-    """
+async def aggregate_engage_benchmarks() -> int:
+    """Rebuild the current period's rows. Returns how many were written."""
     if not settings.engage_benchmark_enabled:
         return 0
 
-    locked = (
-        await db.execute(
-            text("SELECT pg_try_advisory_xact_lock(hashtext(:key))"),
-            {"key": _LOCK_KEY},
+    now = datetime.now(timezone.utc)
+    period = period_label(now)
+    async with async_session() as db:
+        # Transaction-scoped, so the commit below releases it.
+        locked = await db.execute(
+            select(func.pg_try_advisory_xact_lock(func.hashtext(_LOCK_KEY)))
         )
-    ).scalar()
-    if not locked:
-        await db.rollback()
-        return 0
+        if not locked.scalar():
+            return 0
 
-    sites = (
-        await db.execute(
-            select(Site.site_id, Site.category, Site.user_id).where(
-                Site.engage_learning_contribution_enabled.is_(True)
+        sites = (
+            await db.execute(
+                select(Site.site_id, Site.user_id, Site.category).where(
+                    Site.engage_learning_contribution_enabled.is_(True)
+                )
             )
-        )
-    ).all()
-    if not sites:
-        await db.rollback()
-        return 0
+        ).all()
+        pooled: dict[tuple[str, str], dict] = {}
+        for site_id, owner_id, category in sites:
+            for s in await compute_track_record(db, site_id, since=now - _WINDOW):
+                bucket = pooled.setdefault(
+                    (normalize_category(category), s.strategy),
+                    {"owners": set(), "sites": 0, "sends": 0, "replies": 0,
+                     "contacts": 0, "positive_contacts": 0},
+                )
+                bucket["owners"].add(owner_id)
+                bucket["sites"] += 1
+                bucket["sends"] += s.sends
+                bucket["replies"] += s.replies
+                bucket["contacts"] += s.sample_n
+                bucket["positive_contacts"] += s.positive_contacts
 
-    start, end = last_completed_week(datetime.now(timezone.utc))
-    pools: dict[tuple[str, str], dict[str, int]] = {}
-    owners: dict[tuple[str, str], set] = {}
-    for site_id, category, owner_id in sites:
-        for stats in await compute_track_record(db, site_id, since=start, until=end):
-            # Closed vocabulary only: nothing tenant-authored may cross over. A
-            # site with nothing measured must not help a pool clear the floor.
-            if stats.strategy not in DRAFT_STRATEGIES or stats.sample_size == 0:
-                continue
-            key = (normalize_category(category), stats.strategy)
-            owners.setdefault(key, set()).add(owner_id)
-            pool = pools.setdefault(
-                key,
-                {
-                    "sends": 0,
-                    "sample_contacts": 0,
-                    "positive_contacts": 0,
-                    "contributing_site_count": 0,
-                },
-            )
-            pool["sends"] += stats.sends
-            pool["sample_contacts"] += stats.sample_size
-            pool["positive_contacts"] += stats.positive_contacts
-            pool["contributing_site_count"] += 1
-
-    written = 0
-    for (category_normalized, strategy), pool in sorted(pools.items()):
-        if len(owners[category_normalized, strategy]) < ENGAGE_BENCHMARK_K_FLOOR:
-            continue
-        result = await db.execute(
-            pg_insert(EngageBenchmark)
-            .values(
-                category_normalized=category_normalized,
+        # Replace rather than upsert: a re-run after someone opts out must not leave
+        # behind a row that no longer clears the floor.
+        await db.execute(delete(EngageBenchmark).where(EngageBenchmark.period == period))
+        rows = [
+            EngageBenchmark(
+                category_normalized=category,
                 strategy=strategy,
-                period=period_label(start),
-                period_start=start,
-                period_end=end,
-                **pool,
+                period=period,
+                sends=b["sends"],
+                replies=b["replies"],
+                contacts=b["contacts"],
+                positive_contacts=b["positive_contacts"],
+                contributing_site_count=b["sites"],
             )
-            .on_conflict_do_nothing(
-                constraint="uq_engage_benchmarks_category_strategy_period"
-            )
-            .returning(EngageBenchmark.id)
-        )
-        written += result.scalar_one_or_none() is not None
-    await db.commit()
-    if written:
-        logger.info("engage_benchmarks_written", rows=written)
-    return written
+            for (category, strategy), b in sorted(pooled.items())
+            if len(b["owners"]) >= ENGAGE_BENCHMARK_K_FLOOR
+        ]
+        db.add_all(rows)
+        await db.commit()
+
+    if rows:
+        logger.info("engage_benchmarks_written", period=period, rows=len(rows))
+    return len(rows)

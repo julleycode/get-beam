@@ -98,7 +98,7 @@ async def store_oauth_state(state: str, user_id: str) -> None:
 async def validate_oauth_state(state: str) -> Optional[str]:
     """Validate and consume an OAuth state. Returns user_id or None if invalid/expired."""
     result = await _redis_validate(state)
-    if result is not None:
-        return result
-    # Fall back to memory (in case it was stored there)
-    return _memory_validate(state)
+    # Always consume the memory copy too: a write that timed out after Redis applied
+    # it lands in both stores, and the state must still work only once.
+    in_memory = _memory_validate(state)
+    return result if result is not None else in_memory

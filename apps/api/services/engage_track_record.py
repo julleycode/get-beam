@@ -1,22 +1,13 @@
-"""Per-playbook track record for one site (engage-learning-agent Phase 2, AC-8).
+"""Per-site, per-playbook track record of the replies Beam posted.
 
-Computed at read time from ``engage_outcomes``. There is deliberately no stats
-table: a materialized copy is one more thing that can silently stop updating.
-
-``playbook == Draft.strategy``. Keyed on site x playbook only; the SPEC's segment
-dimension has no data source in this repo (KG-2).
-
-**How the rate is counted.** Per distinct CONTACT, not per event, so one chatty
-person cannot look like five successes. Rows whose contact is unknown add at most
-ONE to the denominator and never to the numerator, which makes the figure
-slightly conservative. When no contact is known the rate is None, not zero.
-
-Rows with a NULL ``site_id`` never match a site and are therefore excluded.
+``playbook`` is ``Draft.strategy``. This module owns the single definition of a
+positive outcome; the strategy selector and the autonomy gate both read it.
 """
+
+from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,84 +15,62 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.models.draft import Draft, DraftStatus
 from apps.api.models.engage_outcome import EngageOutcome
 
-# THE definition of a positive outcome. Import it; never restate it. Likes and
-# other counters (`metrics_snapshot`) are measured but are never positive.
-POSITIVE_OUTCOME_TYPES: tuple[str, ...] = ("reply_received", "attributed_visit")
+# Likes are deliberately absent: they are cheap and never count as success.
+POSITIVE_OUTCOMES: tuple[str, ...] = ("reply_received", "attributed_visit")
 
 
 @dataclass(frozen=True)
-class PlaybookStats:
+class StrategyStats:
+    """Observed history of one strategy on one site.
+
+    ``sample_n`` and ``positive_contacts`` count DISTINCT CONTACTS, not replies,
+    so replying to one friendly account many times cannot build a track record.
+    """
+
     strategy: str
-    sends: int
-    replies_back: int
-    positive_outcomes: int
-    # Distinct contacts measured (unknown contacts collapse to one).
-    sample_size: int
-    positive_contacts: int
-    positive_rate: Optional[float]
+    sends: int = 0
+    replies: int = 0
+    positive_outcomes: int = 0
+    sample_n: int = 0
+    positive_contacts: int = 0
+
+    @property
+    def positive_rate(self) -> float:
+        return self.positive_contacts / self.sample_n if self.sample_n else 0.0
 
 
 async def compute_track_record(
-    db: AsyncSession,
-    site_id: str,
-    *,
-    since: Optional[datetime] = None,
-    until: Optional[datetime] = None,
-) -> list[PlaybookStats]:
-    """Stats per strategy for a site, optionally over ``[since, until)``.
+    db: AsyncSession, site_id: str, since: datetime | None = None
+) -> list[StrategyStats]:
+    """Measure every strategy the site has sent with, live (no stats table).
 
-    Read-only. The caller must already have authorized access to ``site_id``.
+    Starts from sent drafts so that replies nobody reacted to are counted, and reads
+    the strategy there because attributed visits do not carry it. Outcomes without a
+    contact key all share one bucket: they add at most one contact, which understates
+    the record rather than inflating it.
     """
-    contact = EngageOutcome.contact_bidx
-    positive = EngageOutcome.outcome_type.in_(POSITIVE_OUTCOME_TYPES)
-    outcomes = (
+    contact = func.coalesce(EngageOutcome.contact_bidx, "")
+    positive = EngageOutcome.outcome_type.in_(POSITIVE_OUTCOMES)
+    stmt = (
         select(
-            EngageOutcome.strategy,
-            func.count().filter(EngageOutcome.outcome_type == "reply_received"),
-            func.count().filter(positive),
-            func.count(contact.distinct()),
+            Draft.strategy,
+            func.count(Draft.id.distinct()),
+            func.count(EngageOutcome.id).filter(
+                EngageOutcome.outcome_type == "reply_received"
+            ),
+            func.count(EngageOutcome.id).filter(positive),
+            func.count(contact.distinct()).filter(EngageOutcome.id.isnot(None)),
             func.count(contact.distinct()).filter(positive),
-            func.count().filter(contact.is_(None)),
         )
-        .where(EngageOutcome.site_id == site_id, EngageOutcome.strategy.isnot(None))
-        .group_by(EngageOutcome.strategy)
-    )
-    # A reply nobody reacted to may have no outcome row, so sends come from the
-    # drafts themselves rather than being inferred from outcomes.
-    sent = (
-        select(Draft.strategy, func.count())
+        .outerjoin(EngageOutcome, EngageOutcome.draft_id == Draft.id)
         .where(
             Draft.site_id == site_id,
             Draft.status == DraftStatus.sent,
             Draft.strategy.isnot(None),
         )
         .group_by(Draft.strategy)
+        .order_by(Draft.strategy)
     )
     if since is not None:
-        outcomes = outcomes.where(EngageOutcome.created_at >= since)
-        sent = sent.where(Draft.sent_at >= since)
-    if until is not None:
-        outcomes = outcomes.where(EngageOutcome.created_at < until)
-        sent = sent.where(Draft.sent_at < until)
-
-    measured = {row[0]: row[1:] for row in (await db.execute(outcomes)).all()}
-    sends = {row[0]: row[1] for row in (await db.execute(sent)).all()}
-
-    stats: list[PlaybookStats] = []
-    for strategy in sorted(measured.keys() | sends.keys()):
-        replies, positives, known, positive_contacts, unknown_rows = measured.get(
-            strategy, (0, 0, 0, 0, 0)
-        )
-        sample = known + (1 if unknown_rows else 0)
-        stats.append(
-            PlaybookStats(
-                strategy=strategy,
-                sends=sends.get(strategy, 0),
-                replies_back=replies,
-                positive_outcomes=positives,
-                sample_size=sample,
-                positive_contacts=positive_contacts,
-                positive_rate=positive_contacts / sample if known else None,
-            )
-        )
-    return stats
+        stmt = stmt.where(Draft.sent_at >= since)
+    return [StrategyStats(*row) for row in (await db.execute(stmt)).all()]

@@ -1,6 +1,6 @@
 ---
 name: note:engage-memory-handle-rename-drift
-description: "KG-1 — a contact who renames their X handle can leave engagement keys an erasure request cannot reach."
+description: "KG-1: a contact who renames their X handle leaves engage rows an erasure request may not reach."
 date: 17-08-26
 feature: campaigns-outreach
 metadata:
@@ -10,18 +10,17 @@ metadata:
   phase: phase-2
 ---
 
-# KG-1 — handle-rename drift
+# Renamed handles can leave un-erasable engage rows
 
-**Status:** open known-gap, registered at Phase 2 EXECUTE (24-12-26).
+**Status:** open known-gap, accepted before EXECUTE. Written at EXECUTE 24-12-26.
+**Origin:** engage-learning-agent Phase 2.
 
-**Gap.** Contact keys are a blind index of the X handle, and handles can change. After a
-rename, an erasure request carries the new handle, so older rows no longer match on it.
+`author_bidx` and `engage_outcomes.contact_bidx` are blind indexes of a handle, and a handle can
+change. After a rename the erasure request computes a different key.
 
-**What still works.** `engage_contact_memory` is also matched by email, and the sweep uses
-those rows to find the old handle key for `engage_outcomes`. Rows for a renamed contact
-with no memory row (no email link) stay unreachable.
+- `engage_contact_memory` rows are still reached when the request carries the same email
+  (`email_bidx`), and the author keys found that way are added to the request.
+- `engage_outcomes` rows under the old handle are missed unless a memory row links the two.
 
-**Accepted by:** the owner, 17-08-26 (see the task folder's acceptances note).
-
-**Fix.** Store the platform's immutable author id on `Post` at sync time and key on that.
-Existing keys cannot be converted; they would have to be cleared.
+**Fix idea:** key on the platform's immutable author id. `Post` and `EnrichmentProfile` do not store
+one today, so both would need a new column first.

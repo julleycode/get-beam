@@ -29,6 +29,20 @@ PLAN_SITE_LIMITS: dict[str, Optional[int]] = {
     "max": None,
 }
 
+# Per-plan team seat count. A seat is occupied by a pending OR an active
+# team_members row (see services/team.count_live_seats). 0 = the plan does not
+# include team seats at all, which is surfaced as a distinct 402
+# (`team_seats_unavailable`) rather than a limit-reached error.
+# MUST stay in sync with the pricing page copy at
+# apps/web/src/app/pricing/page.tsx / apps/web/src/lib/plans.ts ("5 team
+# seats" on Max). There is no shared Python<->TS constant; this comment plus
+# the drift-guard test in tests/unit/test_team_seats.py is the guard.
+PLAN_SEAT_LIMITS: dict[str, int] = {
+    "free": 0,
+    "pro": 0,
+    "max": 5,
+}
+
 # Referral program: each activated referral permanently adds this many
 # identified visitors to the monthly limit, up to the cap. The cap is enforced
 # at award time (LEAST in SQL — see referral_activation) and again defensively
@@ -55,6 +69,15 @@ def get_site_limit(plan: str) -> Optional[int]:
     get_plan_limits' fallback-to-free posture: never grant more than we sold.
     """
     return PLAN_SITE_LIMITS.get(plan, PLAN_SITE_LIMITS["free"])
+
+
+def get_seat_limit(plan: str) -> int:
+    """Return how many team seats a plan includes. 0 = no team seats.
+
+    An unknown plan key falls back to the most restrictive tier (free), mirroring
+    get_site_limit's fallback-to-free posture: never grant more than we sold.
+    """
+    return PLAN_SEAT_LIMITS.get(plan, PLAN_SEAT_LIMITS["free"])
 
 
 def get_effective_limit(plan: str, bonus_monthly_quota: int | None) -> Optional[int]:

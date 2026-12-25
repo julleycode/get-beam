@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import settings
+from apps.api.definitions.intent_bands import HIGH_INTENT
 from apps.api.models.site import Site
 from apps.api.models.user import User
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
@@ -22,8 +23,6 @@ from apps.api.services.redis_client import get_redis
 
 logger = structlog.get_logger()
 
-# A visitor is "hot" at the same intent bar the resolution sweep uses (>= 40).
-HIGH_INTENT = 40
 # One ping per (site, visitor) for a week — survives re-resolutions.
 DEDUP_TTL_SECONDS = 7 * 24 * 3600
 # Intent alerts (Handoff Detection H3) are meant to RECUR daily rather than

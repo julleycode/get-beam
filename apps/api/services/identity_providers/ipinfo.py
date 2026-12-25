@@ -11,6 +11,7 @@ from apps.api.models.visitor import Visitor
 from apps.api.services.identity_providers.base import (
     ProviderUnavailableError,
     _http_retry,
+    query_ip,
 )
 
 logger = structlog.get_logger()
@@ -141,7 +142,7 @@ class IPinfoMixin:
             return None
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(
-                f"https://ipinfo.io/{visitor.ip_address}",
+                f"https://ipinfo.io/{query_ip(self, visitor)}",
                 params={"token": settings.ipinfo_token},
             )
             if resp.status_code == 200:

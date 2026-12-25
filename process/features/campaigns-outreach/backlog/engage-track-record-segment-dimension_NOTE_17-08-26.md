@@ -1,6 +1,6 @@
 ---
 name: note:engage-track-record-segment-dimension
-description: "KG-2 — the track record is per site and approach; the SPEC also asked for segment."
+description: "KG-2: the per-playbook track record has no segment dimension."
 date: 17-08-26
 feature: campaigns-outreach
 metadata:
@@ -10,14 +10,12 @@ metadata:
   phase: phase-2
 ---
 
-# KG-2 — no segment dimension in the track record
+# Track record is per playbook, not per segment
 
-**Status:** open known-gap, registered at Phase 2 EXECUTE (24-12-26).
+**Status:** open known-gap, accepted before EXECUTE. Written at EXECUTE 24-12-26.
+**Origin:** engage-learning-agent Phase 2.
 
-**Gap.** The SPEC describes playbook x segment. Nothing links a social contact or a draft to
-a segment, so the dimension was dropped (D-O8).
+SPEC AC-8 and AC-11 imply a track record per segment. Drafts and outcomes carry no segment, so
+`compute_track_record()` groups by site and strategy only, and the Phase 3b gate will key the same way.
 
-**Effect.** An approach that works for one audience and fails for another shows one blended
-rate. Phase 3b's gate inherits the same key.
-
-**Fix.** Needs a segment source on `Draft` first; new plan required.
+**Fix idea:** put a segment on `Draft` at generation time, then add it to the GROUP BY.

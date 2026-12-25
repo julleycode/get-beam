@@ -2,19 +2,21 @@ from datetime import datetime, timezone
 
 import structlog
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
-from sqlalchemy import select, func, or_, update
+from sqlalchemy import delete, select, func, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import settings
 from apps.api.models.api_usage import ApiUsageLog
 from apps.api.models.database import get_db
 from apps.api.models.enrichment import EnrichmentProfile
+from apps.api.models.site import Site
 from apps.api.models.user import User
 from apps.api.models.visitor import (
     IdentifiedVisitor,
     ResolutionLog,
     Visitor,
 )
+from apps.api.models.site import Site
 from apps.api.models.visitor_email import VisitorEmail
 from apps.api.dependencies import get_current_user, verify_site_access as _verify_site_access
 from apps.api.routers.visitors_helpers import (
@@ -46,10 +48,11 @@ from apps.api.services.agent_visitor_filters import human_only_visitor_filter
 from apps.api.services.billing import check_usage_allowed, increment_usage
 from apps.api.services.conviction import build_conviction
 from apps.api.services.enricher import Enricher
-from apps.api.services.identity_classification import identity_level
+from apps.api.services.identity_classification import identity_level, is_unconfirmed_capture
 from apps.api.services.identity_resolver import IdentityResolver
 from apps.api.services.known_hash import email_hash
 from apps.api.services.rate_limiter import limiter
+from apps.api.services.resolution_claim import resolution_claim
 from apps.api.services.resolution_eligibility import (
     first_win_boost_site_ids,
     is_resolution_candidate,
@@ -66,6 +69,11 @@ from apps.api.services.usage_limits import (
 )
 
 logger = structlog.get_logger()
+
+_CONFIRM_FIRST = {
+    "status": "not_identified",
+    "message": "Confirm this person first. The email came from a form and nobody has checked it.",
+}
 
 router = APIRouter()
 
@@ -90,7 +98,7 @@ async def list_visitors(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> VisitorListResponse:
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
 
     # Hide "ghost" rows: zero-pageview fragment visitors created by
     # storage-blocked subframe tracker instances, which only ever emitted
@@ -271,6 +279,15 @@ async def list_visitors(
             if v.visitor_id in handoff_map:
                 v.handoff_confidence = handoff_map[v.visitor_id]
 
+    # Company exclusion list badge (flag ON only — zero queries when OFF).
+    if settings.company_exclusion_enabled and vids:
+        from apps.api.services.company_exclusion import excluded_visitor_ids
+
+        excl = await excluded_visitor_ids(db, site_id, vids)
+        for v in visitors:
+            if v.visitor_id in excl:
+                v.excluded_reason = excl[v.visitor_id]
+
     for v in visitors:
         v.conviction = build_conviction(v.model_dump())
 
@@ -302,7 +319,7 @@ async def list_visitor_countries(
     country would collapse the dropdown to that single option.
     One GROUP BY — not paginated. Defined before the /{visitor_id} route so
     "countries" isn't swallowed as a visitor id."""
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
     filters = await _build_visitor_filters(
         db,
         site_id,
@@ -354,7 +371,7 @@ async def list_visitor_ai_sources(
     point) excludes synthetic agent-derived rows. Attribution-only surface —
     never touches emailability. Defined before /{visitor_id} so "ai-sources"
     isn't swallowed as a visitor id."""
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
     filters = await _build_visitor_filters(
         db,
         site_id,
@@ -389,10 +406,13 @@ async def get_visitor_stats(
 ) -> VisitorStatsResponse:
     """Get enrichment and identity stats for a site, including the
     segmentation-trigger progress count and the daily identification quota."""
-    await _verify_site_access(db, site_id, user)
+    site = await _verify_site_access(db, site_id, user, min_role="viewer")
 
     counts = await _compute_visitor_stat_counts(db, site_id)
-    budget = await check_identify_budget(db, site_id, user.id)
+    # Budget/BYOK entitlement belongs to the site OWNER, not the caller: a
+    # team member spends the owner's allowance (same as the quota metering
+    # below), so this must never read the requester's own keys/limits.
+    budget = await check_identify_budget(db, site_id, site.user_id)
 
     return VisitorStatsResponse(
         total_visitors=counts["total"],
@@ -486,6 +506,8 @@ async def delete_visitor_data(
         # here explicitly. Table names in this tuple are hardcoded literals, not
         # user input — no injection surface.
         "job_change_events",
+        # conversion-apis (N3): outbox rows reference the visitor by id.
+        "ad_conversion_deliveries",
         # visitor_emails holds the visitor's PLAINTEXT captured email addresses
         # (no FK cascade onto visitors), so its rows would survive an otherwise-
         # complete erasure and re-identify the person on next visit unless listed
@@ -726,7 +748,7 @@ async def get_visitor_detail(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> VisitorDetailOut:
-    site = await _verify_site_access(db, site_id, user)
+    site = await _verify_site_access(db, site_id, user, min_role="viewer")
 
     result = await db.execute(
         select(Visitor).where(
@@ -899,7 +921,7 @@ async def get_agent_timeline(
     fetch events, and a foreign-but-syntactically-valid ``visitor_id``, both look
     identical): returns 200 + ``entries: []``, never a 404.
     """
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="viewer")
 
     from apps.api.models.agent_fetch_event import AgentFetchEvent
     from apps.api.models.agent_handoff_link import AgentHandoffLink
@@ -957,9 +979,12 @@ async def enrich_visitor(
 
     Daily cap: 3 enrichments/day (free tier). BYOK all APIs to unlock unlimited.
     """
-    await _verify_site_access(db, site_id, user)
+    site = await _verify_site_access(db, site_id, user)
 
-    budget = await check_enrich_budget(db, site_id, user.id)
+    # Budget/BYOK entitlement belongs to the site OWNER, not the caller: a
+    # team member spends the owner's allowance (same as the quota metering
+    # below), so this must never read the requester's own keys/limits.
+    budget = await check_enrich_budget(db, site_id, site.user_id)
     if not budget["allowed"]:
         return {
             "status": "limit_reached",
@@ -991,6 +1016,8 @@ async def enrich_visitor(
             "status": "not_identified",
             "message": "Visitor must be identified (email/name) before enrichment.",
         }
+    if is_unconfirmed_capture(identified.resolution_provider):
+        return _CONFIRM_FIRST
 
     enrich_result = await db.execute(
         select(EnrichmentProfile).where(
@@ -1140,6 +1167,19 @@ async def resolve_one_visitor(
     if not visitor:
         raise HTTPException(status_code=404, detail="Visitor not found")
 
+    async with resolution_claim(db, visitor) as claimed:
+        if not claimed:
+            raise HTTPException(
+                status_code=409,
+                detail="An identity lookup is already running for this visitor. Try again in a minute.",
+            )
+        return await _resolve_claimed_visitor(db, site, visitor)
+
+
+async def _resolve_claimed_visitor(db: AsyncSession, site: Site, visitor: Visitor) -> dict:
+    """The per-row Identify itself, run while this request holds the claim."""
+    site_id, visitor_id = site.site_id, visitor.visitor_id
+
     # Already processed → don't re-run (no extra paid lookup), EXCEPT for an
     # `unresolvable` row: a human clicking Retry is deliberately re-running a
     # visitor whose prior attempt may have failed during a provider outage
@@ -1198,7 +1238,8 @@ async def resolve_one_visitor(
     identified = await IdentityResolver(db).resolve(visitor, force_retry=is_retry)
 
     if identified:
-        await increment_usage(db, site.user_id)
+        if not is_unconfirmed_capture(identified.resolution_provider):
+            await increment_usage(db, site.user_id)
         try:
             await Enricher(db).enrich_tier1(visitor, identified)
         except Exception as e:
@@ -1341,7 +1382,7 @@ async def clear_privacy_hold(
     + ``_verify_site_access``. A caller without the site gets 404 (not 403 — no
     id-existence leak). Idempotent: clearing a not-held row is a 200 no-op.
     """
-    await _verify_site_access(db, site_id, user)
+    await _verify_site_access(db, site_id, user, min_role="owner")
 
     result = await db.execute(
         select(Visitor).where(
@@ -1394,6 +1435,11 @@ async def manual_identify_visitor(
     visitor = result.scalar_one_or_none()
     if not visitor:
         raise HTTPException(status_code=404, detail="Visitor not found")
+    # Same hold /resolve honours. The owner can lift it with clear-privacy-hold.
+    if visitor.do_not_resolve:
+        raise HTTPException(
+            status_code=409, detail=_SKIP_REASON_MESSAGES["privacy_opt_out"]
+        )
 
     # ── Identity-write erasure guard (Track A §1b, path 4a) ──
     # This route is the second front door into IdentifiedVisitor: the resolver's
@@ -1555,6 +1601,15 @@ async def reject_candidate(
         )
         .values(do_not_email=True)
     )
+    # Otherwise the next sweep reads the same claim and asks the same question.
+    if settings.browser_capture_review_enabled:
+        await db.execute(
+            delete(VisitorEmail).where(
+                VisitorEmail.site_id == site_id,
+                VisitorEmail.visitor_id == visitor_id,
+                VisitorEmail.server_verified.is_(False),
+            )
+        )
     await db.commit()
 
     logger.info("candidate_rejected", visitor_id=visitor_id[:8], site_id=site_id)
@@ -1576,18 +1631,31 @@ async def confirm_candidate(
     high, ever promotes a candidate on its own.
     """
     visitor = await _load_candidate_visitor(db, site_id, visitor_id, user)
+    identified = (
+        await db.execute(
+            select(IdentifiedVisitor).where(
+                IdentifiedVisitor.site_id == site_id,
+                IdentifiedVisitor.visitor_id == visitor_id,
+            )
+        )
+    ).scalar_one_or_none()
 
     confirmed_at = datetime.now(timezone.utc).replace(tzinfo=None)
     visitor.identity_status = "identified"
-    await db.execute(
-        update(IdentifiedVisitor)
-        .where(
-            IdentifiedVisitor.site_id == site_id,
-            IdentifiedVisitor.visitor_id == visitor_id,
-        )
-        .values(confirmed_at=confirmed_at)
+    capture = identified is not None and is_unconfirmed_capture(
+        identified.resolution_provider
     )
+    if identified is not None:
+        identified.confirmed_at = confirmed_at
+    if capture:
+        identified.resolution_provider = "form_capture"
     await db.commit()
+
+    if capture:
+        # What an identification normally does on the spot was held back until now.
+        site = (await db.execute(select(Site).where(Site.site_id == site_id))).scalar_one()
+        await increment_usage(db, site.user_id)
+        await IdentityResolver(db).share_confirmed_capture(visitor, identified)
 
     logger.info("candidate_confirmed", visitor_id=visitor_id[:8], site_id=site_id)
     return {
@@ -1614,7 +1682,10 @@ async def resolve_site_visitors(
 
     site = await _verify_site_access(db, site_id, user)
 
-    budget = await check_identify_budget(db, site_id, user.id)
+    # Budget/BYOK entitlement belongs to the site OWNER, not the caller: a
+    # team member spends the owner's allowance (same as the quota metering
+    # below), so this must never read the requester's own keys/limits.
+    budget = await check_identify_budget(db, site_id, site.user_id)
     if not budget["allowed"]:
         return {
             "status": "limit_reached",
@@ -1709,7 +1780,7 @@ async def osint_scan_visitor(
     if not settings.enable_osint_scan:
         return {"status": "disabled", "message": "OSINT scanning is not enabled."}
 
-    await _verify_site_access(db, site_id, user)
+    site = await _verify_site_access(db, site_id, user)
 
     result = await db.execute(
         select(Visitor).where(Visitor.site_id == site_id, Visitor.visitor_id == visitor_id)
@@ -1730,6 +1801,8 @@ async def osint_scan_visitor(
             "status": "not_identified",
             "message": "Visitor must have an email before OSINT scanning.",
         }
+    if is_unconfirmed_capture(identified.resolution_provider):
+        return _CONFIRM_FIRST
 
     prof_result = await db.execute(
         select(EnrichmentProfile).where(
@@ -1748,7 +1821,7 @@ async def osint_scan_visitor(
             "message": "Already scanned. Showing existing results (use re-scan to refresh).",
         }
 
-    budget = await check_osint_budget(db, site_id, user.id)
+    budget = await check_osint_budget(db, site_id, site.user_id)
     if not budget["allowed"]:
         return {
             "status": "limit_reached",
@@ -1800,7 +1873,7 @@ async def resolve_social_visitor(
     if not settings.enable_osint_scan:
         return {"status": "disabled", "message": "OSINT scanning is not enabled."}
 
-    await _verify_site_access(db, site_id, user)
+    site = await _verify_site_access(db, site_id, user)
 
     visitor = (await db.execute(
         select(Visitor).where(Visitor.site_id == site_id, Visitor.visitor_id == visitor_id)
@@ -1817,6 +1890,8 @@ async def resolve_social_visitor(
     if not identified or not identified.email:
         return {"status": "not_identified",
                 "message": "Visitor must have an email before social resolution."}
+    if is_unconfirmed_capture(identified.resolution_provider):
+        return _CONFIRM_FIRST
 
     profile = (await db.execute(
         select(EnrichmentProfile).where(
@@ -1832,7 +1907,7 @@ async def resolve_social_visitor(
         return {"status": "complete",
                 "message": "Already resolved. Use re-scan to refresh."}
 
-    budget = await check_osint_budget(db, site_id, user.id)
+    budget = await check_osint_budget(db, site_id, site.user_id)
     if not budget["allowed"]:
         return {
             "status": "limit_reached",

@@ -89,6 +89,21 @@ def is_graph_candidate_provider(provider: str | None) -> bool:
     return provider in GRAPH_CANDIDATE_PROVIDERS
 
 
+# An email a browser claimed was typed into a form, not yet confirmed by a human.
+# In none of the provider sets above, so every send, export and ad check that asks
+# is_emailable_identity() refuses it. Confirming turns it into "form_capture".
+BROWSER_CAPTURE_PROVIDER = "browser_capture"
+
+
+def is_unconfirmed_capture(provider: str | None) -> bool:
+    return provider == BROWSER_CAPTURE_PROVIDER
+
+
+def starts_as_candidate(provider: str | None) -> bool:
+    """Whether a fresh match from this provider waits for human review."""
+    return is_graph_candidate_provider(provider) or is_unconfirmed_capture(provider)
+
+
 def is_verified_identity(status: str | None) -> bool:
     """Single source of truth for "is this visitor's identity CONFIRMED?".
 

@@ -517,6 +517,7 @@ _AC2_FILES = [
     "apps/api/tasks/segmentation_tasks.py",
     "apps/api/services/visitor_aggregator.py",
     "apps/api/tasks/resolution_tasks.py",
+    "apps/api/services/reidentify_sweep_runner.py",
 ]
 
 

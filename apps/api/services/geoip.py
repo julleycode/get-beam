@@ -29,6 +29,7 @@ writes garbage into ``country_code`` on every ingested event.
 """
 
 import json
+import time
 
 import httpx
 import structlog
@@ -47,6 +48,10 @@ _REDIS_TTL = 86400
 # While this key exists we skip the provider entirely rather than burning a
 # request that is guaranteed to fail.
 _BACKOFF_KEY = "geoip:backoff"
+# The public canary shares nothing with ingest: anyone can call it, and a 429 it
+# caused would otherwise blank geo for every customer site until the key expired.
+_PUBLIC_BACKOFF_KEY = "canary:geoip:backoff"
+_PUBLIC_BUDGET_PREFIX = "canary:geo:minute:"
 _BACKOFF_DEFAULT = 60
 
 _FIELDS = "status,countryCode,regionName,city,lat,lon,isp,org,as"
@@ -167,8 +172,11 @@ async def resolve_geoip(ip: str) -> tuple[str, str]:
     return result
 
 
-async def resolve_geoip_full(ip: str) -> GeoResult | None:
-    """Resolve an IP to the full geo view. ``None`` on failure — never raises."""
+async def resolve_geoip_full(ip: str, *, public: bool = False) -> GeoResult | None:
+    """Resolve an IP to the full geo view. ``None`` on failure — never raises.
+
+    ``public=True`` is for unauthenticated callers: a share of
+    the provider's per-minute limit and its own backoff, so it cannot starve ingest."""
     # MOCK FIRST, ahead of the loopback guard, on purpose. In local dev the
     # caller's IP IS 127.0.0.1, so guarding first meant `geo: null` and the
     # location reveal could never be demoed or hand-tested offline — which the
@@ -222,8 +230,11 @@ async def resolve_geoip_full(ip: str) -> GeoResult | None:
         return result
 
     # RUNG 2: ip-api.com over the network.
-    if await _in_backoff():
+    backoff_key = _PUBLIC_BACKOFF_KEY if public else _BACKOFF_KEY
+    if await _in_backoff(backoff_key):
         logger.debug("geoip_backoff_skip", ip=ip[:10])
+        return None
+    if public and not await _take_public_budget():
         return None
 
     try:
@@ -233,7 +244,7 @@ async def resolve_geoip_full(ip: str) -> GeoResult | None:
                 params={"fields": _FIELDS},
             )
             if resp.status_code == 429:
-                await _set_backoff(resp.headers.get("X-Ttl"))
+                await _set_backoff(resp.headers.get("X-Ttl"), backoff_key)
                 logger.warning("geoip_rate_limited", ip=ip[:10])
                 return None
             if resp.status_code == 200:
@@ -321,17 +332,36 @@ async def _legacy_redis_set(ip: str, result: tuple[str, str]) -> None:
         pass
 
 
-async def _in_backoff() -> bool:
+async def _take_public_budget() -> bool:
+    """Count one public lookup against this minute's share. Closed when Redis is down:
+    an uncounted public caller is exactly what the cap exists to stop."""
+    try:
+        from apps.api.services.redis_client import get_redis
+
+        key = _PUBLIC_BUDGET_PREFIX + str(int(time.time() // 60))
+        async with get_redis().pipeline(transaction=True) as pipe:
+            pipe.incr(key)
+            pipe.expire(key, 120)
+            used = (await pipe.execute())[0]
+    except Exception:
+        return False
+    if used > settings.public_geo_lookups_per_minute:
+        logger.debug("geoip_public_budget_spent")
+        return False
+    return True
+
+
+async def _in_backoff(key: str = _BACKOFF_KEY) -> bool:
     try:
         from apps.api.services.redis_client import get_redis
 
         redis = get_redis()
-        return bool(await redis.get(_BACKOFF_KEY))
+        return bool(await redis.get(key))
     except Exception:
         return False
 
 
-async def _set_backoff(x_ttl: str | None) -> None:
+async def _set_backoff(x_ttl: str | None, key: str = _BACKOFF_KEY) -> None:
     try:
         ttl = int(x_ttl) if x_ttl else _BACKOFF_DEFAULT
     except (TypeError, ValueError):
@@ -341,7 +371,7 @@ async def _set_backoff(x_ttl: str | None) -> None:
         from apps.api.services.redis_client import get_redis
 
         redis = get_redis()
-        await redis.setex(_BACKOFF_KEY, ttl, "1")
+        await redis.setex(key, ttl, "1")
     except Exception:
         pass
 

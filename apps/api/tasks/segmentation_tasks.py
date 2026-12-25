@@ -4,6 +4,7 @@ import structlog
 from sqlalchemy import select, func
 
 from apps.api.agents.campaign_planner import plan_campaign
+from apps.api.config import settings
 from apps.api.agents.segmenter import build_visitor_profiles, run_segmentation
 from apps.api.models.database import async_session
 from apps.api.models.site import Site
@@ -91,7 +92,12 @@ async def _run_segmentation_for_site(db, site: Site) -> None:
             )).scalars().all()
         ]]
         if segment_profiles:
-            await plan_campaign(db, segment, segment_profiles)
+            campaign = await plan_campaign(db, segment, segment_profiles)
+            # Slack approval (flag-gated); never raises into this task.
+            if settings.slack_approval_enabled and campaign is not None:
+                from apps.api.services.slack_notifier import notify_campaign_ready
+
+                await notify_campaign_ready(db, campaign)
 
     # Mark the processed visitors segmented in the same session so the next
     # hourly tick doesn't count them as "new" and re-bill the AI calls.

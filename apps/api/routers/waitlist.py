@@ -66,6 +66,14 @@ async def list_waitlist(
                 "id": str(s.id),
                 "email": s.email,
                 "site_url": s.site_url,
+                "x_handle": s.x_handle,
+                "business_description": s.business_description,
+                "use_case": s.use_case,
+                "monthly_visitors": s.monthly_visitors,
+                "role": s.role,
+                "company_size": s.company_size,
+                "plan_interest": s.plan_interest,
+                "applied_at": s.applied_at.isoformat() if s.applied_at else None,
                 "status": s.status,
                 "created_at": s.created_at.isoformat() if s.created_at else None,
                 "approved_at": s.approved_at.isoformat() if s.approved_at else None,
@@ -191,7 +199,7 @@ async def approve_waitlist(
     # Send invite email
     try:
         sender = EmailSender()
-        invite_url = f"https://getbeam.fyi/signup?invite={invite_token}"
+        invite_url = f"https://getbeam.fyi/sign-up?invite={invite_token}"
         await sender.send(
             to_email=signup.email,
             subject="you're in — beam is ready for you",

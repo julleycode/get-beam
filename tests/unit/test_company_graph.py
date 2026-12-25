@@ -186,6 +186,7 @@ class TestGraphNodeByEmailFullProfile:
         resolver._graph_node_by_email = AsyncMock(return_value=graph_node)
         resolver._save_identified = AsyncMock(return_value="SAVED")
         with patch("apps.api.services.identity_resolver.settings") as s:
+            s.browser_capture_review_enabled = False
             s.enrich_captured_email_pdl = False
             result = await resolver._check_prior_signals(visitor)
 

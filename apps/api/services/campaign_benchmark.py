@@ -46,9 +46,9 @@ from apps.api.config import settings
 from apps.api.models.campaign import Campaign, CampaignTouchpoint
 from apps.api.models.campaign_benchmark import CampaignBenchmark
 from apps.api.models.database import async_session
-from apps.api.models.outcome import Conversion
 from apps.api.models.site import Site
 from apps.api.services.campaign_stats import summarize
+from apps.api.services.metrics import ConversionSummary, conversion_summary_by_site
 
 logger = structlog.get_logger()
 
@@ -183,14 +183,9 @@ async def _site_period_stats(db, site_id: str, cutoff: datetime):
             .where(Campaign.site_id == site_id, CampaignTouchpoint.sent_at >= cutoff)
         )
     ).all()
-    conversions = (
-        await db.execute(
-            select(Conversion.id).where(
-                Conversion.site_id == site_id, Conversion.occurred_at >= cutoff
-            )
-        )
-    ).all()
-    return summarize(rows, channel="email", conversions=len(conversions))
+    summary = await conversion_summary_by_site(db, [site_id], since=cutoff)
+    conversions = summary.get(site_id, ConversionSummary()).conversions
+    return summarize(rows, channel="email", conversions=conversions)
 
 
 async def aggregate_weekly_benchmarks() -> int:

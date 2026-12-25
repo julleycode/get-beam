@@ -13,8 +13,8 @@ expensive to discover later:
   alembic, so a migration-only index is invisible there and every `ON CONFLICT`
   insert raises `InvalidColumnReferenceError` — which, behind a per-row except,
   looks like a healthy sweep writing nothing.
-- **`contact_bidx` is erasable.** It arrived in Phase 2 and may only exist while
-  the table is registered as an erasure target.
+- **`contact_bidx` is erasable.** It is the one personal field here, so it has to be
+  nullable (erasure clears it) and the table has to be an erasure target.
 """
 
 import pytest
@@ -22,6 +22,7 @@ from sqlalchemy import String, Text
 
 import apps.api.main  # noqa: F401 — registers every ORM model
 from apps.api.models.engage_outcome import OUTCOME_TYPES, EngageOutcome
+from apps.api.models.erasure_request import ERASURE_TARGETS
 
 pytestmark = pytest.mark.unit
 
@@ -41,10 +42,8 @@ def test_no_text_or_body_column_exists():
         assert "content" not in column.name
 
 
-def test_contact_bidx_exists_only_as_an_erasable_nullable_column():
-    from apps.api.models.erasure_request import ERASURE_TARGETS
-
-    assert _table().columns["contact_bidx"].nullable, "erasure sets it NULL"
+def test_contact_bidx_is_nullable_and_registered_for_erasure():
+    assert _table().columns["contact_bidx"].nullable is True
     assert "engage_outcomes" in ERASURE_TARGETS
 
 

@@ -66,6 +66,23 @@ class Settings(BaseSettings):
                 "effective PII HMAC key (PII_HMAC_KEY or ENCRYPTION_KEY) is empty — "
                 "blind indexes cannot be computed"
             )
+        if self.slack_approval_enabled:
+            missing_slack = [
+                name.upper()
+                for name in (
+                    "slack_client_id",
+                    "slack_client_secret",
+                    "slack_signing_secret",
+                    "slack_redirect_uri",
+                )
+                if not getattr(self, name)
+            ]
+            if missing_slack:
+                violations.append(
+                    "SLACK_APPROVAL_ENABLED is on but "
+                    + ", ".join(missing_slack)
+                    + " is empty — Slack approvals cannot be verified or connected"
+                )
 
         if violations:
             bullet_list = "\n  - ".join(violations)
@@ -183,7 +200,6 @@ class Settings(BaseSettings):
     # ─── External APIs (EasyTrack) ───
     people_data_labs_api_key: str = ""
     fullcontact_api_key: str = ""  # deprecated — FullContact moved to B2B enterprise
-    proxycurl_api_key: str = ""
     anthropic_api_key: str = ""  # legacy — replaced by Gemini (see gemini_api_key)
     gemini_api_key: str = ""  # Google Gemini — deep research (Google Search grounding) + segmentation/campaigns
     gemini_model: str = "gemini-2.5-flash"  # free tier + grounding; 3.x needs billing
@@ -457,6 +473,13 @@ class Settings(BaseSettings):
     # the candidate). Turning this on is a separate deliberate operator action,
     # same posture as agent_detection_enabled / company_graph_enabled.
     candidate_outreach_enabled: bool = False
+
+    # ─── Company exclusion list (campaigns-outreach, 27-11-26) ───
+    # Per-site customer/competitor domain list. ON: matching visitors are
+    # skipped at send, export/ads/CRM push, LinkedIn targets, segmentation,
+    # planner input, auto-drafts and draft approve/retry (409). They stay
+    # visible (badged). OFF: zero new queries on every touched path.
+    company_exclusion_enabled: bool = False
 
     # ─── Fingerprint v2 fallback (WS3, per-site Check 2) ───
     # Check 2 (per-site fingerprint match) historically selected ONE column —
@@ -825,6 +848,19 @@ class Settings(BaseSettings):
     # cadence/bot layer instead). Operator-tunable; tune before enabling.
     outlier_traffic_damping_min_engagement_ratio: float = 0.1
 
+    # ─── Automatic re-identify of unresolved visitors ───
+    # Gives each unresolved visitor up to auto_reidentify_max_attempts lifetime
+    # lookups (the first identify counts), one per cadence, each on a different IP
+    # the visitor was seen on. DEFAULT OFF: it spends provider credits on every
+    # tracked site that has not opted out, whether or not auto-identify is on.
+    auto_reidentify_enabled: bool = False
+    auto_reidentify_interval_minutes: int = 60
+    auto_reidentify_max_attempts: int = 4
+    auto_reidentify_cadence_days: int = 7
+    # Share of a site's daily lookup budget the sweep may draw on. The rest stays
+    # reserved for first-time identifies.
+    auto_reidentify_budget_percent: int = 70
+
     # ─── Click→verified promotion sweep (identity-honesty Phase 5) ───
     # When an imported contact clicks their tokenized link, the pixel writes a
     # `visitor_emails` row with source="utm". This batch sweep promotes that
@@ -916,6 +952,12 @@ class Settings(BaseSettings):
     # mean an erasure can be undone by retyping one email, which is the exact
     # harm the erasure feature claims to prevent.
     identity_write_erasure_guard_enabled: bool = True
+
+    # Anyone can POST "this visitor typed this email" to the public ingest
+    # endpoint. When true, such a capture waits for a human to confirm it: until
+    # then it is not emailed, exported, shared across customers, or enriched.
+    # Cost: genuine form captures need that one click too.
+    browser_capture_review_enabled: bool = False
 
     # ─── Server-side AI-fetch capture beacon (Handoff Detection H5) ───
     # When true, POST /api/v1/agents/fetch-beacon accepts an authenticated
@@ -1077,6 +1119,11 @@ class Settings(BaseSettings):
     maxmind_asn_db_path: str = ""
     maxmind_license_key: str = ""
 
+    # ip-api allows 45 lookups a minute for the whole server. The public canary
+    # (no login) gets at most this many of them; the rest stay for ingest. Past it
+    # the reveal shows no location.
+    public_geo_lookups_per_minute: int = 15
+
     # MaxMind GeoLite2-City: the geo sibling of the ASN DB above, same free key.
     # When maxmind_city_db_path points at a GeoLite2-City.mmdb, resolve_geoip_full
     # reads city / region / lat / lon / accuracy_radius from it locally and only
@@ -1147,7 +1194,7 @@ class Settings(BaseSettings):
     hunter_enabled: bool = True
     apollo_enabled: bool = True
 
-    # Skip PAID enrichment (PDL/Proxycurl/Twitter) for a resolved visitor whose
+    # Skip PAID enrichment (PDL/Twitter) for a resolved visitor whose
     # email is already in the customer's uploaded CRM list (known_contacts) — they
     # own that person's data, so enriching them again just burns provider credits.
     # Default on (cost saving); set false to always enrich.
@@ -1179,6 +1226,23 @@ class Settings(BaseSettings):
     salesforce_client_secret: str = ""
     salesforce_redirect_uri: str = "http://localhost:8000/api/v1/crm/callback/salesforce"
 
+    # ─── Slack approval (approve/reject outreach drafts from Slack) ───
+    # Master flag, OFF by default: while false every /api/v1/slack route returns
+    # 404 and no draft or campaign is posted to Slack. Flip it on only after the
+    # slack_connections / slack_messages migration is live-applied and the Slack
+    # app (scopes chat:write + incoming-webhook, interactivity URL
+    # {api}/api/v1/slack/interactions) exists. One connection per site; only the
+    # Slack user who installed it may click Approve/Reject. Approve on a social
+    # draft sends that one draft; Approve on a campaign only moves it
+    # draft -> approved (sending still starts from Beam).
+    slack_approval_enabled: bool = False
+    slack_client_id: str = ""
+    slack_client_secret: str = ""
+    # Verifies X-Slack-Signature on /interactions. Required when the flag is on.
+    slack_signing_secret: str = ""
+    # e.g. https://api.getbeam.fyi/api/v1/slack/callback — must match the app config.
+    slack_redirect_uri: str = ""
+
     # ─── Ad Audiences (push a segment's hashed contacts OUT to an ad platform) ───
     # Master feature flag. OFF by default: while false, every /api/v1/ads connect
     # attempt returns HTTP 501 and no site's behavior changes. Flipping this on in
@@ -1207,6 +1271,32 @@ class Settings(BaseSettings):
     max_ads_pushes_per_hour_per_site: int = 20
     ads_async_push: bool = False
     ads_async_push_threshold: int = 200  # segment member count above which async kicks in
+
+    # ─── Conversion APIs (conversion-apis_27-11-26) ───
+    # Server-side conversions to Meta CAPI + Google Data Manager events:ingest.
+    # OFF by default: while false the sweep job is NOT registered, the runtime
+    # wrapper returns immediately, and enqueue writes zero rows. Flipping it on
+    # is an explicit operator action after the migration is live-applied.
+    ad_conversions_enabled: bool = False
+    ad_conversions_sweep_interval_s: int = 300
+    ad_conversions_max_attempts: int = 5
+
+    # closed-won-lookalikes: CRM closed-won read-back + seed + lookalike.
+    # OFF by default: routes 404, poll job NOT registered, webhook 404.
+    closed_won_lookalikes_enabled: bool = False
+    closed_won_poll_interval_hours: int = 6
+    meta_lookalike_min_seed: int = 100
+    google_lookalike_min_seed: int = 1000
+
+    # ad-insights-seo-aeo: read-only Meta/Google ad reporting -> winning-message
+    # ranking -> Gemini "Content opportunities" suggestions (never published).
+    # OFF by default: routes 404, daily job NOT registered, wrapper no-ops.
+    ad_insights_enabled: bool = False
+    ad_insights_lookback_days: int = 30
+    ad_insights_min_impressions: int = 500
+    # Ordered, first-match (no summing — `lead` already includes pixel lead).
+    ad_insights_meta_conversion_action_types: list[str] = ["lead"]
+    ad_insights_min_qualifying_ads: int = 3
 
     # Per-site cap on CRM push operations per clock hour (abuse / runaway guard).
     max_crm_pushes_per_hour_per_site: int = 20
@@ -1601,6 +1691,22 @@ class Settings(BaseSettings):
     # Timeout for the single outbound fetch of the customer's site.
     site_analysis_fetch_timeout_seconds: int = 10
 
+    # ─── Go-to-market plan ───
+    # Plan built from the confirmed site profile, plus product context in campaign
+    # drafts. Needs site_analysis_enabled (the profile comes from there) and
+    # migration d9b4e7a2c615.
+    gtm_plan_enabled: bool = False
+    gtm_plan_daily_budget: int = 5
+    # Lets owners turn uploaded contacts into a cold email campaign. The Gmail-only
+    # and postal-address send rules apply whether or not this is on.
+    cold_outbound_enabled: bool = False
+
+    # ─── Team seats ───
+    # Max-plan owners share all their sites with teammates (member or viewer).
+    # OFF: the /team routes 404 and existing memberships grant nothing. Needs
+    # migration a2d5f9c31e07.
+    team_seats_enabled: bool = False
+
     # ─── ICP-fit scoring ───
     # Deterministic 0-100 scoring of a visitor against the site's REVIEWED
     # `sites.site_profile` ICP. Gates ONLY the aggregation second pass
@@ -1627,6 +1733,30 @@ class Settings(BaseSettings):
     # the identity co-op's `contribution_enabled` (purpose limitation).
     campaign_benchmark_enabled: bool = False
 
+    # ─── Signal-aware creative + structured CTA types (signal-creative-cta) ───
+    # signal_creative_enabled: the campaign planner picks ONE deterministic
+    # creative angle per segment (job change / pricing intent / AI referral /
+    # ICP fit / repeat visit / general) and tells the model to write for it.
+    # cta_types_enabled: the planner may pick a per-touchpoint cta_type from the
+    # site's configured CTA set; the send path renders {{cta_link}} as a /c/
+    # click link carrying ct=, and /c/ records one cta_click_events row per hit.
+    # Both default OFF — flag-off planner prompt, send body and /c/ behavior are
+    # byte-identical to before. MUST be declared here (`extra: ignore`).
+    signal_creative_enabled: bool = False
+    cta_types_enabled: bool = False
+
+    # ─── On-site company greeting (onsite-greeting, gap #5) ───
+    # Global kill switch for GET /api/v1/greeting. Default OFF: the endpoint
+    # always answers {"show": false}. A site ALSO needs sites.greeting_enabled.
+    # Production enable preconditions (trusted_proxy_hops, prod ip_org ingest +
+    # ip_org_lookup_enabled) are in the onsite-greeting plan. MUST be declared.
+    onsite_greeting_enabled: bool = False
+
+    # ─── Account rollup (account-measurement, gap #14) ───
+    # Read-only per-company-domain rollup API + Accounts dashboard. Default OFF:
+    # both /api/v1/accounts routes return 404. MUST be declared (`extra: ignore`).
+    account_rollup_enabled: bool = False
+
     # ─── Engage outcome capture (Phase 1) ───
     # Master flag for the two new outcome-capture jobs (reply-back correlation
     # sweep + public-metrics poller). Default OFF: both make outward READ calls
@@ -1647,20 +1777,20 @@ class Settings(BaseSettings):
     # remaining backlog — never loops unbounded.
     engage_metrics_poll_max_calls_per_sweep: int = 10
 
-    # ─── Engage memory (Phase 2) ───
-    # Per-contact memory + the contact key on new outcome rows. PII, default OFF.
-    # Has no effect unless engage_outcome_capture_enabled is also ON, because the
-    # outcome producers are what feed it.
-    engage_memory_enabled: bool = False
-    # Weekly k-anonymous cross-tenant benchmark. Default OFF. Each site must ALSO
-    # opt in via sites.engage_learning_contribution_enabled.
-    engage_benchmark_enabled: bool = False
-
     # ─── Engage learning (Phase 3a) ───
-    # Let measured outcomes choose the preferred reply approach for drafts. A human
-    # still approves every draft. Default OFF. Needs engage_outcome_capture_enabled
-    # and engage_memory_enabled to have data: without contact keys no rate is known.
+    # Prefer the reply strategy that measurably worked for the site over the one
+    # the owner approves most. Only has data to act on when
+    # engage_outcome_capture_enabled and engage_memory_enabled are ON too.
     engage_outcome_learning_enabled: bool = False
+
+    # ─── Engage memory (Phase 2) ───
+    # engage_memory_enabled: remember, per contact, which replies got a reaction, key
+    # new outcome rows by contact, and serve the per-playbook track record.
+    # engage_benchmark_enabled: weekly cross-tenant aggregate; each site must also
+    # opt in through sites.engage_learning_contribution_enabled.
+    # Both need engage_outcome_capture_enabled to have anything to work on.
+    engage_memory_enabled: bool = False
+    engage_benchmark_enabled: bool = False
 
     # ─── Rate limits ───
     default_daily_resolution_budget: int = 50   # Free tier: 50 visitor identifications/day per site (BYOK = unlimited)

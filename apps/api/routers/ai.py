@@ -10,18 +10,19 @@ numbers. IP rate-limited to protect the Gemini free-tier quota.
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.services.team import accessible_sites
 from apps.api.agents.prompt_safety import clean_text
 from apps.api.agents.workspace_tools import build_ask_tools, site_snapshot
 from apps.api.config import settings
-from apps.api.dependencies import get_current_user
+from apps.api.definitions.intent_bands import RESOLUTION_FLOOR
+from apps.api.dependencies import get_current_user, verify_site_access
 from apps.api.models.database import get_db
-from apps.api.models.draft import Draft, DraftStatus
 from apps.api.models.site import Site
 from apps.api.models.user import User
 from apps.api.services.gemini_client import GeminiError, gemini_agent_loop, gemini_generate
+from apps.api.services.metrics import pending_drafts_count
 from apps.api.services.rate_limiter import limiter
 
 logger = structlog.get_logger()
@@ -63,9 +64,10 @@ _TOOL_PREAMBLE = (
 )
 
 _RULES = (
-    "PRODUCT RULES: Identity is resolved only for visitors with intent score "
-    ">= 40. Segmentation becomes worthwhile once ~10+ enriched visitors "
-    "accumulate. Campaign status flows draft -> approved -> active -> "
+    "PRODUCT RULES: Identity resolution normally needs an intent score of at "
+    f"least {RESOLUTION_FLOOR}. Some visitors are waived below it; the visitor's "
+    "skip reason says why one was not resolved. Segmentation becomes worthwhile "
+    "once ~10+ enriched visitors accumulate. Campaign status flows draft -> approved -> active -> "
     "completed; emails send only while a campaign is 'active' (human-approval "
     "gate), capped at 50/hour per site. Social reply drafts sit in 'pending' "
     "until the user approves them."
@@ -80,7 +82,7 @@ async def _site_line(db: AsyncSession, site: Site) -> str:
         f'- Site "{snap["name"]}" ({snap["url"]}): '
         f"{snap['total_visitors']} visitors, {snap['identified']} identified, "
         f"{snap['enriched']} enriched, {snap['ready_to_identify']} ready to "
-        f"identify (intent>=40), {snap['enriched_unsegmented']} enriched-but-unsegmented, "
+        f"identify, {snap['enriched_unsegmented']} enriched-but-unsegmented, "
         f"{snap['segments']} segments; campaigns: {camp['draft']} draft, "
         f"{camp['active']} active, {camp['completed']} completed; "
         f"pixel {'installed' if snap['pixel_installed'] else 'NOT installed'}."
@@ -93,30 +95,22 @@ async def _seed_context(db: AsyncSession, user: User, site: Site | None) -> str:
     if site is not None:
         sites = [site]
     else:
-        sites = list(
-            (await db.execute(select(Site).where(Site.user_id == user.id)))
-            .scalars()
-            .all()
-        )
+        # Own + shared sites: an AI answer scoped only to owned sites would be
+        # silently wrong for a team member.
+        sites = [s for s, _ in await accessible_sites(db, user)]
     if not sites:
         return (
             "WORKSPACE DATA: the user has no sites yet — first step is to create "
             "a site and install the Beam pixel from the onboarding flow."
         )
-    pending_drafts = (
-        await db.execute(
-            select(func.count())
-            .select_from(Draft)
-            .where(Draft.user_id == user.id, Draft.status == DraftStatus.pending)
-        )
-    ).scalar() or 0
+    pending_drafts = await pending_drafts_count(db, user.id)
     lines = [
         f'- Site "{clean_text(s.name, 80)}" ({clean_text(s.url, 120)}), '
         f"site_id={s.site_id}, pixel {'installed' if s.pixel_verified else 'NOT installed'}."
         for s in sites
     ]
     lines.append(
-        f"- Social reply drafts pending approval (all sites): {int(pending_drafts)}."
+        f"- Social reply drafts pending approval (all sites): {pending_drafts}."
     )
     return "WORKSPACE DATA (seed — use tools for detailed numbers):\n" + "\n".join(lines)
 
@@ -126,11 +120,9 @@ async def _build_context(db: AsyncSession, user: User, site: Site | None) -> str
     if site is not None:
         sites = [site]
     else:
-        sites = list(
-            (await db.execute(select(Site).where(Site.user_id == user.id)))
-            .scalars()
-            .all()
-        )
+        # Own + shared sites: an AI answer scoped only to owned sites would be
+        # silently wrong for a team member.
+        sites = [s for s, _ in await accessible_sites(db, user)]
     if not sites:
         return (
             "WORKSPACE DATA: the user has no sites yet — first step is to create "
@@ -138,17 +130,11 @@ async def _build_context(db: AsyncSession, user: User, site: Site | None) -> str
         )
 
     # Drafts are per-user (not per-site) — count once.
-    pending_drafts = (
-        await db.execute(
-            select(func.count())
-            .select_from(Draft)
-            .where(Draft.user_id == user.id, Draft.status == DraftStatus.pending)
-        )
-    ).scalar() or 0
+    pending_drafts = await pending_drafts_count(db, user.id)
 
     lines = [await _site_line(db, s) for s in sites]
     lines.append(
-        f"- Social reply drafts pending approval (all sites): {int(pending_drafts)}."
+        f"- Social reply drafts pending approval (all sites): {pending_drafts}."
     )
     return "WORKSPACE DATA:\n" + "\n".join(lines)
 
@@ -164,15 +150,9 @@ async def ask(
     """Answer a free-text question about the caller's Beam workspace via Gemini."""
     site: Site | None = None
     if body.site_id:
-        result = await db.execute(
-            select(Site).where(
-                Site.site_id == body.site_id, Site.user_id == user.id
-            )
-        )
-        site = result.scalar_one_or_none()
-        # 404 (not 403) so we don't leak which site_ids exist.
-        if site is None:
-            raise HTTPException(status_code=404, detail="Site not found")
+        # Read-only Q&A -> viewer is enough. verify_site_access keeps the
+        # 404-never-403 posture (and now the membership path) in one place.
+        site = await verify_site_access(db, body.site_id, user, min_role="viewer")
 
     question = clean_text(body.question, 500)
 

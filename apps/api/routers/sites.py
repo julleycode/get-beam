@@ -42,6 +42,7 @@ from apps.api.services.identity_coop import record_consent_acceptance
 from apps.api.services.identity_providers.base import _url_to_host
 from apps.api.services.leadpipe_pixels import ensure_pixel_for_domain
 from apps.api.services.platform_detector import detect_platform
+from apps.api.services.team import accessible_sites, get_site_role
 from apps.api.services.pixel_verifier import verify_pixel
 from apps.api.services.wordpress_plugin_generator import generate_plugin_zip
 
@@ -249,9 +250,17 @@ async def list_sites(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[SiteOut]:
-    result = await db.execute(select(Site).where(Site.user_id == user.id))
-    sites = result.scalars().all()
-    return [SiteOut.model_validate(s) for s in sites]
+    """Every site the caller can reach: their own first, then shared ones.
+
+    ``role`` is advisory for the UI (badges, hiding write CTAs); the backend
+    enforcement is verify_site_access on every individual endpoint.
+    """
+    out: list[SiteOut] = []
+    for site, role in await accessible_sites(db, user):
+        entry = SiteOut.model_validate(site)
+        entry.role = role
+        out.append(entry)
+    return out
 
 
 @router.get("/{site_id}", response_model=SiteOut)
@@ -260,8 +269,10 @@ async def get_site(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> SiteOut:
-    site = await verify_site_access(db, site_id, user)
-    return SiteOut.model_validate(site)
+    site = await verify_site_access(db, site_id, user, min_role="viewer")
+    out = SiteOut.model_validate(site)
+    out.role = await get_site_role(db, site, user) or "viewer"
+    return out
 
 
 @router.delete("/{site_id}", status_code=204)
@@ -290,7 +301,7 @@ async def delete_site(
     """
     from sqlalchemy import text as sql_text
 
-    site = await verify_site_access(db, site_id, user)
+    site = await verify_site_access(db, site_id, user, min_role="owner")
 
     # Grandchildren first (no site_id of their own; keyed via a parent id), then
     # every table with a direct site_id / source_site_id column, then the site
@@ -337,7 +348,15 @@ async def delete_site(
             "agent_fetch_events",
             "agent_handoff_links",
             "request_logs",
+            # ad-insights-seo-aeo (G-3): delete before ad_connections (FK).
+            "ad_performance_daily",
+            "content_opportunities",
             "ad_connections",
+            # conversion-apis (N3): conversion outbox + config rows.
+            "ad_conversion_deliveries",
+            "ad_conversion_configs",
+            # closed-won-lookalikes (Gap 8): CRM closed-won seed contacts.
+            "crm_closed_won_contacts",
             # H1: close the site_id-reuse gap for spendable co-op credit.
             # identity_contribution_consent_acceptances is DELIBERATELY retained
             # (append-only legal audit trail, inert alone) — plan decision H1-D.
@@ -346,6 +365,7 @@ async def delete_site(
             # Onboarding "not quite" answers tagged with this site carry a
             # device fingerprint + rendered location (GDPR erasure gap).
             "identity_feedback",
+            "engage_contact_memory",
         ):
             r = await db.execute(
                 sql_text(f"DELETE FROM {table} WHERE site_id = :sid"),
@@ -353,15 +373,12 @@ async def delete_site(
             )
             deleted[table] = r.rowcount
 
-        # engage_contact_memory goes with the site row (FK CASCADE). Outcome rows
-        # survive it (FK SET NULL), so drop the one person-derived key they hold.
-        r = await db.execute(
-            sql_text(
-                "UPDATE engage_outcomes SET contact_bidx = NULL WHERE site_id = :sid"
-            ),
+        # engage_outcomes rows outlive the site (their site_id goes NULL), so the
+        # contact key has to be cleared while they can still be found.
+        await db.execute(
+            sql_text("UPDATE engage_outcomes SET contact_bidx = NULL WHERE site_id = :sid"),
             {"sid": site_id},
         )
-        deleted["engage_outcomes_unlinked"] = r.rowcount
 
         # beam_identity_graph references the site via source_site_id.
         r = await db.execute(
@@ -424,6 +441,8 @@ async def update_site(
         site.auto_paused_at = None
     if body.internal_damping_enabled is not None:
         site.internal_damping_enabled = body.internal_damping_enabled
+    if body.auto_reidentify_opt_out is not None:
+        site.auto_reidentify_opt_out = body.auto_reidentify_opt_out
     if body.consent_mode is not None:
         site.consent_mode = body.consent_mode
     # Validated in SiteUpdate (http(s) only, no HTML-injection or
@@ -431,6 +450,26 @@ async def update_site(
     # security contract, since nothing downstream escapes this value.
     if body.booking_url is not None:
         site.booking_url = body.booking_url
+    # Structured CTA set (signal-creative-cta). Site-host types must stay on
+    # the site's own host — the same check /c/ re-runs at redirect time.
+    if body.cta_config is not None:
+        from apps.api.routers.click import safe_dest
+
+        for cta_type, entry in body.cta_config.types.items():
+            if safe_dest(entry.url, site.url) != entry.url:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"cta_config.types.{cta_type}.url must be on the site's own host",
+                )
+        cfg = body.cta_config.model_dump(exclude_none=True)
+        site.cta_config = cfg if (cfg.get("default") or cfg.get("types")) else None
+    # On-site greeting (onsite-greeting). Template text/cta_url validated in
+    # GreetingTemplates ({company} only, <=200 chars, https-only cta_url).
+    if body.greeting_enabled is not None:
+        site.greeting_enabled = body.greeting_enabled
+    if body.greeting_templates is not None:
+        tpl = body.greeting_templates.model_dump(exclude_none=True)
+        site.greeting_templates = tpl if tpl.get("default") else None
 
     # Identity co-op opt-in (AC-10). Turning it ON requires accepting the exact
     # currently-pinned terms, and the acceptance row is written in the SAME
@@ -438,6 +477,12 @@ async def update_site(
     # matching audit row. Turning it OFF is unconditional: opting out of a data
     # co-op must never be gated on anything.
     if body.contribution_enabled is not None:
+        # Owner-only sub-gate: the co-op opt-in is a legal acceptance of the
+        # pinned terms, so a team member must never be able to consent (or
+        # un-consent) on the account owner's behalf. 404 (not 403) keeps the
+        # tenancy posture — a member simply cannot see this control.
+        if site.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Site not found")
         if body.contribution_enabled:
             # M2: opting IN is unreachable while the deployment flag is OFF.
             # 422 (not 404) matches the digest guard below; 404 is tenancy-only.
@@ -474,6 +519,9 @@ async def update_site(
     # consent artifact is this structlog audit line, not an acceptance table.
     # Unconditional in both directions — opting out is never gated.
     if body.benchmark_contribution_enabled is not None:
+        # Consent on the account's behalf: owner-only, like the co-op opt-in.
+        if site.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Site not found")
         site.benchmark_contribution_enabled = body.benchmark_contribution_enabled
         logger.info(
             "benchmark_contribution_toggled",
@@ -482,9 +530,23 @@ async def update_site(
             enabled=body.benchmark_contribution_enabled,
         )
 
+    if body.engage_learning_contribution_enabled is not None:
+        # Same owner-only rule and audit line as the benchmark opt-in above.
+        if site.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Site not found")
+        site.engage_learning_contribution_enabled = body.engage_learning_contribution_enabled
+        logger.info(
+            "engage_learning_contribution_toggled",
+            site_id=site.site_id,
+            user_id=str(user.id),
+            enabled=body.engage_learning_contribution_enabled,
+        )
+
     await db.commit()
     await db.refresh(site)
-    return SiteOut.model_validate(site)
+    out = SiteOut.model_validate(site)
+    out.role = await get_site_role(db, site, user) or "viewer"
+    return out
 
 
 @router.get("/{site_id}/pixel", response_model=SitePixelSnippet)
@@ -493,7 +555,7 @@ async def get_pixel_snippet(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> SitePixelSnippet:
-    site = await verify_site_access(db, site_id, user)
+    site = await verify_site_access(db, site_id, user, min_role="viewer")
 
     # Identity-vendor stacking attrs for tracker.js (data-stack + data-stack-<vendor>).
     # Tracker intentionally does NOT parse legacy data-identity-providers JSON.
@@ -619,7 +681,7 @@ async def get_site_analysis(
     db: AsyncSession = Depends(get_db),
 ) -> SiteAnalysisOut:
     _require_site_analysis_flag()
-    site = await verify_site_access(db, site_id, user)
+    site = await verify_site_access(db, site_id, user, min_role="viewer")
     # budget is one plain Redis GET — no user_api_keys SELECT, so a 4 s poll costs
     # zero extra DB round-trips.
     return await _analysis_out(site)
@@ -739,7 +801,7 @@ async def detection_preview(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Scan the installed pixel and report which detection signals are active."""
-    site = await verify_site_access(db, site_id, user)
+    site = await verify_site_access(db, site_id, user, min_role="viewer")
 
     from apps.api.services.detection_scanner import scan_detection_signals
 
@@ -769,7 +831,7 @@ async def browser_breakdown(
 ) -> dict:
     """Per-browser captured/identified counts + a geo-weighted Safari-coverage
     estimate — surfaces whether ITP/content-blockers are eating Safari traffic."""
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     from apps.api.services.browser_breakdown import compute_browser_breakdown
 
@@ -788,7 +850,7 @@ async def traffic_fit(
     """US-coverage fit estimate — "what share of this site's traffic can beam
     actually identify?" Person-level identification is US-only, so a mostly
     non-US site will never resolve; this surfaces that up front."""
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     from apps.api.services.traffic_fit import compute_traffic_fit
 
@@ -806,7 +868,7 @@ async def site_kpis(
 ) -> dict:
     """Per-site KPI funnel — visitors → identified → high-intent → acted-on,
     plus identify/action rates. The numbers a growth marketer reads to judge ROI."""
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     from apps.api.services.kpi import compute_kpis
 
@@ -822,7 +884,7 @@ async def site_timeseries(
 ) -> dict:
     """Per-day funnel series (visitors → identified → high-intent) for the
     "View as graph" widget. Same window + predicates as /kpis, bucketed by day."""
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     from apps.api.services.timeseries import compute_timeseries
 
@@ -839,7 +901,7 @@ async def download_wordpress_plugin(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Download auto-generated WordPress plugin with pre-configured site ID."""
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     zip_bytes = generate_plugin_zip(site_id, settings.api_base_url)
 

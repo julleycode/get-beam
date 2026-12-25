@@ -8,6 +8,8 @@ import { PageHeader } from "@/components/page-header";
 import { ConnectorsHelp } from "@/components/page-help";
 import { CrmConnectPanel } from "@/components/crm-connect-panel";
 import { AdConnectPanel } from "@/components/ad-connect-panel";
+import { SlackConnectionPanel } from "@/components/slack-connection-panel";
+import { ExclusionsPanel } from "@/components/exclusions-panel";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
@@ -24,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useIsViewer } from "@/lib/use-site-role";
 
 const PLATFORMS = [
   { value: "meta", label: "Meta Custom Audiences" },
@@ -39,12 +42,17 @@ type ConnectorTab = (typeof TABS)[number];
 export default function ConnectorsPage() {
   const searchParams = useSearchParams();
   const [siteId, setSiteId] = useState(searchParams.get("site") || "");
+  const isViewer = useIsViewer(siteId);
 
   const initialTab = searchParams.get("tab");
   const [tab, setTab] = useState<ConnectorTab>(
     TABS.includes(initialTab as ConnectorTab)
       ? (initialTab as ConnectorTab)
-      : "export"
+      : // Slack's OAuth callback lands on ?slack=connected|error with no tab;
+        // open the pane that holds the Slack panel so its result toast shows.
+        searchParams.get("slack")
+        ? "connect"
+        : "export"
   );
 
   // ── Export state ──
@@ -145,7 +153,7 @@ export default function ConnectorsPage() {
               pattern in this app, so the panel always renders and the backend
               returns a clean "not enabled" error when ad_audiences_enabled is
               off — see phase-1-foundation plan step E2. */}
-          <AdConnectPanel siteId={siteId} segments={segments} />
+          {!isViewer && <AdConnectPanel siteId={siteId} segments={segments} />}
 
           <Card>
             <CardHeader>
@@ -203,8 +211,18 @@ export default function ConnectorsPage() {
         </TabsContent>
 
         {/* ── Connect CRM: live sync to a CRM / webhook ── */}
-        <TabsContent value="connect">
-          <CrmConnectPanel siteId={siteId} segments={segments} />
+        <TabsContent value="connect" className="space-y-6">
+          {isViewer ? (
+            <p className="text-sm text-muted-foreground">
+              Connectors are read-only for viewers.
+            </p>
+          ) : (
+            <>
+              {/* Renders nothing while the backend Slack flag is off (routes 404). */}
+              <SlackConnectionPanel siteId={siteId} />
+              <CrmConnectPanel siteId={siteId} segments={segments} />
+            </>
+          )}
         </TabsContent>
 
         {/* ── Import from CRM: known-contacts list (moved from Settings) ── */}
@@ -244,15 +262,17 @@ export default function ConnectorsPage() {
                     onChange={handleKnownUpload}
                   />
                   <div className="flex items-center gap-3">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={knownBusy}
-                      onClick={() => knownFileRef.current?.click()}
-                    >
-                      {knownBusy ? "Working…" : "Upload CSV"}
-                    </Button>
-                    {!!knownCount && (
+                    {!isViewer && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={knownBusy}
+                        onClick={() => knownFileRef.current?.click()}
+                      >
+                        {knownBusy ? "Working…" : "Upload CSV"}
+                      </Button>
+                    )}
+                    {!!knownCount && !isViewer && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -272,6 +292,7 @@ export default function ConnectorsPage() {
               )}
             </CardContent>
           </Card>
+          <ExclusionsPanel siteId={siteId} />
         </TabsContent>
       </Tabs>
     </div>

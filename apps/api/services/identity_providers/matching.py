@@ -172,7 +172,15 @@ class MatchingMixin:
             )
             return (False, False)
 
-        delta = abs(record_ts - self._visitor_activity_utc(visitor))
+        # A record for a historical IP must line up with the visit from that IP,
+        # not with the visitor's latest activity.
+        seen_at = getattr(self, "_active_ip_seen_at", None)
+        activity = (
+            seen_at.replace(tzinfo=timezone.utc)
+            if seen_at is not None
+            else self._visitor_activity_utc(visitor)
+        )
+        delta = abs(record_ts - activity)
         if delta > self._IDENTITY_MATCH_WINDOW:
             _bump(tally, REJECTION_OUTSIDE_WINDOW)
             logger.info(

@@ -1,221 +1,187 @@
-"""Cross-tenant engagement benchmark gates (engage-learning-agent Phase 2, AC-9/10).
+"""Cross-tenant reply-strategy aggregate: consent, k-anonymity floor, no trace."""
 
-Needs Postgres. Every "writes nothing" assertion is paired with a positive control,
-because a wholly broken pipeline also writes nothing.
-"""
-
-import inspect
 import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import select, text, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from structlog.testing import capture_logs
 
+import apps.api.main  # noqa: F401 — registers every ORM model
 from apps.api.config import settings
-from apps.api.main import app  # noqa: F401 — mapper registry
 from apps.api.models.draft import Draft, DraftStatus, DraftType
 from apps.api.models.engage_benchmark import EngageBenchmark
-from apps.api.models.engage_outcome import EngageOutcome
+from apps.api.models.engage_outcome import record_outcome
 from apps.api.models.site import Site
 from apps.api.models.social_account import Platform
 from apps.api.models.user import User
 from apps.api.services import engage_benchmark as bench
+from apps.api.services.campaign_benchmark import normalize_category
 
 pytestmark = pytest.mark.integration
 
-_START, _END = bench.last_completed_week(datetime.now(timezone.utc))
-_IN_WEEK = _START + timedelta(days=2)
+CONSENT = {"engage_learning_contribution_enabled": True}
 
 
-@pytest_asyncio.fixture
-async def sessions(test_engine, monkeypatch):
+@pytest_asyncio.fixture(autouse=True)
+async def _benchmark_on(test_engine, monkeypatch):
     monkeypatch.setattr(settings, "engage_benchmark_enabled", True)
-    return async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
+    monkeypatch.setattr(
+        bench,
+        "async_session",
+        async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False),
+    )
 
 
-async def _site(
-    s: AsyncSession,
-    *,
-    category: str = "saas",
-    strategy: str = "direct",
-    when: datetime = _IN_WEEK,
-    measured: bool = True,
-    owner_id: uuid.UUID | None = None,
-    **consent: bool,
-) -> str:
-    """One site with one send and one replying contact inside `when`'s week."""
-    if owner_id is None:
-        owner_id = uuid.uuid4()
-        s.add(User(id=owner_id, email=f"{owner_id.hex[:10]}@test.com"))
-        await s.flush()
-    slug = f"b_{uuid.uuid4().hex[:10]}"
-    s.add(
+async def _user(db) -> uuid.UUID:
+    user = User(id=uuid.uuid4(), email=f"u-{uuid.uuid4().hex}@test.com")
+    db.add(user)
+    await db.flush()
+    return user.id
+
+
+async def _site(db, *, owner=None, category="saas", sent_days_ago=1, **flags) -> str:
+    """One site with one sent "direct" reply that got one reply back."""
+    owner = owner or await _user(db)
+    site_id = f"bench_{uuid.uuid4().hex[:10]}"
+    db.add(
         Site(
-            site_id=slug,
-            user_id=owner_id,
-            name=slug,
+            site_id=site_id,
+            user_id=owner,
+            name=site_id,
             url="https://b.example.com",
             category=category,
-            **consent,
+            **flags,
         )
     )
-    await s.flush()
+    await db.flush()
     draft = Draft(
         id=uuid.uuid4(),
-        user_id=owner_id,
+        user_id=owner,
         type=DraftType.comment,
         platform=Platform.twitter,
-        ai_content="reply",
+        ai_content="hi",
         status=DraftStatus.sent,
-        strategy=strategy,
-        site_id=slug,
-        sent_at=when,
+        strategy="direct",
+        site_id=site_id,
+        sent_at=datetime.now(timezone.utc) - timedelta(days=sent_days_ago),
     )
-    s.add(draft)
-    await s.flush()
-    if measured:
-        s.add(
-            EngageOutcome(
-                site_id=slug,
-                draft_id=draft.id,
-                outcome_type="reply_received",
-                platform_ref=uuid.uuid4().hex,
-                strategy=strategy,
-                contact_bidx=uuid.uuid4().hex,
-                created_at=when,
-            )
-        )
-    await s.commit()
-    return slug
+    db.add(draft)
+    await db.flush()
+    await record_outcome(
+        db,
+        draft_id=draft.id,
+        site_id=site_id,
+        outcome_type="reply_received",
+        contact_bidx=uuid.uuid4().hex,
+    )
+    await db.commit()
+    return site_id
 
 
-async def _consenting(s: AsyncSession, n: int, **kw) -> list[str]:
+async def _rows(db) -> list[tuple]:
+    await db.commit()
     return [
-        await _site(s, engage_learning_contribution_enabled=True, **kw)
-        for _ in range(n)
-    ]
-
-
-async def _rows(s: AsyncSession) -> list[EngageBenchmark]:
-    return list((await s.execute(select(EngageBenchmark))).scalars().all())
-
-
-async def test_engage_sharing_requires_own_flag_not_coop_or_benchmark_flags(sessions):
-    async with sessions() as s:
-        for _ in range(6):
-            await _site(
-                s, contribution_enabled=True, benchmark_contribution_enabled=True
+        tuple(r)
+        for r in await db.execute(
+            select(
+                EngageBenchmark.category_normalized,
+                EngageBenchmark.strategy,
+                EngageBenchmark.contributing_site_count,
+                EngageBenchmark.sends,
+                EngageBenchmark.replies,
+                EngageBenchmark.contacts,
+                EngageBenchmark.positive_contacts,
             )
-        assert await bench.aggregate_engage_benchmarks(s) == 0
-        assert await _rows(s) == []
-        # Positive control: the same sites, with the right consent, do contribute.
-        await s.execute(update(Site).values(engage_learning_contribution_enabled=True))
-        await s.commit()
-        assert await bench.aggregate_engage_benchmarks(s) == 1
-        assert (await _rows(s))[0].contributing_site_count == 6
-
-
-async def test_engage_benchmark_k_floor_writes_no_row_below_5(sessions):
-    async with sessions() as s:
-        await _consenting(s, 4)
-        # Consenting but with nothing measured: must not lift the pool to five.
-        await _consenting(s, 1, measured=False)
-        assert await bench.aggregate_engage_benchmarks(s) == 0
-        assert await _rows(s) == []
-
-        await _consenting(s, 1)
-        assert await bench.aggregate_engage_benchmarks(s) == 1
-        [row] = await _rows(s)
-        assert (row.contributing_site_count, row.sends) == (5, 5)
-        assert (row.sample_contacts, row.positive_contacts) == (5, 5)
-        assert (row.period_start, row.period_end) == (_START, _END)
-
-
-async def test_floor_counts_owners_not_sites(sessions):
-    """An owner of four sites could subtract them and read the fifth's numbers."""
-    async with sessions() as s:
-        [first] = await _consenting(s, 1)
-        owner_id = (
-            await s.execute(select(Site.user_id).where(Site.site_id == first))
-        ).scalar_one()
-        await _consenting(s, 3, owner_id=owner_id)
-        await _consenting(s, 3)  # 7 sites, 4 owners
-        assert await bench.aggregate_engage_benchmarks(s) == 0
-        assert await _rows(s) == []
-
-        await _consenting(s, 1)
-        assert await bench.aggregate_engage_benchmarks(s) == 1
-        [row] = await _rows(s)
-        # The column still means what it says: sites, not owners.
-        assert (row.contributing_site_count, row.sends) == (8, 8)
-
-
-async def test_nonconsenting_site_leaves_no_trace(sessions):
-    async with sessions() as s:
-        await _consenting(s, 5)
-        outsider = await _site(s, contribution_enabled=True)
-        with capture_logs() as logs:
-            assert await bench.aggregate_engage_benchmarks(s) == 1
-        [row] = await _rows(s)
-        assert (row.contributing_site_count, row.sends) == (5, 5)
-        assert outsider not in str(logs) and "skip" not in str(logs).lower()
-        dumped = (
-            await s.execute(text("SELECT t::text FROM engage_benchmarks t"))
-        ).scalar_one()
-        assert outsider not in dumped
-
-
-async def test_no_deltas_exposed(sessions):
-    banned = ("delta", "change", "previous", "prior", "trend", "growth", "diff")
-    names = [
-        n
-        for n, obj in vars(bench).items()
-        if inspect.isfunction(obj) and obj.__module__ == bench.__name__
-    ]
-    assert names, "no functions inspected"
-    for name in [*names, *EngageBenchmark.__table__.columns.keys()]:
-        assert not any(word in name.lower() for word in banned), name
-
-
-async def test_published_week_is_never_revised(sessions):
-    """Two versions of a row could be subtracted to isolate the site that joined."""
-    async with sessions() as s:
-        await _consenting(s, 5)
-        assert await bench.aggregate_engage_benchmarks(s) == 1
-        await _consenting(s, 1)
-        assert await bench.aggregate_engage_benchmarks(s) == 0
-        [row] = await _rows(s)
-        assert row.contributing_site_count == 5
-
-
-async def test_only_the_completed_week_and_known_strategies_are_pooled(sessions):
-    async with sessions() as s:
-        await _consenting(s, 5, when=_END + timedelta(minutes=1))
-        await _consenting(s, 5, when=_START - timedelta(minutes=1))
-        await _consenting(s, 5, strategy="something-a-tenant-typed")
-        assert await bench.aggregate_engage_benchmarks(s) == 0
-        await _consenting(s, 5)
-        assert await bench.aggregate_engage_benchmarks(s) == 1
-        assert [(r.strategy, r.sends) for r in await _rows(s)] == [("direct", 5)]
-
-
-async def test_flag_off_writes_nothing(sessions, monkeypatch):
-    async with sessions() as s:
-        await _consenting(s, 5)
-        monkeypatch.setattr(settings, "engage_benchmark_enabled", False)
-        assert await bench.aggregate_engage_benchmarks(s) == 0
-        assert await _rows(s) == []
-
-
-async def test_concurrent_run_is_locked_out(sessions):
-    async with sessions() as holder, sessions() as s:
-        await _consenting(s, 5)
-        await holder.execute(
-            text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": bench._LOCK_KEY}
         )
-        assert await bench.aggregate_engage_benchmarks(s) == 0
-        await holder.rollback()
-        assert await bench.aggregate_engage_benchmarks(s) == 1
+    ]
+
+
+def _pooled(n: int) -> list[tuple]:
+    return [(normalize_category("saas"), "direct", n, n, n, n, n)]
+
+
+async def test_engage_sharing_requires_own_flag_not_coop_or_benchmark_flags(test_db):
+    others = [
+        await _site(
+            test_db, contribution_enabled=True, benchmark_contribution_enabled=True
+        )
+        for _ in range(6)
+    ]
+    assert await bench.aggregate_engage_benchmarks() == 0
+    assert await _rows(test_db) == []
+
+    await test_db.execute(update(Site).where(Site.site_id.in_(others)).values(**CONSENT))
+    await test_db.commit()
+    assert await bench.aggregate_engage_benchmarks() == 1
+    assert await _rows(test_db) == _pooled(6)
+
+
+async def test_engage_benchmark_k_floor_writes_no_row_below_5(test_db):
+    for _ in range(4):
+        await _site(test_db, **CONSENT)
+    # None of these may lift the count to five.
+    await _site(test_db, category="ecommerce", **CONSENT)
+    await _site(test_db, sent_days_ago=30, **CONSENT)
+    await _site(test_db)
+    await bench.aggregate_engage_benchmarks()
+    assert await _rows(test_db) == []
+
+    await _site(test_db, **CONSENT)
+    await bench.aggregate_engage_benchmarks()
+    assert await _rows(test_db) == _pooled(5)
+
+
+async def test_k_floor_counts_accounts_not_sites(test_db):
+    owner = await _user(test_db)
+    for _ in range(5):
+        await _site(test_db, owner=owner, **CONSENT)
+    await bench.aggregate_engage_benchmarks()
+    assert await _rows(test_db) == []
+
+    for _ in range(4):
+        await _site(test_db, **CONSENT)
+    await bench.aggregate_engage_benchmarks()
+    assert await _rows(test_db) == _pooled(9)
+
+
+async def test_opting_out_removes_the_current_row_on_the_next_run(test_db):
+    sites = [await _site(test_db, **CONSENT) for _ in range(5)]
+    await bench.aggregate_engage_benchmarks()
+    await bench.aggregate_engage_benchmarks()
+    assert await _rows(test_db) == _pooled(5)
+
+    await test_db.execute(
+        update(Site)
+        .where(Site.site_id == sites[0])
+        .values(engage_learning_contribution_enabled=False)
+    )
+    await test_db.commit()
+    await bench.aggregate_engage_benchmarks()
+    assert await _rows(test_db) == []
+
+
+async def test_engage_benchmark_writes_nothing_when_flag_off(test_db, monkeypatch):
+    for _ in range(5):
+        await _site(test_db, **CONSENT)
+    monkeypatch.setattr(settings, "engage_benchmark_enabled", False)
+    assert await bench.aggregate_engage_benchmarks() == 0
+    assert await _rows(test_db) == []
+
+
+async def test_engage_benchmark_job_registered_only_when_the_flag_is_on(monkeypatch):
+    from apscheduler.schedulers.asyncio import AsyncIOScheduler
+
+    from apps.api.jobs import scheduler as sched_mod
+
+    for enabled in (True, False):
+        monkeypatch.setattr(settings, "engage_benchmark_enabled", enabled)
+        sched = AsyncIOScheduler()
+        monkeypatch.setattr(sched_mod, "scheduler", sched)
+        sched_mod.start_scheduler()
+        try:
+            job = sched.get_job("engage_benchmark_aggregate")
+            assert (job is not None) is enabled
+        finally:
+            sched.shutdown(wait=False)

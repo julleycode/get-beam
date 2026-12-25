@@ -1,6 +1,6 @@
 ---
 name: note:engage-linkedin-social-key-erasure
-description: "KG-3 — contacts on LinkedIn and other platforms are not keyed, because their key could not be erased."
+description: "KG-3: LinkedIn contacts get no engage memory because no erasable key can be derived."
 date: 17-08-26
 feature: campaigns-outreach
 metadata:
@@ -10,16 +10,14 @@ metadata:
   phase: phase-2
 ---
 
-# KG-3 — X/Twitter is the only keyed platform
+# LinkedIn contacts are not remembered
 
-**Status:** open known-gap, registered at Phase 2 EXECUTE (24-12-26).
+**Status:** open known-gap, accepted before EXECUTE. Written at EXECUTE 24-12-26.
+**Origin:** engage-learning-agent Phase 2.
 
-**Gap.** `EnrichmentProfile` stores a LinkedIn URL, not a handle, so the erasure side cannot
-derive the key the write side would use.
+`EnrichmentProfile` stores `linkedin_url`, not a handle, so the erasure enqueue cannot rebuild the key
+a LinkedIn reply would have been written under. `contact_key()` therefore returns None for every
+platform except X/Twitter: no memory row and no `contact_bidx`.
 
-**Behavior today.** `derive_author_bidx` returns None for every platform except X. No
-memory or contact key is stored elsewhere, so nothing un-erasable exists. The cost is that
-non-X replies never produce a positive rate.
-
-**Fix.** Define one LinkedIn identifier available on both sides, extend
-`derive_author_bidx`, and add erasure tests before enabling the write.
+**Fix idea:** normalize both sides to the public profile slug, add LinkedIn to `contact_key()`, and
+collect that key in `graph_erasure._collect_match_keys` in the same change.

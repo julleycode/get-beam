@@ -15,6 +15,8 @@ retyping one email into the dashboard, or by re-uploading one CSV row.
 - T-W6  the kill-switch really disables the guard
 - T-W7  the CSV importer skips an erased row without aborting the upload
 - T-W8  the importer's reject reason leaks nothing about erasure
+- T-W9  a provider match on an erased person is dropped, name included
+- T-W10 the resolver guard fails closed, and a clean match still saves
 """
 
 import uuid
@@ -233,3 +235,59 @@ async def test_t_w8_importer_reject_reason_leaks_nothing(seeded, sessions):
     blob = str(result["rejected_rows"]).lower()
     for leak in ("eras", "suppress", "opted out", "do_not"):
         assert leak not in blob, f"reject reason leaked {leak!r}"
+
+
+# ───────────────────────── provider waterfall ─────────────────────────
+
+
+async def _provider_match(sessions, email: str) -> tuple[object, list]:
+    from apps.api.services.identity_resolver import IdentityResolver
+
+    async with sessions() as s:
+        visitor = (
+            await s.execute(select(Visitor).where(Visitor.visitor_id == "v-fresh"))
+        ).scalar_one()
+        out = await IdentityResolver(s, redis_client=None)._save_identified(
+            visitor, {"email": email, "full_name": "Still Here"}, "rb2b"
+        )
+    async with sessions() as s:
+        rows = (
+            await s.execute(
+                select(IdentifiedVisitor).where(IdentifiedVisitor.visitor_id == "v-fresh")
+            )
+        ).scalars().all()
+    return out, list(rows)
+
+
+@pytest.fixture
+def _valid_email(monkeypatch):
+    async def _ok(_email):
+        return True, None
+
+    monkeypatch.setattr("apps.api.services.email_validator.validate_email", _ok)
+    monkeypatch.setattr(
+        "apps.api.services.identity_resolver.name_email_consistent", lambda *_: True
+    )
+
+
+@pytest.mark.asyncio
+async def test_t_w9_provider_match_on_an_erased_person_is_dropped(
+    seeded, sessions, _valid_email
+):
+    out, rows = await _provider_match(sessions, ERASED.upper())
+    assert out is None and rows == []
+
+
+@pytest.mark.asyncio
+async def test_t_w10_resolver_guard_fails_closed_and_passes_clean(
+    seeded, sessions, _valid_email, monkeypatch
+):
+    async def _boom(*_a, **_k):
+        raise RuntimeError("db down")
+
+    with monkeypatch.context() as m:
+        m.setattr("apps.api.services.suppression.is_email_suppressed_any", _boom)
+        out, rows = await _provider_match(sessions, "new.person@example.com")
+        assert out is None and rows == []
+    out, rows = await _provider_match(sessions, "new.person@example.com")
+    assert out is not None and rows[0].email == "new.person@example.com"

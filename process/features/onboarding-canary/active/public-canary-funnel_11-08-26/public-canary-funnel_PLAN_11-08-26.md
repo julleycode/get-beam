@@ -7,6 +7,8 @@ feature: onboarding-canary
 
 # Public canary endpoint + truncated static funnel — residual hardening
 
+> **Status 24-12-26:** D8 (90-day purge) was already on main. D7 half (ii) is built: public geo lookups have their own per-minute share and backoff, so they cannot blank geo for customer ingest. Per minute, not per day as written below, because ip-api's limit is per minute. D7 half (i), installing the MaxMind database, is still an operator step.
+
 > **Status reconciliation 14-11-26 (repo audit):** partly overtaken by shipped code — a public, unauthenticated `POST /demo/canary` already exists on main (`apps/api/routers/demo.py`, commit `a621edd`). The plan below is still "not validated, not executed" and its contract is `BLOCKED`; reconcile the plan against the shipped endpoint (PLAN supplement + VALIDATE) before any EXECUTE.
 
 **Date**: 11-08-26

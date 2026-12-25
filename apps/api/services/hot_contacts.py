@@ -1,4 +1,4 @@
-"""Hot imported contacts (identity-honesty Phase 6).
+"""Recently active contacts (identity-honesty Phase 6).
 
 Answers one dashboard question: "how many of my imported contacts are active,
 and which ones" — e.g. "12 of your 500 imported contacts viewed pricing this

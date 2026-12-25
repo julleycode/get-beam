@@ -123,6 +123,19 @@ def _native_enum_names(metadata) -> list[str]:
     return names
 
 
+@pytest.fixture(autouse=True)
+def _fresh_shared_redis():
+    """Each test has its own event loop, but the app's Redis client is a module
+    global whose pooled connections belong to the loop that opened them. Reused in
+    a later loop, a command can reach Redis and still raise here, so counters and
+    OAuth states leaked from one test into the next."""
+    from apps.api.services import redis_client
+
+    redis_client._client = None
+    yield
+    redis_client._client = None
+
+
 @pytest_asyncio.fixture
 async def test_engine():
     """Create a test database engine (requires local postgres running).

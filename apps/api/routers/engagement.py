@@ -4,15 +4,16 @@ import uuid
 from typing import Optional
 
 import structlog
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import settings
 from apps.api.dependencies import get_current_user, verify_site_access
+from apps.api.models.draft import Draft
 from apps.api.models.database import get_db
 from apps.api.models.user import User
-from apps.api.schemas.engage import EngageTrackRecordOut, PlaybookTrackRecordOut
-from apps.api.services.ai_reply import DRAFT_STRATEGIES, OUTCOME_SAMPLE_FLOOR
+from apps.api.schemas.engage import StrategyTrackRecord, TrackRecordResponse
 from apps.api.services.engage_track_record import compute_track_record
 from apps.api.services.engagement_tracker import EngagementTracker
 from pydantic import BaseModel
@@ -60,6 +61,13 @@ async def track_engagement(
     db: AsyncSession = Depends(get_db),
 ) -> TrackEngagementResponse:
     """Record an engagement event and return a UTM tag for attribution tracking."""
+    await verify_site_access(db, body.site_id, user)
+    if body.draft_id is not None:
+        owned = await db.scalar(
+            select(Draft.id).where(Draft.id == body.draft_id, Draft.user_id == user.id)
+        )
+        if owned is None:
+            raise HTTPException(status_code=404, detail="Draft not found")
     tracker = EngagementTracker(db)
     utm_tag = await tracker.record_engagement(
         user_id=user.id,
@@ -72,28 +80,18 @@ async def track_engagement(
     return TrackEngagementResponse(utm_tag=utm_tag)
 
 
-@router.get("/{site_id}/track-record", response_model=EngageTrackRecordOut)
+@router.get("/{site_id}/track-record", response_model=TrackRecordResponse)
 async def get_track_record(
     site_id: str,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> EngageTrackRecordOut:
-    """How each reply approach has performed for one of the caller's sites."""
-    await verify_site_access(db, site_id, user)
-    return EngageTrackRecordOut(
+) -> TrackRecordResponse:
+    """How each reply strategy has performed on this site so far."""
+    if not settings.engage_memory_enabled:
+        raise HTTPException(status_code=404, detail="Not found")
+    await verify_site_access(db, site_id, user, min_role="viewer")
+    stats = await compute_track_record(db, site_id)
+    return TrackRecordResponse(
         site_id=site_id,
-        capture_enabled=settings.engage_outcome_capture_enabled,
-        min_sample_size=OUTCOME_SAMPLE_FLOOR,
-        playbooks=[
-            PlaybookTrackRecordOut(
-                strategy=s.strategy,
-                label=DRAFT_STRATEGIES.get(s.strategy, {}).get("label", s.strategy),
-                sends=s.sends,
-                replies_back=s.replies_back,
-                positive_outcomes=s.positive_outcomes,
-                sample_size=s.sample_size,
-                positive_rate=s.positive_rate,
-            )
-            for s in await compute_track_record(db, site_id)
-        ],
+        strategies=[StrategyTrackRecord.model_validate(s) for s in stats],
     )

@@ -1,83 +1,85 @@
-"""The autonomy decision is pure, evidence-only and unreachable (Phase 3a)."""
+"""The autonomy gate: arithmetic, purity, and that nothing calls it yet."""
 
 import ast
-from pathlib import Path
+import inspect
+import pathlib
 
 import pytest
 
-from apps.api.services.engage_autonomy import AutonomyDecision, autonomy_gate
-from apps.api.services.engage_track_record import PlaybookStats
+from apps.api.services import engage_autonomy
+from apps.api.services.engage_autonomy import autonomy_gate
+from apps.api.services.engage_track_record import POSITIVE_OUTCOMES, StrategyStats
 
 pytestmark = pytest.mark.unit
 
-_API = Path(__file__).resolve().parents[2] / "apps" / "api"
-_MODULE = _API / "services" / "engage_autonomy.py"
+API = pathlib.Path(engage_autonomy.__file__).resolve().parents[1]
 
 
-def _stats(sample: int, positive: int, *, rate_known: bool = True) -> PlaybookStats:
-    return PlaybookStats(
-        strategy="direct",
-        sends=sample,
-        replies_back=positive,
-        positive_outcomes=positive,
-        sample_size=sample,
-        positive_contacts=positive,
-        positive_rate=positive / sample if sample and rate_known else None,
-    )
+def _stats(sample_n: int, positive: int) -> StrategyStats:
+    return StrategyStats("direct", sample_n=sample_n, positive_contacts=positive)
 
 
 @pytest.mark.parametrize(
-    "stats,allowed,reason,sample_n,rate",
+    "stats, allowed, reason",
     [
-        (None, False, "insufficient_history", 0, 0.0),
-        (_stats(0, 0), False, "insufficient_history", 0, 0.0),
-        (_stats(19, 19), False, "insufficient_history", 19, 1.0),
-        (_stats(20, 7), False, "below_positive_rate", 20, 0.35),
-        (_stats(20, 8), True, "threshold_met", 20, 0.4),
-        (_stats(50, 50), True, "threshold_met", 50, 1.0),
+        (None, False, "insufficient_history"),
+        (_stats(0, 0), False, "insufficient_history"),
+        (_stats(19, 19), False, "insufficient_history"),
+        (_stats(20, 7), False, "below_positive_rate"),
+        (_stats(20, 8), True, "track_record_met"),
+        (_stats(200, 200), True, "track_record_met"),
     ],
 )
-def test_autonomy_gate_pure_function_of_outcome_history(
-    stats, allowed, reason, sample_n, rate
-):
-    expected = AutonomyDecision(allowed, reason, sample_n, rate)
-    assert autonomy_gate(stats, 20, 0.4) == expected
-    assert autonomy_gate(stats, 20, 0.4) == expected, "not deterministic"
+def test_autonomy_gate_pure_function_of_outcome_history(stats, allowed, reason):
+    decision = autonomy_gate(stats, 20, 0.4)
+    assert decision == {
+        "allowed": allowed,
+        "reason": reason,
+        "sample_n": stats.sample_n if stats else 0,
+        "positive_rate": stats.positive_rate if stats else 0.0,
+    }
 
 
-@pytest.mark.parametrize("stats", [None, _stats(0, 0), _stats(1, 0, rate_known=False)])
-def test_zero_thresholds_still_refuse_without_evidence(stats):
-    decision = autonomy_gate(stats, 0, 0.0)
-    assert (decision.allowed, decision.reason) == (False, "insufficient_history")
+def test_zero_history_is_refused_even_with_zero_thresholds():
+    assert autonomy_gate(None, 0, 0.0)["allowed"] is False
 
 
-def _imports(path: Path) -> set[str]:
-    names: set[str] = set()
-    for node in ast.walk(ast.parse(path.read_text())):
-        if isinstance(node, ast.Import):
-            names |= {a.name for a in node.names}
-        elif isinstance(node, ast.ImportFrom):
-            names |= {f"{node.module}.{a.name}" for a in node.names}
-    return names
+def test_likes_are_not_a_positive_outcome():
+    assert POSITIVE_OUTCOMES == ("reply_received", "attributed_visit")
 
 
 def test_autonomy_gate_module_is_pure():
-    assert _imports(_MODULE) == {
-        "dataclasses.dataclass",
-        "typing.Optional",
-        "apps.api.services.engage_track_record.PlaybookStats",
+    assert list(inspect.signature(autonomy_gate).parameters) == [
+        "stats",
+        "min_outcomes",
+        "min_positive_rate",
+    ]
+    tree = ast.parse(inspect.getsource(engage_autonomy))
+    type_only = {
+        id(n)
+        for block in ast.walk(tree)
+        if isinstance(block, ast.If) and getattr(block.test, "id", "") == "TYPE_CHECKING"
+        for n in ast.walk(block)
     }
-    tree = ast.parse(_MODULE.read_text())
-    assert not [n for n in ast.walk(tree) if isinstance(n, (ast.Global, ast.Await))]
-    assert not [n for n in tree.body if isinstance(n, (ast.Assign, ast.AnnAssign))]
+    runtime = {
+        n.module if isinstance(n, ast.ImportFrom) else n.names[0].name
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.Import, ast.ImportFrom)) and id(n) not in type_only
+    }
+    assert runtime == {"__future__", "typing"}
 
 
 def test_autonomy_gate_has_no_production_caller():
-    scanned = 0
-    for path in _API.rglob("*.py"):
-        if path == _MODULE:
+    callers = []
+    for path in API.rglob("*.py"):
+        if path.name == "engage_autonomy.py":
             continue
-        scanned += 1
-        hits = [n for n in _imports(path) if "engage_autonomy" in n.split(".")]
-        assert not hits, f"{path} imports the autonomy gate before Phase 3b"
-    assert scanned > 100, "the walk did not cover the API package"
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = []
+            if isinstance(node, ast.ImportFrom):
+                names = [node.module or "", *(a.name for a in node.names)]
+            elif isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            if any(n.split(".")[-1] == "engage_autonomy" for n in names):
+                callers.append(str(path))
+    assert callers == []

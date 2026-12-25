@@ -7,6 +7,8 @@ feature: onboarding-canary
 
 # PLAN — Private Beta Apply Form (COMPLEX)
 
+> **Status 24-12-26:** Sections A-D and F are built (`/apply`, intake, admin view, invite email pinning, "not invited" screen). NOT done, on purpose: Section E (pointing the landing and pricing buttons at `/apply`, sitemap entry) and `INVITE_ONLY=true`. Both close open signup the moment they deploy, so the founder decides, and they should ship together.
+
 > **Status reconciliation 14-11-26 (repo audit):** NOT built beyond the data layer — only the `WaitlistSignup` application fields + migration `d7e2b4c81f93` exist on main (`52fa1cb`). There is no apply endpoint and no UI. The rest of this plan is still to do.
 
 ## TL;DR
