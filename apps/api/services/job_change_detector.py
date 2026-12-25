@@ -476,6 +476,7 @@ async def record_job_change(
         corroborated_change=True,
     )
     if recorded.gone:
+        await db.commit()  # release the visitor lock
         return None
 
     event = JobChangeEvent(

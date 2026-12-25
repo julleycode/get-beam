@@ -404,7 +404,7 @@ class Enricher:
             # Somebody already enriched keeps what is known about them.
             if missed and not unavailable and visitor.enrichment_status != "enriched":
                 visitor.enrichment_status = "failed"
-                await self.db.commit()
+            await self.db.commit()
             return None
 
         # Nobody has looked this person up yet: jobs/backfill_enrichment.py retries it.
@@ -416,10 +416,10 @@ class Enricher:
             email=identified.email,
             confidence_basis=PROVIDERS_UNAVAILABLE if retry_later else None,
         )
+        # Release the visitor lock before any network call, here or in the caller.
+        await self.db.commit()
         if profile is None:
             return None
-        # Release the visitor lock before the network calls below.
-        await self.db.commit()
         await add_company_facts(
             self.db,
             visitor,
