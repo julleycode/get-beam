@@ -13,9 +13,9 @@ Rules that are easy to break:
   a profile row.
 - Core statements only inside the savepoint: a rollback expires ORM rows changed
   in it, and reading them afterwards fails.
-- A value belongs to the address it was looked up for. When a visitor turns out to
-  be somebody else, the old person's values are dropped, not outranked, and that
-  includes what the owner typed. ``person_change`` decides who is somebody else.
+- A value belongs to the identity it was looked up for. When the visitor's identity
+  changes, ``person_change`` moves the old values to history, so the rows here are
+  always about today's identity. While it stays the same nothing is ever cleared.
 """
 
 import json
@@ -28,7 +28,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import structlog
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,6 +37,7 @@ from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.enrichment_evidence import EVIDENCE_SOURCES, EnrichmentFieldValue
 from apps.api.models.job_change_event import JobChangeEvent
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
+from apps.api.services.identity_rule import Identity, same_identity
 from apps.api.services.pii_crypto import _get_fernet, decrypt_pii, email_hash, encrypt_pii
 from apps.api.services.provider_mapping import number, text
 
@@ -111,8 +112,8 @@ class Recorded:
     """``updates`` are the profile columns to set (None clears one).
 
     status: ``recorded``; ``skipped`` (evidence could not be stored, so ``updates``
-    holds every value as if there were no evidence); ``gone`` (no such visitor, or
-    the visitor is now somebody else: write nothing at all).
+    only fills what is empty, unless the owner typed it); ``gone`` (no such visitor,
+    or the visitor is now somebody else: write nothing at all).
     """
 
     status: str
@@ -218,7 +219,7 @@ def has_conflict(field: str, values: Iterable[Any]) -> bool:
     return any(not values_agree(field, a, b) for a, b in combinations(list(values), 2))
 
 
-def _decode(field: str, value: Any, ciphertext: str | None) -> Any | None:
+def decode(field: str, value: Any, ciphertext: str | None) -> Any | None:
     if ciphertext is None:
         return value
     try:
@@ -257,21 +258,31 @@ async def lock_visitor(db: AsyncSession, site_id: str, visitor_id: str) -> bool:
     return found.first() is not None
 
 
-async def current_email(db: AsyncSession, site_id: str, visitor_id: str) -> str | None:
-    """The address that says who this visitor is now. A merged visitor has the
-    address of the visitor it was merged into."""
-    owner = (
-        select(func.coalesce(Visitor.canonical_visitor_id, Visitor.visitor_id))
+async def current_identity(db: AsyncSession, site_id: str, visitor_id: str) -> Identity:
+    """Address and name that say who this visitor is now: their own, or those of the
+    visitor they were merged into."""
+    merged_into = (
+        select(Visitor.canonical_visitor_id)
         .where(Visitor.site_id == site_id, Visitor.visitor_id == visitor_id)
         .scalar_subquery()
     )
-    return (
+    row = IdentifiedVisitor
+    found = (
         await db.execute(
-            select(IdentifiedVisitor.email).where(
-                IdentifiedVisitor.site_id == site_id, IdentifiedVisitor.visitor_id == owner
+            select(row.email, row.full_name)
+            .where(
+                row.site_id == site_id,
+                or_(row.visitor_id == visitor_id, row.visitor_id == merged_into),
             )
+            .order_by((row.visitor_id == visitor_id).desc())
+            .limit(1)
         )
-    ).scalar_one_or_none()
+    ).first()
+    return (found.email, found.full_name) if found else (None, None)
+
+
+async def current_email(db: AsyncSession, site_id: str, visitor_id: str) -> str | None:
+    return (await current_identity(db, site_id, visitor_id))[0]
 
 
 async def _rows(db: AsyncSession, site_id: str, visitor_id: str) -> list[Any]:
@@ -306,6 +317,7 @@ async def record(
     source: str,
     values: dict[str, Any],
     subject_email: str | None,
+    subject_name: str | None = None,
     fetched_at: datetime | None = None,
     confidence: float | None = None,
     confidence_basis: str | None = None,
@@ -315,7 +327,8 @@ async def record(
     """Store what ``source`` said and work out which profile columns change.
 
     ``values`` may hold any keys; only evidence fields are used, and an empty value
-    never removes an existing one. ``corroborated_change`` is for a confirmed job
+    never removes an existing one. ``subject_email`` and ``subject_name`` are the
+    identity the source was asked about. ``corroborated_change`` is for a confirmed job
     change, which outranks every source except what the owner typed.
 
     Holds the visitor lock on return. The caller applies ``updates`` and commits.
@@ -324,31 +337,33 @@ async def record(
         logger.info("enrichment_evidence_visitor_gone", visitor_id=visitor_id[:8])
         return Recorded("gone")
 
+    with db.no_autoflush:
+        now = await current_identity(db, site_id, visitor_id)
+    # What the owner typed is about this visitor whoever they are.
+    if source != "manual" and subject_email:
+        if not same_identity((subject_email, subject_name), now):
+            logger.info("enrichment_evidence_other_person", visitor_id=visitor_id[:8])
+            return Recorded("gone")
+    email = now[0] or subject_email
+
     cleaned = _clean_all(values, source)
-    without_evidence = Recorded(
-        "skipped", {f: v for f, v in cleaned.items() if f in PROFILE_FIELDS}
-    )
     if not encryption_ready():
-        return without_evidence
+        return await _without_evidence(db, site_id, visitor_id, cleaned, source, corroborated_change)
     try:
         with db.no_autoflush:
             async with db.begin_nested():
-                email = await current_email(db, site_id, visitor_id) or subject_email
-                subject = email_hash(email) if email else None
-                # What the owner typed is about this visitor whatever the address.
-                if (
-                    source != "manual"
-                    and subject_email
-                    and email_hash(subject_email) != subject
-                ):
-                    logger.info("enrichment_evidence_other_person", visitor_id=visitor_id[:8])
-                    return Recorded("gone")
+                if email:
+                    # Imported here: it imports this module.
+                    from apps.api.services.identity_history import set_strays_aside
+
+                    await set_strays_aside(db, site_id, visitor_id, email)
                 updates = await _store(
                     db,
                     keys={"site_id": site_id, "visitor_id": visitor_id},
                     source=source,
                     cleaned=cleaned,
-                    subject=subject,
+                    subject=email_hash(email) if email else None,
+                    identity=(email, now[1] or subject_name),
                     details={
                         "fetched_at": fetched_at,
                         "confidence": confidence,
@@ -364,8 +379,29 @@ async def record(
             visitor_id=visitor_id[:8],
             error_type=type(exc).__name__,
         )
-        return without_evidence
+        return await _without_evidence(
+            db, site_id, visitor_id, cleaned, source, corroborated_change
+        )
     return Recorded("recorded", updates)
+
+
+async def _without_evidence(
+    db: AsyncSession,
+    site_id: str,
+    visitor_id: str,
+    cleaned: dict[str, Any],
+    source: str,
+    corroborated_change: bool,
+) -> Recorded:
+    """Without evidence a replaced value would be lost, so a provider only fills gaps."""
+    shown: dict[str, Any] = {}
+    if source != "manual" and not corroborated_change:
+        with db.no_autoflush:
+            shown = await _columns(db, site_id, visitor_id)
+    return Recorded(
+        "skipped",
+        {f: v for f, v in cleaned.items() if f in PROFILE_FIELDS and not shown.get(f)},
+    )
 
 
 async def _store(
@@ -375,6 +411,7 @@ async def _store(
     source: str,
     cleaned: dict[str, Any],
     subject: str | None,
+    identity: Identity,
     details: dict[str, Any],
     corroborated_change: bool,
 ) -> dict[str, Any]:
@@ -382,34 +419,14 @@ async def _store(
     updates: dict[str, Any] = {}
     # known[field][source] = value
     known: dict[str, dict[str, Any]] = {}
-    another_person = False
     for row in await _rows(db, **keys):
-        if row.subject_bidx != subject:
-            another_person = True
-            continue
-        if (value := _decode(row.field, row.value, row.value_ciphertext)) is not None:
+        if (value := decode(row.field, row.value, row.value_ciphertext)) is not None:
             known.setdefault(row.field, {})[row.source] = value
 
-    if another_person:
-        await db.execute(
-            delete(_row).where(
-                _row.c.site_id == keys["site_id"],
-                _row.c.visitor_id == keys["visitor_id"],
-                _row.c.subject_bidx.is_distinct_from(subject),
-            )
-        )
-        updates.update(CLEARED_PROFILE)
-        columns = {}
-
     if corroborated_change:
-        # Headcount and funding describe the employer this person has left.
-        await db.execute(
-            delete(_row).where(
-                _row.c.site_id == keys["site_id"],
-                _row.c.visitor_id == keys["visitor_id"],
-                _row.c.field.in_(COMPANY_FACT_FIELDS),
-            )
-        )
+        from apps.api.services.identity_history import set_company_facts_aside
+
+        await set_company_facts_aside(db, **keys, email=identity[0], full_name=identity[1])
 
     held_back = (
         frozenset()
@@ -548,7 +565,7 @@ async def load_evidence(
     for row in await _rows(db, site_id, visitor_id):
         if row.subject_bidx != subject:
             continue
-        value = _decode(row.field, row.value, row.value_ciphertext)
+        value = decode(row.field, row.value, row.value_ciphertext)
         if value is None:
             continue
         by_field.setdefault(row.field, []).append(

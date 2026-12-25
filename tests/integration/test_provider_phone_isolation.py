@@ -246,8 +246,10 @@ async def test_no_request_asks_for_a_phone_reveal(db, requests, monkeypatch):
 async def test_flag_off_stores_nothing_and_ignores_a_cached_number(db, requests, monkeypatch):
     # Cached while the flag was on.
     visitor = (await db.execute(select(Visitor))).scalar_one()
-    email = (await db.execute(select(IdentifiedVisitor.email))).scalar_one()
-    cached = await Enricher(db)._enrich_pdl(email, visitor=visitor)
+    known = (await db.execute(select(IdentifiedVisitor))).scalar_one()
+    cached = await Enricher(db)._enrich_pdl(
+        known.email, visitor=visitor, full_name=known.full_name
+    )
     assert "_phones_enc" in cached and DIGITS not in str(cached)
 
     monkeypatch.setattr(settings, "provider_phone_enabled", False)

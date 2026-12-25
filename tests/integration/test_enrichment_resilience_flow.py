@@ -2,16 +2,23 @@
 
 import asyncio
 import json
+from datetime import datetime, timedelta
 
 import pytest
+from fastapi import Depends
 from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from apps.api.config import settings
+from apps.api.dependencies import get_current_user, require_admin
+from apps.api.main import app
 from apps.api.models.api_usage import ApiUsageLog
+from apps.api.models.database import get_db
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.enrichment_evidence import EnrichmentFieldValue
 from apps.api.models.job_change_event import JobChangeEvent
 from apps.api.models.site import Site
+from apps.api.models.user import User
 from apps.api.models.visitor import Visitor
 from apps.api.services import daily_cap
 from apps.api.services import enrichment_evidence as ev
@@ -58,17 +65,125 @@ async def test_the_cap_holds_under_concurrency_and_a_lost_redis(world):
     assert not await daily_cap.claim_daily_call("closed", 0)
 
 
-async def test_yesterdays_claims_and_ordinary_calls_do_not_count(world):
+async def test_yesterdays_claims_and_ordinary_calls_do_not_count(world, monkeypatch):
     async with world.sessions() as db:
         db.add(ApiUsageLog(provider="pdl", category="enrichment", operation="t", success=True))
         await db.commit()
     assert await daily_cap.claim_daily_call("t", 1)
-    async with world.sessions() as db:
-        await db.execute(
-            text("UPDATE api_usage_logs SET created_at = created_at - interval '1 day'")
-        )
-        await db.commit()
+    assert not await daily_cap.claim_daily_call("t", 1)
+
+    class Tomorrow(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.now(tz) + timedelta(days=1)
+
+    monkeypatch.setattr(daily_cap, "datetime", Tomorrow)
     assert await daily_cap.claim_daily_call("t", 1)
+    await get_redis().flushdb()
+    assert not await daily_cap.claim_daily_call("t", 1)
+
+
+async def test_redis_emptied_in_the_middle_of_a_claim(world, monkeypatch):
+    """Counted by a counter that is gone, and stored too late for the rebuild."""
+    store = daily_cap._store
+    other = []
+
+    async def emptied(name, now):
+        monkeypatch.setattr(daily_cap, "_store", store)
+        await get_redis().flushdb()
+        other.append(await daily_cap.claim_daily_call(name, 1))
+        await store(name, now)
+
+    monkeypatch.setattr(daily_cap, "_store", emptied)
+    mine = await daily_cap.claim_daily_call("t", 1)
+    assert [mine, *other].count(True) <= 1
+
+
+async def test_redis_emptied_again_and_again_under_load(world):
+    done = False
+
+    async def empty():
+        while not done:
+            await get_redis().flushdb()
+            await asyncio.sleep(0.01)
+
+    emptying = asyncio.create_task(empty())
+    won = await asyncio.gather(*(daily_cap.claim_daily_call("t", 9) for _ in range(80)))
+    done = True
+    await emptying
+    assert won.count(True) <= 9
+
+
+async def test_nothing_is_spent_when_redis_cannot_answer(world, monkeypatch):
+    def down():
+        raise ConnectionError("redis is down")
+
+    monkeypatch.setattr(daily_cap, "get_redis", down)
+    assert not await daily_cap.claim_daily_call("t", 5)
+
+
+async def test_nothing_is_spent_when_the_database_cannot_answer(world, net, monkeypatch):
+    def down():
+        raise ConnectionError("database is down")
+
+    monkeypatch.setattr(daily_cap, "async_session", down)
+    net.answers.update({PDL: (503, {}), APOLLO: APOLLO_HIT})
+    await world.person()
+    await world.enrich()
+    assert not net.calls.count(APOLLO)
+
+
+async def test_the_last_calls_of_the_day(world):
+    for _ in range(45):
+        assert await daily_cap.claim_daily_call("t", 50)
+    won = await asyncio.gather(*(daily_cap.claim_daily_call("t", 50) for _ in range(50)))
+    assert sum(won) == 5
+
+
+@pytest.mark.parametrize("zone", ["Asia/Ho_Chi_Minh", "America/Los_Angeles"])
+async def test_a_day_is_a_utc_day_in_every_database_time_zone(world, monkeypatch, zone):
+    engine = create_async_engine(
+        settings.database_url, connect_args={"server_settings": {"timezone": zone}}
+    )
+    monkeypatch.setattr(daily_cap, "async_session", async_sessionmaker(engine))
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return at
+
+    won = []
+    for moment in ("25 23:59:59", "25 23:59:59", "26 00:00:00", "26 08:00:00"):
+        at = datetime.fromisoformat(f"2026-12-{moment}+00:00")
+        monkeypatch.setattr(daily_cap, "datetime", Clock)
+        won.append(await daily_cap.claim_daily_call("t", 1))
+        await get_redis().flushdb()
+    await engine.dispose()
+    assert won == [True, False, True, False]
+
+
+async def test_claims_are_not_customer_usage(world, monkeypatch):
+    async def owner(db=Depends(get_db)):
+        return await db.scalar(select(User))
+
+    # The cost page is for the operator only.
+    for dependency in (get_current_user, require_admin):
+        monkeypatch.setitem(app.dependency_overrides, dependency, owner)
+
+    async def totals():
+        pages = (
+            f"/api/v1/costs/{SITE}/summary",
+            f"/api/v1/sites/{SITE}/ingest-health",
+            "/api/v1/billing/status",
+        )
+        answers = [await world.client.get(page) for page in pages]
+        assert [answer.status_code for answer in answers] == [200] * 3
+        return [answer.text for answer in answers]
+
+    before = await totals()
+    for _ in range(5):
+        assert await daily_cap.claim_daily_call("t", 9)
+    assert await totals() == before
 
 
 async def test_deleting_a_site_does_not_hand_its_spending_back(world):

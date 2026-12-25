@@ -338,6 +338,7 @@ async def delete_site(
             "enrichment_profiles",
             "enrichment_field_values",
             "email_verifications",
+            "previous_identities",
             "visitor_emails",
             "segment_members",
             "visitors",

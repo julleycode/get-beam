@@ -40,6 +40,7 @@ from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services import tinyfish_client
 from apps.api.services.enrichment_evidence import record
 from apps.api.services.gemini_client import gemini_generate_json
+from apps.api.services.identity_rule import Identity
 from apps.api.services.person_caches import forget_if_erased
 from apps.api.services.provider_mapping import text
 from apps.api.services.redis_client import get_redis
@@ -289,7 +290,7 @@ def _apply(profile: EnrichmentProfile, extracted: dict[str, Any]) -> list[str]:
 async def _record_evidence(
     db: AsyncSession,
     visitor: Visitor,
-    identified: IdentifiedVisitor,
+    subject: Identity,
     profile: EnrichmentProfile,
     extracted: dict[str, Any],
 ) -> bool:
@@ -305,7 +306,8 @@ async def _record_evidence(
         visitor_id=visitor.visitor_id,
         source="tinyfish",
         values={k: extracted.get(k) for k in _FILLABLE},
-        subject_email=getattr(identified, "email", None),
+        subject_email=subject[0],
+        subject_name=subject[1],
         fetched_at=fetched_at,
         # With several pages we do not know which one a value came from.
         source_url=strip_url(pages[0]) if len(pages) == 1 else None,
@@ -335,6 +337,7 @@ async def enrich_from_web(
     full_name = (getattr(identified, "full_name", None) or "").strip()
     if not full_name:
         return False
+    subject = (getattr(identified, "email", None), full_name)
     company, company_domain = _company_for(identified, profile)
     if not company:
         logger.info("tinyfish_skipped_no_company", visitor_id=vid)
@@ -383,10 +386,9 @@ async def enrich_from_web(
             await _cache_set(key, extracted)
             await _forget_if_erased(db, visitor, key)
 
-        # Before _apply: this also clears what is left of a previous person, and only
-        # empty fields are filled.
+        # Before _apply, which fills only what is still empty.
         if db is not None and not await _record_evidence(
-            db, visitor, identified, profile, extracted
+            db, visitor, subject, profile, extracted
         ):
             return False
         filled = _apply(profile, extracted)

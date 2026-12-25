@@ -157,7 +157,11 @@ async def _process_site(db, site_id: str) -> tuple[int, int]:
                             if social_context.get("recent_posts"):
                                 # Erased or identified as somebody else meanwhile.
                                 if not await still_current(
-                                    db, site_id, visitor.visitor_id, identified.email
+                                    db,
+                                    site_id,
+                                    visitor.visitor_id,
+                                    identified.email,
+                                    identified.full_name,
                                 ):
                                     await db.commit()
                                     continue

@@ -102,6 +102,25 @@ class FieldEvidenceOut(BaseModel):
     sources: list[EvidenceSourceOut]
 
 
+class EarlierFieldOut(BaseModel):
+    field: str
+    value: str | float | list[str]
+    source: str
+    fetched_at: datetime | None = None
+
+
+class EarlierDetailsOut(BaseModel):
+    """What was recorded for a previous identity of this visitor. Never current."""
+
+    id: uuid.UUID
+    email: str | None = None
+    full_name: str | None = None
+    reason: Literal["identity_change", "job_change"]
+    recorded_until: datetime
+    kept_at: datetime | None = None
+    fields: list[EarlierFieldOut]
+
+
 class CompanyFactsOut(BaseModel):
     headcount: float | None = None
     revenue_range: str | None = None
@@ -190,6 +209,8 @@ class VisitorDetailOut(VisitorOut):
     enrichment_evidence: dict[str, FieldEvidenceOut] | None = None
     company_facts: CompanyFactsOut | None = None
     email_verification: EmailVerificationOut | None = None
+    # None for viewers: members decide whose details these are.
+    earlier_details: list[EarlierDetailsOut] | None = None
     # An empty list means "no reason", also for people Beam may not contact.
     reach_out_reasons: list[ReachOutReasonOut] | None = None
 

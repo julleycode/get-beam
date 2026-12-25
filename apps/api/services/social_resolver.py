@@ -213,6 +213,7 @@ async def resolve_social(db, *, visitor, identified, profile, run_gemini: bool =
     """Run the full pipeline for one visitor. Persists results. Never raises."""
     email = (identified.email if identified else None) or ""
     email = email.strip()
+    full_name = identified.full_name if identified else None
     if not email:
         return {"status": "not_identified", "profiles": 0, "paid_used": False,
                 "stages": [], "message": "Visitor has no email to resolve."}
@@ -277,7 +278,6 @@ async def resolve_social(db, *, visitor, identified, profile, run_gemini: bool =
     # the EMAIL is registered on (used to verify identity / narrow).
     pdl_accounts = _pdl_accounts(profile)
     registered_sites = _registered_sites(osint_blob)
-    full_name = identified.full_name if identified else None
 
     # Unified set = PDL handles + OSINT profile-kind hits + Maigret + rule-base.
     profile_accounts = (
@@ -359,7 +359,7 @@ async def resolve_social(db, *, visitor, identified, profile, run_gemini: bool =
         ),
     }
     # Erased or identified as somebody else during the lookups.
-    if not await still_current(db, visitor.site_id, visitor.visitor_id, email):
+    if not await still_current(db, visitor.site_id, visitor.visitor_id, email, full_name):
         await db.commit()
         await forget_if_erased(
             db,

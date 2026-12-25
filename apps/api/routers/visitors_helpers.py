@@ -395,6 +395,7 @@ async def _run_osint_scan_job(site_id: str, visitor_id: str) -> None:
         )
         identified = id_row.scalar_one_or_none()
         email = identified.email if identified else None
+        full_name = identified.full_name if identified else None
 
         prof_row = await db.execute(
             select(EnrichmentProfile).where(
@@ -426,7 +427,7 @@ async def _run_osint_scan_job(site_id: str, visitor_id: str) -> None:
                 }
 
         # Erased or identified as somebody else during the scan.
-        if not await still_current(db, site_id, visitor_id, email):
+        if not await still_current(db, site_id, visitor_id, email, full_name):
             await db.rollback()
             if email:
                 await forget_if_erased(db, site_id, visitor_id, osint_cache_key(email))

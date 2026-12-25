@@ -44,6 +44,7 @@ async def add_company_facts(
     visitor: Visitor,
     *,
     email: str,
+    full_name: str | None = None,
     domain: str | None,
     cache_scope: str | None,
 ) -> None:
@@ -64,6 +65,7 @@ async def add_company_facts(
             db, visitor.site_id, visitor.visitor_id, fields=COMPANY_FACT_FIELDS
         ):
             return
+        await db.commit()  # hold no connection during the lookup
         found = await _look_up(visitor, host, cache_scope)
         if not found:
             return
@@ -74,6 +76,7 @@ async def add_company_facts(
             source="pdl",
             values=found["facts"],
             subject_email=email,
+            subject_name=full_name,
             fetched_at=datetime.fromisoformat(found["fetched_at"]),
         )
         await db.commit()

@@ -47,7 +47,7 @@ from apps.api.services.identity_classification import (
     is_verified_identity,
     name_email_consistent,
 )
-from apps.api.services.person_change import settle_identity_change
+from apps.api.services.person_change import join_visitor, settle_identity_change
 from apps.api.services.usage_logger import log_api_call
 
 # Re-exported for backward compatibility: callers and tests import these names
@@ -1304,21 +1304,11 @@ class IdentityResolver(
             )
             canonical = existing_by_email.scalar_one_or_none()
             if canonical:
-                # Joining another visitor means taking on that identity. If this one
-                # was known as somebody else, their values must not show under it.
+                # Joining another visitor means taking on that identity.
                 await lock_visitor(self.db, visitor.site_id, visitor.visitor_id)
-                own = await self._own_identity(visitor.site_id, visitor.visitor_id)
-                if own is not None:
-                    await settle_identity_change(
-                        self.db,
-                        visitor,
-                        own,
-                        email=canonical.email,
-                        full_name=canonical.full_name,
-                    )
+                await join_visitor(self.db, visitor, canonical)
                 visitor.identity_status = "merged"
                 self._clear_deferral(visitor)
-                visitor.canonical_visitor_id = canonical.visitor_id
                 await self._log_owned_resolution(visitor, provider)
                 try:
                     await self.db.commit()
@@ -1358,6 +1348,14 @@ class IdentityResolver(
                 # so there is no window where an abuse-derived identity is durable and
                 # unmarked. is_emailable_identity refuses any row carrying it.
                 is_abuse_flagged=bool(getattr(visitor, "is_abuse_flagged", False)),
+            )
+            await settle_identity_change(
+                self.db,
+                visitor,
+                known=None,
+                becomes=identified,
+                email=identified.email,
+                full_name=identified.full_name,
             )
             self.db.add(identified)
             self._mark_identified(visitor, provider)
@@ -1399,13 +1397,19 @@ class IdentityResolver(
                 provider=provider,
             )
             await settle_identity_change(
-                self.db, visitor, row, email=data.get("email"), full_name=data.get("full_name")
+                self.db,
+                visitor,
+                known=row,
+                becomes=row,
+                email=data.get("email"),
+                full_name=data.get("full_name"),
             )
             row.email = data.get("email")
-            row.full_name = data.get("full_name")
-            row.city = data.get("city")
-            row.region = data.get("region")
-            row.country = data.get("country")
+            # What is left on the row is about this very identity, and a match that
+            # does not mention it takes nothing away.
+            for detail in ("full_name", "city", "region", "country"):
+                if data.get(detail):
+                    setattr(row, detail, data[detail])
             row.resolution_provider = provider
             row.confidence_score = data.get("confidence_score")
             # A fresh, successful re-resolution supersedes an earlier rejection —

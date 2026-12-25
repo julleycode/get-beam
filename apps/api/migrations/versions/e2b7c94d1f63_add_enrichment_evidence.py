@@ -1,8 +1,9 @@
-"""add enrichment evidence and email verifications
+"""add enrichment evidence, email verifications and previous identities
 
-``enrichment_field_values`` keeps which source gave each enriched value, and
-``email_verifications`` the latest check of a visitor's address. Nothing is
-backfilled: values from before this have no recorded source, and the API says so.
+``enrichment_field_values`` keeps which source gave each enriched value,
+``email_verifications`` the latest check of a visitor's address, and
+``previous_identities`` what was known about somebody a visitor is no longer taken
+for. Nothing is backfilled: values from before this have no recorded source, and the API says so.
 
 Revision ID: e2b7c94d1f63
 Revises: b3d9e6a2f174
@@ -18,7 +19,7 @@ down_revision = "b3d9e6a2f174"
 branch_labels = None
 depends_on = None
 
-TABLES = ("enrichment_field_values", "email_verifications")
+TABLES = ("enrichment_field_values", "email_verifications", "previous_identities")
 
 
 def _visitor_columns() -> list[sa.Column]:
@@ -87,6 +88,22 @@ def upgrade() -> None:
             name="ck_email_verifications_status",
         ),
     )
+    op.create_table(
+        "previous_identities",
+        *_visitor_columns(),
+        sa.Column("email_bidx", sa.String(length=64), nullable=True),
+        sa.Column("snapshot", sa.Text(), nullable=False),
+        sa.Column("reason", sa.String(length=20), nullable=False),
+        sa.Column("kept_at", sa.DateTime(timezone=True), nullable=True),
+        *_timestamps(),
+        sa.CheckConstraint(
+            "reason IN ('identity_change', 'job_change')", name="ck_previous_identities_reason"
+        ),
+    )
+    op.create_index(
+        "idx_previous_identities_visitor", "previous_identities", ["site_id", "visitor_id"]
+    )
+    op.create_index("idx_previous_identities_email_bidx", "previous_identities", ["email_bidx"])
     for table in TABLES:
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
 

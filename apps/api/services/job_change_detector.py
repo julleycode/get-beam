@@ -266,16 +266,17 @@ def _email_domain(email: str | None) -> str | None:
     return email.rsplit("@", 1)[1].strip().lower() or None
 
 
-async def _identified_email(db: AsyncSession, visitor: Visitor) -> str | None:
-    """The visitor's stored identified email, or None."""
-    return (
+async def _identity(db: AsyncSession, visitor: Visitor) -> tuple[str | None, str | None]:
+    """The visitor's stored address and name."""
+    row = (
         await db.execute(
-            select(IdentifiedVisitor.email).where(
+            select(IdentifiedVisitor.email, IdentifiedVisitor.full_name).where(
                 IdentifiedVisitor.site_id == visitor.site_id,
                 IdentifiedVisitor.visitor_id == visitor.visitor_id,
             )
         )
-    ).scalars().first()
+    ).first()
+    return (row.email, row.full_name) if row else (None, None)
 
 
 async def _company_graph_confirms(
@@ -305,7 +306,7 @@ async def _company_graph_confirms(
 
 
 async def _fetch_fresh_profile(
-    db: AsyncSession, visitor: Visitor, email: str
+    db: AsyncSession, visitor: Visitor, email: str, full_name: str | None = None
 ) -> tuple[dict | None, str]:
     """Re-check the person against the provider waterfall. Returns (data, source)."""
     from apps.api.services.enricher import Enricher
@@ -313,7 +314,7 @@ async def _fetch_fresh_profile(
     enricher = Enricher(db)
     outage = False
     try:
-        data = await enricher._enrich_pdl(email, visitor=visitor)
+        data = await enricher._enrich_pdl(email, visitor=visitor, full_name=full_name)
         if data:
             return (data, "pdl")
     except Exception as exc:
@@ -328,7 +329,9 @@ async def _fetch_fresh_profile(
             status=getattr(getattr(exc, "response", None), "status_code", None),
         )
     try:
-        data = await enricher._enrich_apollo(email, visitor=visitor, outage=outage)
+        data = await enricher._enrich_apollo(
+            email, visitor=visitor, full_name=full_name, outage=outage
+        )
         if data:
             return (data, "apollo")
     except Exception as exc:
@@ -357,7 +360,7 @@ async def run_recheck(
         if not settings.job_change_detection_enabled:
             return None
 
-        email = await _identified_email(db, visitor)
+        email, full_name = await _identity(db, visitor)
         if not email:
             return None
 
@@ -382,7 +385,7 @@ async def run_recheck(
             logger.info("job_change_budget_exhausted", site_id=visitor.site_id)
             return None
 
-        fresh, source = await _fetch_fresh_profile(db, visitor, email)
+        fresh, source = await _fetch_fresh_profile(db, visitor, email, full_name)
         if not fresh:
             return None
 
@@ -420,6 +423,7 @@ async def run_recheck(
             fresh=fresh,
             source=source,
             email=email,
+            full_name=full_name,
             confidence=confidence,
             signal=signal,
         )
@@ -446,6 +450,7 @@ async def record_job_change(
     email: str,
     confidence: float,
     signal: str | None,
+    full_name: str | None = None,
 ) -> JobChangeEvent | None:
     """Persist the transition, refresh the profile, then trigger a DRAFT.
 
@@ -472,6 +477,7 @@ async def record_job_change(
         source=source,
         values={"company_name": new_company, "job_title": new_title},
         subject_email=email,
+        subject_name=full_name,
         fetched_at=fetched_at(fresh),
         corroborated_change=True,
     )

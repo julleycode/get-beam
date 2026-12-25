@@ -91,6 +91,8 @@ def _work_session(delete_raises: bool = False) -> MagicMock:
             label = "engage_outcomes_unlink"
         elif "crm_closed_won_contacts" in text:
             label = "closed_won_delete"
+        elif "previous_identities" in text:
+            label = "previous_identities_delete"
         elif "erasure_requests" in text:
             label = "erasure_status_update"
         calls.append(label)
@@ -400,6 +402,7 @@ async def test_t_u8_boundary2_single_transaction_tombstone_first_happy_path():
         "contact_lock", "engage_memory_select", "enrichment_select", "contact_lock",
         "tombstone_insert", "graph_delete", "identity_signals_delete",
         "engage_memory_delete", "engage_outcomes_unlink", "closed_won_delete",
+        "previous_identities_delete",
     ], (
         f"wrong Boundary-2 statement order / extra statement between: {inside}"
     )
@@ -584,6 +587,8 @@ def _enqueue_session(tombstone_raises: bool = False) -> MagicMock:
             db.recorded.append("tombstone_insert")
             if tombstone_raises:
                 raise RuntimeError("deadlock detected")
+            return _result([])
+        if "previous_identities" in text:
             return _result([])
         return _result([EMAIL])
 

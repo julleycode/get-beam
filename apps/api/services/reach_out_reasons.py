@@ -317,10 +317,11 @@ async def _same_person_since(
     """Whether the visitor already had this address at ``since``.
 
     A job-change event does not say whose it is. Recording one also stores evidence
-    under the person's address, and that evidence is deleted when the visitor turns
-    out to be somebody else. So a row for today's address that is as old as the event
-    is the proof; without one, nothing is claimed. The owner's own entries are no
-    proof, because they stay when the person changes.
+    under the person's address. Both move to history together when the identity
+    changes, but events from before that rule may still be about somebody else. So a
+    row for today's address that is as old as the event is the proof; without one,
+    nothing is claimed. The owner's own entries are no proof: they are recorded for
+    whoever the visitor is when they are typed.
     """
     if not email:
         return False

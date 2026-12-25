@@ -247,6 +247,7 @@ async def _delete_proxy_visitors(db: AsyncSession, proxy_ips: list[str]) -> int:
         "enrichment_profiles",
         "enrichment_field_values",
         "email_verifications",
+        "previous_identities",
         "visitor_emails",
     ):
         await db.execute(

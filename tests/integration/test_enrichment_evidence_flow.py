@@ -530,7 +530,7 @@ async def test_cached_record_belongs_to_one_owner(db, monkeypatch):
 def recheck(monkeypatch):
     """The real run_recheck with open gates and a scripted Apollo answer."""
 
-    async def fresh(db, visitor, email):
+    async def fresh(db, visitor, email, full_name=None):
         return {"company_name": "Globex", "job_title": "CTO"}, "apollo"
 
     async def no(*a, **kw):
@@ -659,13 +659,13 @@ async def test_several_pages_name_none(db, monkeypatch):
 
 async def test_web_page_about_the_previous_person_is_refused(db, monkeypatch):
     await _record(db, "pdl", {"company_name": "Acme"})
-    real = ev.current_email
+    real = ev.current_identity
 
     async def changed_meanwhile(*a, **kw):
         await real(*a, **kw)
-        return OTHER
+        return OTHER, None
 
-    monkeypatch.setattr(ev, "current_email", changed_meanwhile)
+    monkeypatch.setattr(ev, "current_identity", changed_meanwhile)
     assert await _read_web(db, monkeypatch, ["https://a.example"]) is False
     assert (await _profile(db)).job_title is None
 

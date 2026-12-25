@@ -42,7 +42,7 @@ from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services.company_facts import add_company_facts
 from apps.api.services.daily_cap import claim_daily_call
 from apps.api.services.enrichment_evidence import (
-    current_email,
+    current_identity,
     encryption_ready,
     record,
     visible_fields,
@@ -50,16 +50,13 @@ from apps.api.services.enrichment_evidence import (
 from apps.api.services.gemini_client import GeminiError, gemini_generate
 from apps.api.services.identity_classification import is_unconfirmed_capture
 from apps.api.services.key_vault import decrypt_key
+from apps.api.services.identity_history import set_strays_aside
 from apps.api.services.person_caches import (
     forget_if_erased,
     provider_cache_key,
     twitter_cache_key,
 )
-from apps.api.services.person_change import (
-    describes_someone_else,
-    forget_person,
-    still_current,
-)
+from apps.api.services.person_change import still_current
 from apps.api.services.pii_crypto import decrypt_pii, encrypt_pii
 from apps.api.services.provider_mapping import (
     PHONES_KEY,
@@ -285,6 +282,14 @@ class Enricher:
         self._fixed_scope = cache_scope
         self._site_scopes: dict[str, str] = {}
 
+    async def _release(self) -> None:
+        """Give the database connection back. Call before waiting for a provider, and
+        before anything that opens a session of its own: with a small pool, waiting for
+        a second connection while holding the first stops every other request."""
+        db = self.db
+        if db is not None and not (db.new or db.dirty or db.deleted):
+            await db.commit()
+
     async def cache_scope(self, visitor: Visitor | None) -> str | None:
         """Who may read a cached provider record: the site's owner and nobody else.
 
@@ -298,6 +303,7 @@ class Enricher:
             owner = (
                 await self.db.execute(select(Site.user_id).where(Site.site_id == site_id))
             ).scalar_one_or_none()
+            await self._release()
             self._site_scopes[site_id] = str(owner) if owner else f"site:{site_id}"
         return self._site_scopes[site_id]
 
@@ -339,6 +345,7 @@ class Enricher:
         await self._cache_set(key, data)
         if visitor is not None:
             await forget_if_erased(self.db, visitor.site_id, visitor.visitor_id, key)
+            await self._release()
 
     # ──────────────── Cascade Enrichment (Clay-style) ─────────────────
 
@@ -353,7 +360,7 @@ class Enricher:
 
         Uses system API keys first, falls back to BYOK if available.
         """
-        email = identified.email
+        email, full_name = identified.email, identified.full_name
         if not email:
             logger.info("enrichment_skipped_no_email", visitor_id=visitor.visitor_id[:8])
             return None
@@ -380,23 +387,16 @@ class Enricher:
 
         # ── Steps 1 and 1b: PDL, then Apollo ──
         person_data, source, unavailable, missed = await self._find_person(
-            visitor, email
+            visitor, email, full_name
         )
 
-        # Never leave a previous person's values under the new address, whether or
-        # not anybody knows the new one.
-        if not await still_current(self.db, visitor.site_id, visitor.visitor_id, email):
-            return await self._stop_not_current(visitor)
-        if await describes_someone_else(
-            self.db,
-            visitor.site_id,
-            visitor.visitor_id,
-            email=email,
-            full_name=identified.full_name,
-            found=person_data,
-            answered=bool(person_data) or (missed and not unavailable),
+        # Whatever the answer is, nothing already known is cleared: a miss says
+        # nothing about what the owner typed or another source found.
+        if not await still_current(
+            self.db, visitor.site_id, visitor.visitor_id, email, full_name
         ):
-            await forget_person(self.db, visitor)
+            return await self._stop_not_current(visitor)
+        await self._set_strays_aside(visitor, email)
 
         # ── Step 1c: nobody found → free company-from-domain ──
         if not person_data:
@@ -424,6 +424,7 @@ class Enricher:
             person_data,
             source=source,
             email=email,
+            full_name=full_name,
             confidence_basis=PROVIDERS_UNAVAILABLE if retry_later else None,
         )
         # Release the visitor lock before any network call, here or in the caller.
@@ -434,9 +435,25 @@ class Enricher:
             self.db,
             visitor,
             email=email,
+            full_name=full_name,
             domain=person_data.get("company_domain"),
             cache_scope=await self.cache_scope(visitor),
         )
+
+        async def saved() -> bool:
+            """Save what the last step brought, and give the connection back before the
+            next one waits. False when the visitor was erased or has become somebody
+            else meanwhile: then it must not be saved."""
+            if profile not in self.db.dirty:
+                return True
+            if await still_current(
+                self.db, visitor.site_id, visitor.visitor_id, email, full_name
+            ):
+                await self.db.commit()
+                return True
+            self.db.expunge(profile)
+            await self._stop_not_current(visitor)
+            return False
 
         # ── Step 3: Cascade — Twitter (handle → bio/followers) ──
         # Runs when EITHER the official X bearer token OR the TwitterAPI.io
@@ -449,14 +466,20 @@ class Enricher:
                 if twitter_data:
                     _apply_twitter(profile, twitter_data)
                     logger.info("cascade_twitter_ok", visitor_id=visitor.visitor_id[:8])
+                    if not await saved():
+                        return None
 
         # ── Step 4 (opt-in): read known YouTube/Reddit content into persona ──
         # Non-fatal, flag-gated, high-intent only. Writes to social_context.
         await self._fetch_and_store_content(visitor, profile, person_data)
+        if not await saved():
+            return None
 
         # ── Step 4b (opt-in): read the visitor's PUBLIC GitHub profile ──
         # Non-fatal, flag-gated, only when github_url is already known.
         await self._fetch_and_store_github(visitor, profile)
+        if not await saved():
+            return None
 
         # ── Step 4c (opt-in): TinyFish public-web Search + Fetch ──
         # Non-fatal, flag-gated (tinyfish_enrichment_enabled). Fills EMPTY
@@ -481,7 +504,9 @@ class Enricher:
 
         # Erased or identified as somebody else during the calls above: what they
         # brought must not be saved.
-        if not await still_current(self.db, visitor.site_id, visitor.visitor_id, email):
+        if not await still_current(
+            self.db, visitor.site_id, visitor.visitor_id, email, full_name
+        ):
             self.db.expunge(profile)
             return await self._stop_not_current(visitor)
 
@@ -510,16 +535,30 @@ class Enricher:
         logger.info("enrichment_not_current", visitor_id=visitor.visitor_id[:8])
         await self.db.commit()
 
+    async def _set_strays_aside(self, visitor: Visitor, email: str) -> None:
+        """Also when nobody has an answer: evidence about another address must not stay
+        on this one's page. A problem here must not stop the enrichment."""
+        try:
+            async with self.db.begin_nested():
+                await set_strays_aside(self.db, visitor.site_id, visitor.visitor_id, email)
+        except Exception as exc:
+            logger.warning(
+                "enrichment_strays_check_failed",
+                visitor_id=visitor.visitor_id[:8],
+                error_type=type(exc).__name__,
+            )
+
     async def _find_person(
-        self, visitor: Visitor, email: str
+        self, visitor: Visitor, email: str, full_name: str | None
     ) -> tuple[dict | None, str | None, bool, bool]:
         """Ask PDL, then Apollo. Returns (data, its source, any provider unavailable,
         any miss)."""
+        await self._release()
         unavailable = missed = False
         pdl_configured = bool(settings.people_data_labs_api_key)
         if pdl_configured:
             try:
-                data = await self._enrich_pdl(email, visitor=visitor)
+                data = await self._enrich_pdl(email, visitor=visitor, full_name=full_name)
                 if data:
                     return data, _PDL, False, False
                 missed = True
@@ -534,7 +573,11 @@ class Enricher:
 
         try:
             data = await self._enrich_apollo(
-                email, visitor=visitor, strict=True, outage=unavailable or not pdl_configured
+                email,
+                visitor=visitor,
+                full_name=full_name,
+                strict=True,
+                outage=unavailable or not pdl_configured,
             )
             if data:
                 return data, _APOLLO, unavailable, missed
@@ -571,7 +614,9 @@ class Enricher:
             logger.warning("tier2_no_profile", visitor_id=visitor.visitor_id[:8])
             return None
 
-        email = await current_email(self.db, visitor.site_id, visitor.visitor_id)
+        email, full_name = await current_identity(
+            self.db, visitor.site_id, visitor.visitor_id
+        )
         # Fetch user's BYOK keys
         keys = await self._get_user_keys(user_id)
         if not keys:
@@ -590,7 +635,7 @@ class Enricher:
                 updated = True
 
         if updated and not await still_current(
-            self.db, visitor.site_id, visitor.visitor_id, email
+            self.db, visitor.site_id, visitor.visitor_id, email, full_name
         ):
             self.db.expunge(profile)
             await self._stop_not_current(visitor)
@@ -626,6 +671,7 @@ class Enricher:
         *,
         source: str,
         email: str,
+        full_name: str | None = None,
         confidence_basis: str | None = None,
     ) -> EnrichmentProfile | None:
         """Record what ``source`` said and create or update the profile with it.
@@ -640,6 +686,7 @@ class Enricher:
             source=source,
             values=_storable(data),
             subject_email=email,
+            subject_name=full_name,
             fetched_at=(
                 datetime.now(timezone.utc) if source == "email_domain" else fetched_at(data)
             ),
@@ -704,9 +751,10 @@ class Enricher:
     ) -> None:
         """Record one billable enrichment API call into the cost ledger.
 
-        Only called on a cache MISS (a real HTTP request → real cost). Uses its
-        own session (no db passed) so it commits independently of the cascade's
-        commit timing — tier2, for one, only commits when something changed.
+        Only called on a cache MISS (a real HTTP request → real cost), after the
+        connection was released. Uses its own session (no db passed) so it commits
+        independently of the cascade's commit timing — tier2, for one, only commits
+        when something changed.
         Best-effort; never raises.
         """
         if visitor is None:
@@ -721,7 +769,9 @@ class Enricher:
         )
 
     @_http_retry
-    async def _enrich_pdl(self, email: str, *, visitor: Visitor | None = None) -> dict | None:
+    async def _enrich_pdl(
+        self, email: str, *, visitor: Visitor | None = None, full_name: str | None = None
+    ) -> dict | None:
         """Enrich a person record from PDL by email.
 
         Cached in Redis for 7 days per site owner (positive and negative results)
@@ -733,7 +783,7 @@ class Enricher:
         if settings.mock_external_apis and not settings.people_data_labs_api_key:
             return None
         scope = await self.cache_scope(visitor)
-        cache_key = provider_cache_key(_PDL, scope, email) if scope else None
+        cache_key = provider_cache_key(_PDL, scope, email, full_name) if scope else None
         hit, cached = await self._cache_get(cache_key)
         if hit:
             logger.debug("pdl_enrich_cache_hit", match=cached is not None)
@@ -824,6 +874,7 @@ class Enricher:
         email: str,
         *,
         visitor: Visitor | None = None,
+        full_name: str | None = None,
         strict: bool = False,
         outage: bool = False,
     ) -> dict | None:
@@ -849,7 +900,7 @@ class Enricher:
             return None
 
         scope = await self.cache_scope(visitor)
-        cache_key = provider_cache_key(_APOLLO, scope, email) if scope else None
+        cache_key = provider_cache_key(_APOLLO, scope, email, full_name) if scope else None
         hit, cached = await self._cache_get(cache_key)
         if hit:
             logger.debug("apollo_enrich_cache_hit", match=cached is not None)
@@ -1148,9 +1199,13 @@ class Enricher:
             return
 
         try:
-            from apps.api.services.github_reader import fetch_github_profile
+            from apps.api.services.github_reader import cache_key, fetch_github_profile
 
             data = await fetch_github_profile(github_url)
+            await forget_if_erased(
+                self.db, visitor.site_id, visitor.visitor_id, cache_key(github_url)
+            )
+            await self._release()
             if not data:
                 return
 
@@ -1256,7 +1311,8 @@ class Enricher:
         if not profile:
             profile = await self._get_existing_profile(visitor)
 
-        name = identified.full_name or (identified.email.split("@")[0] if identified.email else "Unknown")
+        email, full_name = identified.email, identified.full_name
+        name = full_name or (email.split("@")[0] if email else "Unknown")
         linkedin_url = profile.linkedin_url if profile else None
         twitter_handle = profile.twitter_handle if profile else None
         company = profile.company_name if profile else None
@@ -1333,7 +1389,7 @@ OUTPUT FORMAT — keep it SHORT (max ~200 words total):
         research_text = research_text.strip()
 
         if not await still_current(
-            self.db, visitor.site_id, visitor.visitor_id, identified.email
+            self.db, visitor.site_id, visitor.visitor_id, email, full_name
         ):
             await self._stop_not_current(visitor)
             return {

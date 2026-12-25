@@ -1,10 +1,9 @@
-"""When a visitor turns out to be somebody else, nothing about the first person stays."""
+"""When a visitor turns out to be somebody else, nothing about the first person stays
+current. The rule itself: test_previous_identities.py."""
 
 import pytest
-from sqlalchemy import select, text
 
 from apps.api.config import settings
-from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services.identity_resolver import IdentityResolver
 from tests.integration.enrichment_world import (  # noqa: F401  fixtures
     BOB,
@@ -35,7 +34,7 @@ BEFORE_EVIDENCE = {
 
 
 def _assert_no_jane(page: dict) -> None:
-    about = {k: v for k, v in page.items() if k not in ("pages_visited", "company_domain")}
+    about = {k: v for k, v in page.items() if k not in ("pages_visited", "company_domain", "earlier_details")}
     assert "jane" not in str(about).lower()
     assert "Acme" not in str(about)
 
@@ -112,8 +111,8 @@ async def test_joining_another_visitor(world, net):
 
 @pytest.mark.parametrize("answer", [(404, {}), (503, {})])
 async def test_an_identity_that_changed_before_this_rule(world, net, answer):
-    """Evidence says whose it is, so an unknown new person is enough, and so is an
-    outage."""
+    """Evidence says which address it is about, so no answer about the new one is
+    needed."""
     net.answers[PDL] = (200, JANE_AT_PDL)
     await world.person()
     await world.enrich()
@@ -124,56 +123,6 @@ async def test_an_identity_that_changed_before_this_rule(world, net, answer):
     net.answers[PDL] = answer
     await world.enrich()
     _assert_no_jane(await world.page())
-
-
-async def test_a_profile_from_before_evidence_that_fits_nobody_is_cleared(world, net):
-    await world.person(email="bob@gmail.com", name="Bob Ray")
-    await world.profile_from_before_evidence(**BEFORE_EVIDENCE)
-    net.answers[PDL] = (503, {})
-    await world.enrich()
-    assert (await world.page())["job_title"] == "CEO of Acme", "nobody has answered yet"
-
-    net.answers[PDL] = (404, {})
-    await world.enrich()
-    _assert_no_jane(await world.page())
-
-
-@pytest.mark.parametrize(
-    ("email", "name"),
-    [(JANE, None), ("jdoe77@gmail.com", "Jane Doe"), ("jane.doe@gmail.com", None)],
-    ids=["employer", "name", "address"],
-)
-async def test_a_profile_from_before_evidence_that_fits_is_kept(world, net, email, name):
-    await world.person(email=email, name=name)
-    await world.profile_from_before_evidence(**BEFORE_EVIDENCE)
-    await world.enrich()
-    page = await world.page()
-    assert page["job_title"] == "CEO of Acme"
-    assert page["twitter_bio"] == "bio of jane"
-
-
-async def test_another_person_with_the_same_first_name_is_somebody_else(world, net):
-    await world.person(email="jane.roe@gmail.com", name="Jane Roe")
-    await world.profile_from_before_evidence(**BEFORE_EVIDENCE)
-    await world.enrich()
-    assert not (await world.page())["job_title"]
-
-
-@pytest.mark.parametrize(
-    "change", [{"email": "jane.doe@gmail.com"}, {"email": "j@gmail.com", "full_name": "Jane Doe"}]
-)
-async def test_a_new_address_of_the_same_person_loses_nothing(world, net, change):
-    net.answers[PDL] = (200, JANE_AT_PDL)
-    await world.person()
-    await world.enrich()
-    before = await world.page()
-    await world.identify(**change)
-    net.answers[PDL] = (404, {})
-    await world.enrich()
-    after = await world.page()
-    assert after["email"] == change["email"]
-    for field in ("full_name", "job_title", "company_name", "linkedin_url", "enrichment_evidence"):
-        assert after[field] == before[field], field
 
 
 async def test_an_answer_that_arrives_after_the_change(world, net, monkeypatch):
@@ -203,21 +152,3 @@ async def test_web_research_that_ends_after_the_change(world, net, web):
     resp = await world.client.post(f"/api/v1/visitors/{SITE}/{VID}/web-research")
     assert resp.json() == {"status": "no_results"}
     _assert_no_jane(await world.page())
-
-
-async def test_nothing_is_left_encrypted_either(world, net):
-    net.answers[PDL] = (200, JANE_AT_PDL)
-    await world.person()
-    await world.enrich()
-    await world.identify(email=BOB)
-    async with world.sessions() as db:
-        row = (
-            await db.execute(
-                text("SELECT * FROM enrichment_profiles WHERE visitor_id = :v"), {"v": VID}
-            )
-        ).mappings().one()
-        assert {k: v for k, v in row.items() if k.endswith("_ciphertext") and v} == {}
-        visitor = (await db.execute(select(Visitor))).scalar_one()
-        assert visitor.enrichment_status == "pending"
-        identified = (await db.execute(select(IdentifiedVisitor))).scalar_one()
-        assert identified.email == BOB

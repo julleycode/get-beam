@@ -1,13 +1,14 @@
 """Stand-ins for the database, so a unit test behaves the same on every machine.
 
 What they stand in for is tested on real Postgres in
-tests/integration/test_person_change.py and test_enrichment_resilience_flow.py.
+tests/integration/test_previous_identities.py and test_enrichment_resilience_flow.py.
 """
 
 from collections import Counter
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock
 
+import fakeredis.aioredis
 import pytest
 
 
@@ -24,26 +25,23 @@ class Claims:
             raise ConnectionError("database is down")
         yield self
 
-    @asynccontextmanager
-    async def begin(self):
-        yield
-
-    async def execute(self, _statement, params=None):
-        if params:  # the lock names the cap about to be counted
-            self.name = params["key"].partition(":")[2]
-
-    async def scalar(self, _statement):
-        return self.used[self.name]
+    async def scalar(self, statement):
+        return self.used[statement.compile().params["operation_1"]]
 
     def add(self, row):
-        assert row.operation == self.name and row.site_id is None
+        assert row.site_id is None
         self.used[row.operation] += 1
+
+    async def commit(self):
+        pass
 
 
 @pytest.fixture(autouse=True)
 def claims(monkeypatch) -> Claims:
     fake = Claims()
+    redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     monkeypatch.setattr("apps.api.services.daily_cap.async_session", fake.session)
+    monkeypatch.setattr("apps.api.services.daily_cap.get_redis", lambda: redis)
     return fake
 
 
@@ -52,11 +50,17 @@ def _the_same_person(monkeypatch):
     """Nobody is erased or replaced while a unit test runs."""
     for name, answer in {
         "apps.api.services.enricher.still_current": True,
-        "apps.api.services.enricher.describes_someone_else": False,
-        "apps.api.services.enricher.current_email": "jane@acme.example",
+        "apps.api.services.enricher.set_strays_aside": None,
+        "apps.api.services.enricher.current_identity": ("jane@acme.example", "Jane Doe"),
         "apps.api.services.enricher.forget_if_erased": None,
         "apps.api.services.social_resolver.still_current": True,
         "apps.api.services.identity_resolver.lock_visitor": True,
+        "apps.api.services.identity_resolver.settle_identity_change": False,
         "apps.api.services.identity_resolver.IdentityResolver._own_identity": None,
     }.items():
         monkeypatch.setattr(name, AsyncMock(return_value=answer))
+
+    async def join(_db, visitor, canonical):
+        visitor.canonical_visitor_id = canonical.visitor_id
+
+    monkeypatch.setattr("apps.api.services.identity_resolver.join_visitor", join)
