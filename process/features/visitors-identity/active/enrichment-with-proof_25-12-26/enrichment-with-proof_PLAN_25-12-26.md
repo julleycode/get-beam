@@ -350,7 +350,7 @@ reach_out_reasons: [{ code, label, evidence: [{ kind, value, source, observed_at
 | 1 Foundation | Evidence stored, waterfall resilient, erasure complete | none | 🧪 TESTING |
 | 2 Provider fields | Headline, facts, phone | 1 | 🧪 TESTING |
 | 3 Email verification | Statuses and send gate | 1 | ⏳ PLANNED |
-| 4 Reach-out reasons | Reasons and drafting | 1 | ⏳ PLANNED |
+| 4 Reach-out reasons | Reasons and drafting | 1 | 🧪 TESTING |
 | 5 API and dashboard | Visible to the owner | 2, 3, 4 | ⏳ PLANNED |
 | 6 Measurement CLI | Honest scoring | 1 | ⏳ PLANNED |
 | 7 Full verification | All flags on and off together | 5, 6 | ⏳ PLANNED |
@@ -583,6 +583,9 @@ These do not block code. They block turning flags on.
 | Step 23 | The demo gets no extended field or phone, not even encrypted | It has no visitor to store them for |
 | Step 25 | The daily cap lives in `services/daily_cap.py` | The Apollo outage cap and Phase 3 need the same thing |
 | Extra | Three demo log lines now record the error type, not its text | PDL's request URL contains the address |
+| Step 36 | Bot-suspect, agent-operated and company-excluded people get no reasons either | Same people the drafter or sender must not chase |
+| Step 36 | `job_change` also needs the event's new employer to match the profile | The event has no address, so it outlives the person it was about (AC-19) |
+| Step 38 | Drafts get no page, date, visit count or AI source, only a neutral note plus employer and company facts sources agree on | Leaving them out is stronger than asking the model not to mention them |
 
 ## Validate Contract
 

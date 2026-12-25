@@ -20,6 +20,7 @@ from apps.api.models.draft import Draft, DraftStatus, DraftType
 from apps.api.models.social_account import Platform
 from apps.api.models.user import User
 from apps.api.models.visitor import Visitor
+from apps.api.services.reach_out_reasons import draft_facts, reasons_if_enabled
 
 logger = structlog.get_logger()
 
@@ -112,6 +113,7 @@ class AutoDrafter:
         platform = _PLATFORM_MAP.get(platform_str, Platform.linkedin)
 
         # Generate the draft text
+        reasons = await reasons_if_enabled(self.db, visitor)
         draft_text = await self._generate_draft_text(
             visitor_name=enrichment_data.get("full_name") or "this person",
             visitor_role=enrichment_data.get("job_title"),
@@ -119,6 +121,7 @@ class AutoDrafter:
             user_tone=user.tone_preference or "casual",
             platform=platform,
             user_id=user.id,
+            untrusted_facts=draft_facts(reasons) if reasons else None,
         )
 
         context_summary = f"Re: {post_content[:100]}"
@@ -171,6 +174,7 @@ class AutoDrafter:
         user_tone: str,
         platform: Platform,
         user_id: uuid.UUID,
+        untrusted_facts: Optional[list[dict]] = None,
     ) -> str:
         """Generate draft text via the existing AI reply infrastructure."""
         try:
@@ -194,6 +198,7 @@ class AutoDrafter:
                 db=self.db,
                 user_id=user_id,
                 strategy="conversational",
+                untrusted_facts=untrusted_facts,
             )
             return draft_text
 
