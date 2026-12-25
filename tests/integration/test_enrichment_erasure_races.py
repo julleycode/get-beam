@@ -17,6 +17,7 @@ from tests.integration.enrichment_world import (  # noqa: F401  fixtures
     TWITTER,
     VID,
     net,
+    waiting_or_done,
     web,
     world,
 )
@@ -76,7 +77,7 @@ async def test_site_delete_waits_for_an_enrichment_that_is_not_committed(world):
         db.add(EnrichmentProfile(site_id=SITE, visitor_id=VID, company_name="Acme"))
         await db.flush()
         deleting = asyncio.create_task(world.delete_site())
-        await asyncio.sleep(1)
+        await waiting_or_done(world.sessions, [deleting])
         assert not deleting.done()
         await db.commit()
     await deleting

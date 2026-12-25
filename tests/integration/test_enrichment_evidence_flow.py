@@ -28,6 +28,7 @@ from apps.api.services import job_change_detector as jcd
 from apps.api.services import tinyfish_reader
 from apps.api.services.enricher import Enricher, ProviderUnavailable
 from apps.api.services.redis_client import get_redis
+from tests.integration.enrichment_world import waiting_or_done
 
 pytestmark = pytest.mark.integration
 
@@ -349,10 +350,10 @@ async def test_erasure_waits_for_an_enrichment_and_removes_its_rows(db, factory)
         )
         assert out.status == "recorded"
         erasing = asyncio.create_task(_erase(factory))
-        await asyncio.sleep(0.3)
+        await waiting_or_done(factory, [erasing])
         assert not erasing.done(), "erasure must wait for the writer"
         await writer.commit()
-        await asyncio.wait_for(erasing, 5)
+        await asyncio.wait_for(erasing, 20)
     assert (await db.execute(select(EnrichmentFieldValue.id))).first() is None
 
 
@@ -362,11 +363,11 @@ async def test_enrichment_waits_for_an_erasure_and_writes_nothing(db, factory):
             select(Visitor.id).where(Visitor.visitor_id == VID).with_for_update()
         )
         writing = asyncio.create_task(_record(db, "pdl", {"company_name": "Acme"}))
-        await asyncio.sleep(0.3)
+        await waiting_or_done(factory, [writing])
         assert not writing.done(), "the writer must wait for the erasure"
         await eraser.execute(delete(Visitor).where(Visitor.visitor_id == VID))
         await eraser.commit()
-        assert (await asyncio.wait_for(writing, 5)).gone
+        assert (await asyncio.wait_for(writing, 20)).gone
     assert (await db.execute(select(EnrichmentFieldValue.id))).first() is None
 
 

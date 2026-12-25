@@ -3,13 +3,15 @@
 Import the ``net`` and ``world`` fixtures where they are needed.
 """
 
+import asyncio
+import time
 import uuid
 from datetime import datetime, timezone
 
 import httpx
 import pytest
 import pytest_asyncio
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tenacity import wait_none
 
@@ -44,6 +46,23 @@ JANE_AT_PDL = {
     "likelihood": 9,
 }
 JANE_AT_TWITTER = {"data": {"description": "bio of jane", "followers": 3}}
+
+
+async def waiting_or_done(sessions, tasks):
+    """Until every task is finished or waits for a row lock."""
+    give_up = time.monotonic() + 20
+    while time.monotonic() < give_up:
+        async with sessions() as db:
+            waiting = await db.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity"
+                    " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+                )
+            )
+        if waiting + sum(t.done() for t in tasks) >= len(tasks):
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("tasks neither finished nor waiting")
 
 
 class Net:

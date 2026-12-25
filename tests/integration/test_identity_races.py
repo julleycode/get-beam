@@ -22,6 +22,7 @@ from tests.integration.enrichment_world import (  # noqa: F401  fixtures
     SITE,
     VID,
     net,
+    waiting_or_done,
     world,
 )
 
@@ -46,22 +47,6 @@ async def match(world, vid, email, name):  # noqa: F811
         )
 
 
-async def waiting_or_done(world, tasks):  # noqa: F811
-    """Until every task is finished or waits for a row lock."""
-    for _ in range(300):
-        async with world.sessions() as db:
-            waiting = await db.scalar(
-                text(
-                    "SELECT count(*) FROM pg_stat_activity"
-                    " WHERE datname = current_database() AND wait_event_type = 'Lock'"
-                )
-            )
-        if waiting + sum(t.done() for t in tasks) >= len(tasks):
-            return
-        await asyncio.sleep(0.01)
-    raise AssertionError("tasks neither finished nor waiting")
-
-
 async def all_at_once(world, held, *writes):  # noqa: F811
     """Start the writes in this order while ``held`` is locked, then let go."""
     tasks = []
@@ -69,7 +54,7 @@ async def all_at_once(world, held, *writes):  # noqa: F811
         await db.execute(select(Visitor.id).where(Visitor.visitor_id.in_(held)).with_for_update())
         for write in writes:
             tasks.append(asyncio.create_task(write))
-            await waiting_or_done(world, tasks)
+            await waiting_or_done(world.sessions, tasks)
     await asyncio.wait_for(asyncio.gather(*tasks), 20)
 
 
@@ -156,7 +141,7 @@ async def test_nobody_joins_a_visitor_who_is_becoming_somebody_else(world):  # n
         cat.email, cat.full_name = "ben@a.example", "Ben Two"
         await db.flush()
         joining = asyncio.create_task(match(world, "v3", *CAT))
-        await waiting_or_done(world, [joining])
+        await waiting_or_done(world.sessions, [joining])
         await db.commit()
     await asyncio.wait_for(joining, 20)
     assert await points_at(world, "v3") is None

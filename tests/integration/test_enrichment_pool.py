@@ -2,10 +2,13 @@
 
 import asyncio
 import time
+from collections import Counter
+from contextvars import ContextVar
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import Pool
 
 from apps.api.config import settings
 from apps.api.services import company_facts, daily_cap, usage_logger
@@ -21,6 +24,62 @@ from tests.integration.enrichment_world import (  # noqa: F401  fixtures
 pytestmark = pytest.mark.integration
 
 AT_ONCE = 20
+# Which enrichment is running. Tasks it starts inherit it.
+ENRICHMENT: ContextVar[int | None] = ContextVar("enrichment", default=None)
+
+
+class Connections:
+    """Which enrichment holds which database connection, on any engine."""
+
+    def __init__(self):
+        self.holder: dict[int, int] = {}
+        self.taken: Counter[int] = Counter()
+        self.asked_while_holding: list[int] = []
+        self.held_during_a_call: list[tuple[int, str]] = []
+        self.calls: Counter[str] = Counter()
+
+    def held(self) -> int:
+        return list(self.holder.values()).count(ENRICHMENT.get())
+
+    def asks(self):
+        # Counted when asked for, not when received: once everybody holds one and
+        # waits for a second, nobody receives it.
+        if ENRICHMENT.get() is not None and self.held():
+            self.asked_while_holding.append(ENRICHMENT.get())
+
+    def checkout(self, _connection, record, _proxy):
+        if ENRICHMENT.get() is not None:
+            self.holder[id(record)] = ENRICHMENT.get()
+            self.taken[ENRICHMENT.get()] += 1
+
+    def checkin(self, _connection, record):
+        self.holder.pop(id(record), None)
+
+    async def call(self, provider: str):
+        """A provider that takes a while to answer."""
+        assert ENRICHMENT.get() is not None
+        self.calls[provider] += 1
+        for pause in (0.5, 0):
+            if self.held():
+                self.held_during_a_call.append((ENRICHMENT.get(), provider))
+            await asyncio.sleep(pause)
+
+
+@pytest.fixture
+def connections(monkeypatch):
+    seen = Connections()
+    connect = Pool.connect
+
+    def asked(pool):
+        seen.asks()
+        return connect(pool)
+
+    monkeypatch.setattr(Pool, "connect", asked)
+    event.listen(Pool, "checkout", seen.checkout)
+    event.listen(Pool, "checkin", seen.checkin)
+    yield seen
+    event.remove(Pool, "checkout", seen.checkout)
+    event.remove(Pool, "checkin", seen.checkin)
 
 
 @pytest.fixture
@@ -30,7 +89,6 @@ async def pool(monkeypatch, world):
         settings.database_url,
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
-        pool_timeout=5,
     )
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     for module in (daily_cap, usage_logger):
@@ -40,7 +98,9 @@ async def pool(monkeypatch, world):
 
 
 @pytest.mark.parametrize("path", ["outage", "company facts"])
-async def test_unrelated_requests_stay_fast(world, net, monkeypatch, pool, path):
+async def test_unrelated_requests_stay_fast(world, net, monkeypatch, pool, connections, path):
+    """An enrichment never holds a connection while it waits for another one or for a
+    provider. Either would stop everybody else for up to the 30s pool timeout."""
     if path == "outage":
         net.answers.update({PDL: (402, {}), APOLLO: (404, {})})
     else:
@@ -52,20 +112,24 @@ async def test_unrelated_requests_stay_fast(world, net, monkeypatch, pool, path)
         }
 
         async def facts(_host):
-            await asyncio.sleep(0.5)
+            await connections.call("company facts")
             return {"company_headcount": 40}
 
         monkeypatch.setattr(company_facts, "enrich_company_facts_by_domain", facts)
-        net.answers[PDL] = lambda request: (200, {"data": without_facts})
 
-    async def slow():
-        await asyncio.sleep(0.5)
+        def person(request):
+            # A company each: facts about a shared one are cached and not asked for again.
+            company = request.url.params["email"].rsplit("@", 1)[1]
+            return 200, {"data": without_facts | {"job_company_website": company}}
 
-    net.during = {PDL: slow, APOLLO: slow}
+        net.answers[PDL] = person
+
+    net.during = {host: lambda host=host: connections.call(host) for host in (PDL, APOLLO)}
     for i in range(AT_ONCE):
         await world.person(f"p{i}", f"p{i}@corp{i}.example", f"Person {i}")
 
     async def enrich(i):
+        ENRICHMENT.set(i)
         async with pool() as db:
             return await Enricher(db).enrich_tier1(*await world.load(db, f"p{i}"))
 
@@ -81,13 +145,16 @@ async def test_unrelated_requests_stay_fast(world, net, monkeypatch, pool, path)
             await asyncio.sleep(0.02)
 
     other = asyncio.create_task(visitor_of_another_page())
-    started = time.monotonic()
     results = await asyncio.gather(*(enrich(i) for i in range(AT_ONCE)), return_exceptions=True)
-    total = time.monotonic() - started
     finished.set()
-    await other
-    print(f"\npool {path}: total {total:.2f}s, slowest other request {max(waits):.3f}s")
+    [stopped] = await asyncio.gather(other, return_exceptions=True)
+    assert connections.asked_while_holding == []
+    assert connections.held_during_a_call == []
     assert not [r for r in results if isinstance(r, Exception)]
+    # Every enrichment and every call was watched.
+    assert len(connections.taken) == AT_ONCE
+    asked = {PDL, APOLLO} if path == "outage" else {PDL, "company facts"}
+    assert connections.calls == {provider: AT_ONCE for provider in asked}
     if path == "outage":
         assert net.calls.count(APOLLO) == AT_ONCE
     else:
@@ -95,8 +162,9 @@ async def test_unrelated_requests_stay_fast(world, net, monkeypatch, pool, path)
             assert AT_ONCE == await db.scalar(
                 text("SELECT count(*) FROM enrichment_field_values WHERE field = 'company_headcount'")
             )
-    assert max(waits) < 1
-    assert total < 10
+    # Only a sanity bound, far from the 30s timeout: machines differ in speed.
+    assert stopped is None
+    assert max(waits) < 10
 
 
 async def test_no_connection_is_held_while_waiting_for_a_provider(world, net, pool, monkeypatch):
