@@ -52,7 +52,7 @@ from apps.api.schemas.visitors import (
 from apps.api.services.agent_visitor_filters import human_only_visitor_filter
 from apps.api.services.billing import check_usage_allowed, increment_usage
 from apps.api.services.conviction import build_conviction
-from apps.api.services.enricher import Enricher, forget_provider_records
+from apps.api.services.enricher import Enricher
 from apps.api.services.email_verifier import get_statuses
 from apps.api.services.enrichment_evidence import (
     COMPANY_FACT_FIELDS,
@@ -64,6 +64,7 @@ from apps.api.services.enrichment_evidence import record as record_evidence
 from apps.api.services.identity_classification import identity_level, is_unconfirmed_capture
 from apps.api.services.identity_resolver import IdentityResolver
 from apps.api.services.known_hash import email_hash
+from apps.api.services.person_caches import forget_keys, person_cache_keys
 from apps.api.services.pii_crypto import email_hash as pii_email_hash
 from apps.api.services.rate_limiter import limiter
 from apps.api.services.reach_out_reasons import reasons_if_enabled
@@ -482,19 +483,8 @@ async def delete_visitor_data(
         )
     ).first()
     fingerprints = [fp for fp in (fp_row or ()) if fp]
-    emails = {
-        email
-        for model in (IdentifiedVisitor, VisitorEmail)
-        for email in (
-            await db.execute(
-                select(model.email).where(
-                    model.site_id == site_id, model.visitor_id == visitor_id
-                )
-            )
-        ).scalars()
-        if email
-    }
-    owner_scopes = (str(site.user_id), f"site:{site_id}")
+    # Which cached records are theirs can only be worked out from the rows below.
+    cached = await person_cache_keys(db, site_id, site.user_id, visitor_id)
 
     # ORDERING-CRITICAL: enqueue the cross-tenant graph erasure BEFORE any
     # delete statement runs. The visitor/identity rows below are the only source
@@ -589,8 +579,9 @@ async def delete_visitor_data(
                 "visitor_data_delete_partial", table="identity_feedback", error=str(e)
             )
     await db.commit()
-    # After the commit, so an enrichment that was waiting cannot fill them again.
-    await forget_provider_records(emails, owner_scopes)
+    # After the commit. A lookup still running can cache its answer after this, and
+    # then finds the visitor gone and drops it itself (person_caches).
+    await forget_keys(cached)
 
     logger.info("visitor_data_deleted", site_id=site_id, visitor_id=visitor_id[:8], deleted=deleted)
     # Uniform response shape, always. No match count, no "found" boolean, no

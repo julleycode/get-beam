@@ -23,7 +23,6 @@ System-level API keys (PDL, Apollo, Twitter) are used automatically.
 BYOK keys (user-provided) extend coverage when system keys are absent.
 """
 
-import hashlib
 import json as jsonlib
 from collections.abc import Iterable
 from datetime import datetime, timezone
@@ -51,6 +50,11 @@ from apps.api.services.enrichment_evidence import (
 from apps.api.services.gemini_client import GeminiError, gemini_generate
 from apps.api.services.identity_classification import is_unconfirmed_capture
 from apps.api.services.key_vault import decrypt_key
+from apps.api.services.person_caches import (
+    forget_if_erased,
+    provider_cache_key,
+    twitter_cache_key,
+)
 from apps.api.services.pii_crypto import decrypt_pii, encrypt_pii
 from apps.api.services.provider_mapping import (
     PHONES_KEY,
@@ -176,29 +180,6 @@ _PDL, _APOLLO = "pdl", "apollo"
 # Marks a company guessed from the address domain because no people provider could
 # be asked. jobs/backfill_enrichment.py looks for it.
 PROVIDERS_UNAVAILABLE = "people_providers_unavailable"
-
-
-def provider_cache_key(provider: str, scope: str | None, email: str) -> str:
-    """Redis key of one person record. ``scope=None`` is the old shared shape,
-    which is never read any more but still has to be cleared on erasure."""
-    digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()
-    return ":".join(part for part in ("enrich", provider, scope, digest) if part)
-
-
-async def forget_provider_records(emails: Iterable[str], scopes: Iterable[str]) -> None:
-    """Drop an erased person's cached records for one owner. Never raises."""
-    keys = [
-        provider_cache_key(provider, scope, email)
-        for provider in (_PDL, _APOLLO)
-        for scope in (None, *scopes)
-        for email in emails
-    ]
-    if not keys:
-        return
-    try:
-        await get_redis().delete(*keys)
-    except Exception as exc:
-        logger.warning("provider_cache_clear_failed", error_type=type(exc).__name__)
 
 
 def _fetched_now() -> str:
@@ -345,6 +326,14 @@ class Enricher:
             await get_redis().set(key, raw, ex=ENRICH_CACHE_TTL_SECONDS)
         except Exception:
             logger.debug("enrich_cache_set_failed", key=key)
+
+    async def _cache_person(
+        self, key: str | None, data: dict | None, visitor: Visitor | None
+    ) -> None:
+        """Cache an answer about a visitor, unless they were erased while we asked."""
+        await self._cache_set(key, data)
+        if visitor is not None:
+            await forget_if_erased(self.db, visitor.site_id, visitor.visitor_id, key)
 
     # ──────────────── Cascade Enrichment (Clay-style) ─────────────────
 
@@ -730,7 +719,7 @@ class Enricher:
                 "_fetched_at": _fetched_now(),
             }
             _add_extras(data, visitor, _MOCK_EXTRAS, ["+12025550123"])
-            await self._cache_set(cache_key, data)
+            await self._cache_person(cache_key, data, visitor)
             return data
 
         async with httpx.AsyncClient(timeout=10.0) as client:
@@ -746,7 +735,7 @@ class Enricher:
                     body = None
                 p = body.get("data") if isinstance(body, dict) else None
                 if p == {}:
-                    await self._cache_set(cache_key, None)
+                    await self._cache_person(cache_key, None, visitor)
                     await self._log_enrich(visitor, "pdl", "person_enrich", False)
                     return None
                 if not isinstance(p, dict):
@@ -778,12 +767,12 @@ class Enricher:
                 data["_fetched_at"] = _fetched_now()
                 data["_likelihood"] = body.get("likelihood")
                 _add_extras(data, visitor, pdl_person_extras(p), pdl_phones(p))
-                await self._cache_set(cache_key, data)
+                await self._cache_person(cache_key, data, visitor)
                 await self._log_enrich(visitor, "pdl", "person_enrich", True)
                 return data
             elif resp.status_code == 404:
                 logger.debug("pdl_enrich_no_match")
-                await self._cache_set(cache_key, None)
+                await self._cache_person(cache_key, None, visitor)
                 await self._log_enrich(visitor, "pdl", "person_enrich", False)
                 return None
             else:
@@ -843,7 +832,7 @@ class Enricher:
                 "_fetched_at": _fetched_now(),
             }
             _add_extras(data, visitor, _MOCK_EXTRAS)
-            await self._cache_set(cache_key, data)
+            await self._cache_person(cache_key, data, visitor)
             return data
 
         def unusable(reason: str) -> None:
@@ -864,7 +853,7 @@ class Enricher:
             if resp.status_code != 200:
                 if resp.status_code == 404:
                     logger.debug("apollo_enrich_no_match")
-                    await self._cache_set(cache_key, None)
+                    await self._cache_person(cache_key, None, visitor)
                     await self._log_enrich(visitor, "apollo", "person_enrich", False)
                     return None
                 logger.warning("apollo_enrich_error", status=resp.status_code)
@@ -891,7 +880,7 @@ class Enricher:
                 # A 200 with no person IS Apollo's documented "no records
                 # enriched" answer, so treat it as a definitive miss.
                 logger.debug("apollo_enrich_empty_person")
-                await self._cache_set(cache_key, None)
+                await self._cache_person(cache_key, None, visitor)
                 await self._log_enrich(visitor, "apollo", "person_enrich", False)
                 return None
 
@@ -927,7 +916,7 @@ class Enricher:
 
             data["_fetched_at"] = _fetched_now()
             _add_extras(data, visitor, apollo_person_extras(person))
-            await self._cache_set(cache_key, data)
+            await self._cache_person(cache_key, data, visitor)
             await self._log_enrich(visitor, "apollo", "person_enrich", True)
             logger.info("cascade_apollo_ok")
             return data
@@ -943,7 +932,7 @@ class Enricher:
         configured. Gated on ``settings.twitterapi_io_api_key`` (skip if empty).
         Cached (positive + definitive-miss); honors ``mock_external_apis``.
         """
-        cache_key = f"enrich:twitter:{handle.strip().lower().lstrip('@')}"
+        cache_key = twitter_cache_key(handle)
         hit, cached = await self._cache_get(cache_key)
         if hit:
             return cached or {}
@@ -954,7 +943,7 @@ class Enricher:
                 "twitter_follower_count": 1234,
                 "avatar_url": "https://pbs.twimg.com/profile_images/000/mock_400x400.jpg",
             }
-            await self._cache_set(cache_key, data)
+            await self._cache_person(cache_key, data, visitor)
             return data
 
         handle_clean = handle.strip().lstrip("@")
@@ -975,13 +964,13 @@ class Enricher:
                             "twitter_follower_count": u.get("public_metrics", {}).get("followers_count"),
                             "avatar_url": _upgrade_twitter_avatar(u.get("profile_image_url")),
                         }
-                        await self._cache_set(cache_key, data)
+                        await self._cache_person(cache_key, data, visitor)
                         await self._log_enrich(visitor, "twitter", "user_lookup", True)
                         return data
                     if resp.status_code == 404:
                         # Definitive no-match — the handle doesn't exist. Don't
                         # waste a fallback call; negative-cache and return.
-                        await self._cache_set(cache_key, None)
+                        await self._cache_person(cache_key, None, visitor)
                         await self._log_enrich(visitor, "twitter", "user_lookup", False)
                         return {}
                     # Any other non-200 (401 bad/expired token, 403, 429, 5xx):
@@ -1010,7 +999,7 @@ class Enricher:
                     u = payload.get("data") or {}
                     if payload.get("status") == "error" or not u:
                         # user-not-found / unavailable — definitive miss.
-                        await self._cache_set(cache_key, None)
+                        await self._cache_person(cache_key, None, visitor)
                         await self._log_enrich(visitor, "twitterapi_io", "user_lookup", False)
                         return {}
                     data = {
@@ -1020,11 +1009,11 @@ class Enricher:
                             u.get("profilePicture") or u.get("profile_image_url")
                         ),
                     }
-                    await self._cache_set(cache_key, data)
+                    await self._cache_person(cache_key, data, visitor)
                     await self._log_enrich(visitor, "twitterapi_io", "user_lookup", True)
                     return data
                 if resp.status_code == 404:
-                    await self._cache_set(cache_key, None)
+                    await self._cache_person(cache_key, None, visitor)
                 await self._log_enrich(visitor, "twitterapi_io", "user_lookup", False)
             except httpx.HTTPError as e:
                 logger.warning("twitterapi_io_error", error=str(e))

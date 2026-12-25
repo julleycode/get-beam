@@ -40,6 +40,7 @@ from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services import tinyfish_client
 from apps.api.services.enrichment_evidence import record
 from apps.api.services.gemini_client import gemini_generate_json
+from apps.api.services.person_caches import forget_if_erased
 from apps.api.services.provider_mapping import text
 from apps.api.services.redis_client import get_redis
 
@@ -72,18 +73,18 @@ def cap_key(now: datetime | None = None, kind: str = "fetch", site_id: str | Non
     return f"{base}:{day}"
 
 
+def domain_company(email: str | None) -> tuple[str | None, str | None]:
+    """(the company name an address suggests, its domain), or (None, None)."""
+    domain = (email or "").rpartition("@")[2].strip().lower() if "@" in (email or "") else ""
+    if not domain or domain in _FREE_MAIL:
+        return None, None
+    return domain.split(".")[0], domain
+
+
 def _company_for(identified: IdentifiedVisitor, profile: EnrichmentProfile) -> tuple[str, str | None]:
     """(company name/token, company domain or None)."""
-    domain: str | None = None
-    email = getattr(identified, "email", None) or ""
-    if "@" in email:
-        d = email.rsplit("@", 1)[1].strip().lower()
-        if d and d not in _FREE_MAIL:
-            domain = d
-    name = (getattr(profile, "company_name", None) or "").strip()
-    if not name and domain:
-        name = domain.split(".")[0]
-    return name, domain
+    guess, domain = domain_company(getattr(identified, "email", None))
+    return (getattr(profile, "company_name", None) or "").strip() or guess or "", domain
 
 
 def _host(url: str) -> str:
@@ -256,6 +257,11 @@ async def _claim_cap(kind: str = "fetch", site_id: str | None = None) -> bool:
         return False
 
 
+async def _forget_if_erased(db: AsyncSession | None, visitor: Visitor, key: str) -> None:
+    if db is not None:
+        await forget_if_erased(db, visitor.site_id, visitor.visitor_id, key)
+
+
 async def _negative(key: str, vid: str, reason: str, **fields: int) -> bool:
     """Cache a miss for a day and return False (search/fetch already paid)."""
     logger.info(f"tinyfish_{reason}", visitor_id=vid, **fields)
@@ -349,7 +355,9 @@ async def enrich_from_web(
             )
             urls = select_urls(results, company, company_domain, settings.tinyfish_max_fetch_urls)
             if not urls:
-                return await _negative(key, vid, "no_matching_results", results=len(results))
+                await _negative(key, vid, "no_matching_results", results=len(results))
+                await _forget_if_erased(db, visitor, key)
+                return False
             if not await _claim_cap("fetch", visitor.site_id):
                 logger.warning("tinyfish_daily_cap_reached", visitor_id=vid, kind="fetch")
                 return False
@@ -357,7 +365,9 @@ async def enrich_from_web(
                 urls, site_id=visitor.site_id, visitor_id=visitor.visitor_id
             )
             if not pages:
-                return await _negative(key, vid, "no_pages", errors=len(errors))
+                await _negative(key, vid, "no_pages", errors=len(errors))
+                await _forget_if_erased(db, visitor, key)
+                return False
             # gemini_generate has no mock branch: in mock mode use a deterministic
             # stand-in so the demo runs keyless and never makes a live call.
             data = (
@@ -371,6 +381,7 @@ async def enrich_from_web(
             extracted["sources"] = [p["url"] for p in pages]
             extracted["fetched_at"] = datetime.now(timezone.utc).isoformat()
             await _cache_set(key, extracted)
+            await _forget_if_erased(db, visitor, key)
 
         # Before _apply: this also clears what is left of a previous person, and only
         # empty fields are filled.
