@@ -42,13 +42,13 @@ export function readSentryDsn(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 export function readSentryEnvironment(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const value = (env.VERCEL_ENV || env.APP_ENV || env.NODE_ENV || "").trim();
+  const value = (env.APP_ENV || env.VERCEL_ENV || env.NODE_ENV || "").trim();
   return value || undefined;
 }
 
-/** Vercel injects VERCEL_GIT_COMMIT_SHA. Railway's SHA is the fallback. */
+/** scripts/cloudflare-deploy.sh sets NEXT_PUBLIC_RELEASE_SHA at build time. */
 export function readSentryRelease(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const value = (env.VERCEL_GIT_COMMIT_SHA || env.RAILWAY_GIT_COMMIT_SHA || "").trim();
+  const value = (env.NEXT_PUBLIC_RELEASE_SHA || env.VERCEL_GIT_COMMIT_SHA || "").trim();
   return value || undefined;
 }
 

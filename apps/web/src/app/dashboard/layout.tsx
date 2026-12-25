@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
@@ -522,7 +522,10 @@ export default function DashboardLayout({
 }) {
   return (
     <ClerkAppShell>
-      <DashboardLayoutInner>{children}</DashboardLayoutInner>
+      {/* Pages read useSearchParams(); Next 15 needs a boundary above them. */}
+      <DashboardLayoutInner>
+        <Suspense fallback={null}>{children}</Suspense>
+      </DashboardLayoutInner>
     </ClerkAppShell>
   );
 }

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Inter, Fraunces, DM_Mono } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
 import { cn } from "@/lib/utils";
 import { OG_IMAGE, OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH, SITE_URL } from "@/lib/blog-fetch";
 import { Providers } from "./providers";
@@ -53,7 +52,6 @@ export default function RootLayout({
     <html lang="en">
       <body className={cn(inter.variable, fraunces.variable, dmMono.variable, "font-sans antialiased")}>
         <Providers>{children}</Providers>
-        <Analytics />
       </body>
     </html>
   );

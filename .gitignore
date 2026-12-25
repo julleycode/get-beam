@@ -92,3 +92,8 @@ process/features/visitors-identity/active/ip-org-quality-pack_08-08-26/benchmark
 .claude/skills/yc-application-coach/
 
 .vercel
+
+# Cloudflare build output
+.open-next/
+.wrangler/
+.dev.vars*

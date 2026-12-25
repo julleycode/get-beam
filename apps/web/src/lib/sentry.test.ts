@@ -118,15 +118,16 @@ describe("dashboard sentry with a dummy DSN", () => {
 });
 
 describe("sentry tags", () => {
-  it("prefers the Vercel commit SHA and environment", () => {
+  it("prefers the release SHA and app environment set at deploy", () => {
     const env = {
+      NEXT_PUBLIC_RELEASE_SHA: "release-sha",
       VERCEL_GIT_COMMIT_SHA: "vercel-sha",
-      RAILWAY_GIT_COMMIT_SHA: "railway-sha",
-      VERCEL_ENV: "production",
+      APP_ENV: "production",
+      VERCEL_ENV: "preview",
       NODE_ENV: "development",
     } as NodeJS.ProcessEnv;
 
-    expect(readSentryRelease(env)).toBe("vercel-sha");
+    expect(readSentryRelease(env)).toBe("release-sha");
     expect(readSentryEnvironment(env)).toBe("production");
     expect(buildSentryOptions(DUMMY_DSN, env).tracesSampleRate).toBe(TRACES_SAMPLE_RATE);
     expect(TRACES_SAMPLE_RATE).toBe(0.1);

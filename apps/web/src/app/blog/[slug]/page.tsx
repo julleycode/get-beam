@@ -19,7 +19,7 @@ import {
 // See blog/page.tsx. A prerendered 404 while the API is down would stick.
 export const dynamic = "force-dynamic";
 
-type Params = { params: { slug: string } };
+type Params = { params: Promise<{ slug: string }> };
 
 // Pre-render known published slugs at build; new ones render on-demand (ISR).
 export async function generateStaticParams() {
@@ -28,7 +28,7 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const post = await fetchPublishedPost(params.slug);
+  const post = await fetchPublishedPost((await params).slug);
   if (!post) return { title: "Post not found" };
 
   const canonical = blogPostCanonical(SITE_URL, post);
@@ -96,7 +96,7 @@ function formatDate(iso: string | null): string {
 }
 
 export default async function BlogPostPage({ params }: Params) {
-  const post = await fetchPublishedPost(params.slug);
+  const post = await fetchPublishedPost((await params).slug);
   if (!post) notFound();
 
   // Internal links out to sibling posts. Without a post→post link each post is
@@ -160,6 +160,7 @@ export default async function BlogPostPage({ params }: Params) {
         />
       )}
 
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a href="/blog" className="text-sm text-muted-foreground hover:text-foreground">
         ← All posts
       </a>

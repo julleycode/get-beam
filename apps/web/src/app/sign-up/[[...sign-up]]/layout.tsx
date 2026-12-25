@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { ClerkAppShell } from "@/components/clerk-app-shell";
 
 // Same as sign-in: keep the auth screen out of the index. The page is a client
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function SignUpLayout({ children }: { children: ReactNode }) {
-  return <ClerkAppShell>{children}</ClerkAppShell>;
+  return <ClerkAppShell><Suspense fallback={null}>{children}</Suspense></ClerkAppShell>;
 }

@@ -22,6 +22,8 @@ export default function BlogLayout({ children }: { children: React.ReactNode }) 
           <Link href="/blog" className="font-serif text-lg font-semibold tracking-tight">
             Beam <span className="text-muted-foreground">Blog</span>
           </Link>
+          {/* A plain link on purpose: "/" is a static page, not a Next route. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
             href="/"
             className="rounded-full bg-[hsl(345,100%,60%)] px-4 py-2 text-sm font-medium text-[#FAF6F0] transition-opacity hover:opacity-90"
