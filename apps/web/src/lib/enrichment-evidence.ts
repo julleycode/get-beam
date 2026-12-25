@@ -8,6 +8,7 @@
 
 import { aiSourceLabel } from "./ai-sources";
 import type {
+  EarlierDetails,
   EmailVerification,
   EvidenceSource,
   FieldEvidence,
@@ -205,6 +206,29 @@ export function evidenceRows(visitor: VisitorDetail): {
       .map(([field, label]) => toRow(visitor, field, label))
       .filter((row): row is EvidenceRow => row !== null);
   return { person: rows(PROFILE_LABELS), company: rows(COMPANY_LABELS) };
+}
+
+const EARLIER_LABELS: Record<string, string> = {
+  ...Object.fromEntries([...PROFILE_LABELS, ...COMPANY_LABELS]),
+  identity_phone: "Phone",
+  location: "Location",
+  twitter_bio: "Twitter bio",
+  linkedin_summary: "LinkedIn summary",
+};
+
+/** What was recorded for a previous identity, as plain text: these are not links. */
+export function earlierRows(entry: EarlierDetails) {
+  return entry.fields
+    .map(({ field, value, source, fetched_at }) => ({
+      field,
+      label: EARLIER_LABELS[field] ?? field.replace(/_/g, " "),
+      value: formatValue(field, value),
+      origin:
+        source === "unrecorded"
+          ? SOURCE_NOT_RECORDED
+          : `${sourceLabel(source)} · ${formatDay(fetched_at) ?? "date not recorded"}`,
+    }))
+    .filter((row) => row.value);
 }
 
 /* ------------------------------- email ------------------------------ */

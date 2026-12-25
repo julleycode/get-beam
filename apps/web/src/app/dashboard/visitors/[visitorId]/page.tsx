@@ -25,6 +25,7 @@ import { icpFitLabel, icpFitTooltip } from "@/lib/icp-fit-copy";
 import { useIsViewer } from "@/lib/use-site-role";
 import { cn } from "@/lib/utils";
 import { CardGridSkeleton, PageHeaderSkeleton, StatGridSkeleton } from "@/components/skeletons";
+import { EarlierDetails } from "@/components/earlier-details";
 import { EnrichmentEvidence, ReachOutReasons } from "@/components/enrichment-evidence";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -924,6 +925,7 @@ export default function VisitorDetailPage() {
               </div>
             </Section>
           )}
+          <EarlierDetails siteId={siteId} visitor={visitor} onChanged={setVisitor} />
 
           {hasDeepResearch && (
             <Section

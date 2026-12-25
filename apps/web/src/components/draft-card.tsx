@@ -34,10 +34,11 @@ export function DraftCard({
     /reconnect|expired|session|no longer connected/i.test(draft.failure_reason);
 
   // A sibling auto-rejected because the user approved a different reply for the
-  // same post — label it "Not used" instead of a blunt "Rejected".
+  // same post, or one written for somebody the visitor no longer is — label it "Not used" instead of a blunt "Rejected".
   const isAutoRejected =
     draft.status === "rejected" &&
-    draft.rejection_reason === "auto_rejected_sibling";
+    (draft.rejection_reason === "auto_rejected_sibling" ||
+      draft.rejection_reason === "identity_changed");
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState(
     draft.edited_content || draft.ai_content

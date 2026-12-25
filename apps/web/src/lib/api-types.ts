@@ -655,6 +655,25 @@ export interface VisitorDetail extends Visitor {
   company_facts?: CompanyFacts | null;
   email_verification?: EmailVerification | null;
   reach_out_reasons?: ReachOutReason[] | null;
+  /** Missing (older API) or null for viewers. */
+  earlier_details?: EarlierDetails[] | null;
+}
+
+/** Recorded for somebody this visitor is no longer taken for. Never current. */
+export interface EarlierDetails {
+  id: string;
+  email: string | null;
+  full_name: string | null;
+  /** "job_change": the same person's figures about a former employer. */
+  reason: "identity_change" | "job_change";
+  recorded_until: string;
+  kept_at: string | null;
+  fields: {
+    field: string;
+    value: string | number | string[];
+    source: string;
+    fetched_at: string | null;
+  }[];
 }
 
 // WS1 — one AI-agent fetch event in a visitor's evaluation timeline. Thin
@@ -1391,7 +1410,8 @@ export interface SocialDraft {
   created_at: string;
   /** Plain-language reason a send failed (set on failed drafts). */
   failure_reason: string | null;
-  /** Why a rejected draft was rejected: "user_rejected" | "auto_rejected_sibling". */
+  /** Why a rejected draft was rejected: "user_rejected" | "auto_rejected_sibling" |
+   * "identity_changed" (written for somebody the visitor no longer is). */
   rejection_reason: string | null;
   original_content: string | null;
   original_author: string | null;
