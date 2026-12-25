@@ -624,6 +624,9 @@ These do not block code. They block turning flags on.
 | Second review | Daily caps count in Redis and are rebuilt from `api_usage_logs` when the counter is missing. This replaces the advisory lock | Every claim waited for a second connection while holding one; five at once froze the pool |
 | Second review | An enrichment holds no connection while it waits for a provider or a claim | Same |
 | Second review | If Redis loses its counter during a claim, one call may be counted twice | Never one too many spent |
+| Last check | An identity change locks the visitor, those merged into them and the visitor they join together, in `visitor_id` order (`lock_people`) | Two visitors who swapped addresses ended up pointing at each other |
+| Last check | A draft is discarded when the visitor changed while it was written | It greets the wrong person, and nobody has seen it yet |
+| Last check | A scan in progress is not kept in history | It came back as running and refused every new scan |
 
 ## Validate Contract
 
