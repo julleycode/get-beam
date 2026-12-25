@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import { getTeamInviteReturnPath } from "@/lib/team-invite-return";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +20,7 @@ const HAS_CLERK = !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
 export default function SignupPage() {
   const router = useRouter();
+  const returnPath = getTeamInviteReturnPath(useSearchParams().get("redirect_url"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -27,7 +29,8 @@ export default function SignupPage() {
 
   useEffect(() => {
     if (HAS_CLERK) {
-      router.replace("/sign-up");
+      // Keep the query: old invite emails link here with ?invite=.
+      router.replace(`/sign-up${window.location.search}`);
     }
   }, [router]);
 
@@ -46,7 +49,7 @@ export default function SignupPage() {
     try {
       const result = await api.signup(email, password, fullName || undefined);
       api.setToken(result.access_token);
-      router.push("/dashboard");
+      router.push(returnPath ?? "/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Signup failed");
     } finally {
@@ -100,7 +103,10 @@ export default function SignupPage() {
             </Button>
             <p className="text-center text-sm text-muted-foreground">
               Have an account?{" "}
-              <Link href="/login" className="underline hover:text-foreground">
+              <Link
+                href={returnPath ? `/login?redirect_url=${encodeURIComponent(returnPath)}` : "/login"}
+                className="underline hover:text-foreground"
+              >
                 Sign in
               </Link>
             </p>

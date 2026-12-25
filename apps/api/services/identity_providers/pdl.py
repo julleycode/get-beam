@@ -10,6 +10,7 @@ from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services.identity_providers.base import (
     ProviderUnavailableError,
     _http_retry,
+    query_ip,
 )
 
 logger = structlog.get_logger()
@@ -71,7 +72,7 @@ class PDLMixin:
             resp = await client.get(
                 "https://api.peopledatalabs.com/v5/ip/enrich",
                 headers={"X-Api-Key": settings.people_data_labs_api_key},
-                params={"ip": visitor.ip_address},
+                params={"ip": query_ip(self, visitor)},
             )
             if resp.status_code == 200:
                 body = resp.json()
@@ -94,19 +95,19 @@ class PDLMixin:
                 if domain:
                     logger.info(
                         "pdl_ip_enrich_match",
-                        ip=visitor.ip_address[:8],
+                        ip=query_ip(self, visitor)[:8],
                         company=company.get("display_name", ""),
                         domain=domain,
                     )
                     return domain
 
             elif resp.status_code == 404:
-                logger.debug("pdl_ip_no_match", ip=visitor.ip_address[:8])
+                logger.debug("pdl_ip_no_match", ip=query_ip(self, visitor)[:8])
             elif resp.status_code == 400:
-                logger.debug("pdl_ip_unresolvable", ip=visitor.ip_address[:8],
+                logger.debug("pdl_ip_unresolvable", ip=query_ip(self, visitor)[:8],
                              detail="IP is hosting/proxy/VPN — cannot resolve to company")
             else:
-                logger.warning("pdl_ip_error", status=resp.status_code, ip=visitor.ip_address[:8])
+                logger.warning("pdl_ip_error", status=resp.status_code, ip=query_ip(self, visitor)[:8])
                 self._raise_if_transient(resp)
                 # 200/400/404 already handled above as real answers; anything
                 # left here (401 bad key, 402 quota) is the account failing.

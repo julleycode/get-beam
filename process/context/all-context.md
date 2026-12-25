@@ -8,7 +8,7 @@ date: 10-08-26
 
 # Beam - All Context
 
-Last updated: 2026-11-14
+Last updated: 2026-12-24
 
 This file is the root context entrypoint for the repo.
 
@@ -132,6 +132,42 @@ Details + evidence: `process/general-plans/backlog/repo-audit_REPORT_14-11-26.md
 - **Commit before you close:** roster-precision (07-08-26) was "shipped + EVL-green" but never
   committed and is now lost entirely — see
   `process/features/visitors-identity/backlog/roster-precision-lost_NOTE_14-11-26.md`.
+
+## Go-to-Market Repositioning Release (24-12-26, branch `claude/youthful-bohr-www3fs`)
+
+Built and tested, NOT deployed until its PR merges to `main`. Every feature flag defaults OFF.
+Alembic head: `b3d9e6a2f174`.
+
+Beam's framing moves from "identify visitors" to "go-to-market agent": learn the company, write a
+plan, find and contact buyers, with a human approving every send.
+
+| Area | What it is | Flag |
+|---|---|---|
+| Strategy page | Reads the site, owner confirms the profile, writes an editable plan (`routers/gtm.py`) | `gtm_plan_enabled` (needs `site_analysis_enabled`) |
+| Cold outbound | Email to imported contacts, behind extra guards (`services/cold_outreach.py`) | `cold_outbound_enabled` |
+| Team seats | Invites, viewer/member roles, shared sites (`routers/team.py`, `services/team.py`) | `team_seats_enabled` |
+| Slack approval | Approve or reject a draft from Slack | `slack_approval_enabled` |
+| Inbound playbook | Company exclusion, CTA types, on-site greeting, accounts rollup, ad conversions/insights/lookalikes | one flag each in `config.py` |
+| Browser-capture review | An email a browser claims waits for the owner to confirm it | `browser_capture_review_enabled` |
+| Re-identify | Retries unresolved visitors on their best other IP; spends provider credits on every tracked site that has not opted out (API only, no toggle yet) | `auto_reidentify_enabled` |
+| Reply learning | Prefers reply strategies that measurably worked; per-contact counts; opt-in benchmark | `engage_outcome_learning_enabled`, `engage_memory_enabled`, `engage_benchmark_enabled` (all need `engage_outcome_capture_enabled`) |
+| Application form | `/apply` + admin waitlist view | none (page is live once deployed, nothing links to it yet) |
+
+Rules that came with it:
+
+- **Tenant access:** use `verify_site_access(db, site_id, user, min_role=...)` for one site and
+  `accessible_sites` for lists. `tests/integration/test_tenant_isolation_sweep.py` calls every
+  site-scoped route as a stranger; a new route must pass it.
+- **One home per number and threshold:** `definitions/` for intent bands and status words,
+  `services/metrics.py` for headline counts. Do not write a second copy; tests scan for them.
+- **New tables need row-level security** in their migration. Supabase exposes tables without it to
+  the public API key.
+- **`visitor_emails.server_verified`** is set only where the server proved the address. Never derive
+  it from the browser's `source`.
+- **Erasure:** `_save_identified` refuses to re-create an erased person.
+- **Flags:** a feature is unproven until tested with its flag ON.
+- **Local browser suite:** a visitor with zero pageviews is hidden from the list on purpose; seed at
+  least one pageview.
 
 ## Current Features
 
@@ -477,7 +513,7 @@ getbeam/
 - **Data:** PostgreSQL 16 (primary — events ingest also lands in Postgres, e.g. `agent_visits`), Redis 7 (cache/queue/rate limits). `apps/api/services/clickhouse_client.py` + `CLICKHOUSE_*` config exist but have zero callers anywhere in `apps/api` (confirmed 23-07-26) — vestigial/unused, not the live events store.
 - **AI:** Google Gemini 2.5 Flash via raw httpx REST (`apps/api/services/gemini_client.py`). NOT Anthropic — `anthropic_api_key` is legacy; the only Claude call left is the public demo draft fallback in `routers/demo.py`. OpenRouter is the paid fallback for social replies.
 - **Email:** SendGrid (Resend deprecated) + optional Connect-Gmail OAuth send
-- **Identity/enrichment providers:** RB2B, Leadpipe, Capturify, People Data Labs, ipinfo, Hunter, Apollo, Proxycurl, TwitterAPI.io — all waterfall-gated, budget-capped, toggleable via env
+- **Identity/enrichment providers:** RB2B, Leadpipe, Capturify, People Data Labs, ipinfo, Hunter, Apollo, TwitterAPI.io — all waterfall-gated, budget-capped, toggleable via env
 - **Billing:** Gumroad (active MoR, URL-token webhook), Stripe + Lemon Squeezy legacy
 - **Hosting:** Railway (api), pixel via CDN; browser automation via Playwright (scraping + e2e)
 - **Supabase (prod Postgres, pinned 09-08-26):** project **`retarget-agent`**, ref/id **`hylcleqxlkdblibpdhhm`**, region `ap-southeast-1`, API `https://hylcleqxlkdblibpdhhm.supabase.co`, host `db.hylcleqxlkdblibpdhhm.supabase.co`. MCP `project_id` MUST be this ref. Local Docker PG remains `localhost:5433` for non-prod. IDE connect steps: `docs/supabase-retarget-agent.md`.
@@ -869,7 +905,7 @@ concurrent programs move it repeatedly.
 - Auth: `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `INVITE_ONLY`
 - AI: `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_JSON_REPAIR_ATTEMPTS`, `GEMINI_TOOL_LOOP_*` (max_iterations/token_budget/timeout_s/output_max_chars), `AI_ASK_TOOLS_ENABLED`, `CAMPAIGN_PLANNER_TOOLS_ENABLED`, `OPENROUTER_API_KEY`, `MOCK_EXTERNAL_APIS`
 - Identity graph: `RB2B_API_KEY`, `LEADPIPE_*`, `CAPTURIFY_*`, `FULLCONTACT_PIXEL_ID`, `CUSTOMERS_AI_PIXEL_ID` (+ `*_ENABLED` toggles)
-- Enrichment waterfall: `PEOPLE_DATA_LABS_API_KEY`, `PROXYCURL_API_KEY`, `IPINFO_TOKEN`, `HUNTER_API_KEY`, `APOLLO_API_KEY`, `TWITTERAPI_IO_API_KEY`, `MAXMIND_*`
+- Enrichment waterfall: `PEOPLE_DATA_LABS_API_KEY`, `IPINFO_TOKEN`, `HUNTER_API_KEY`, `APOLLO_API_KEY`, `TWITTERAPI_IO_API_KEY`, `MAXMIND_*`
 - Email: `SENDGRID_API_KEY`, `SENDGRID_WEBHOOK_SECRET`, `GOOGLE_CLIENT_*` (Gmail send)
 - Social OAuth: `TWITTER_*`, `FACEBOOK_*`, `INSTAGRAM_*`, `LINKEDIN_*`, `TIKTOK_*`, `PHANTOMMM_*` (LinkedIn sidecar)
 - Billing: `GUMROAD_*` (active), `STRIPE_*`, `LEMONSQUEEZY_*` (legacy)

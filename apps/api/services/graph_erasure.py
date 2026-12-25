@@ -57,11 +57,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.config import settings
 from apps.api.models.beam_identity import BeamIdentityNode
 from apps.api.models.database import async_session
+from apps.api.models.engage_contact_memory import EngageContactMemory
+from apps.api.models.engage_outcome import EngageOutcome
+from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.erasure_request import ERASURE_TARGETS, ErasureRequest
 from apps.api.models.identity_signal import IdentitySignal
 from apps.api.models.suppression import SuppressionEntry
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.models.visitor_email import VisitorEmail
+from apps.api.services.engage_memory import ERASABLE_PLATFORM, contact_key
 from apps.api.services.pii_crypto import email_hash
 
 logger = structlog.get_logger()
@@ -121,8 +125,8 @@ async def _release_lock(db: AsyncSession) -> None:
 
 async def _collect_match_keys(
     db: AsyncSession, site_id: str, visitor_id: str
-) -> tuple[list[str], list[str]]:
-    """Read the visitor's fingerprints and email blind indexes.
+) -> tuple[list[str], list[str], list[str]]:
+    """Read the visitor's fingerprints, email and social blind indexes.
 
     ORDERING-CRITICAL: this MUST run before the caller's DELETE loop. Those rows
     are the only source of the match keys, so enqueuing afterwards would always
@@ -156,8 +160,28 @@ async def _collect_match_keys(
             if email:
                 bidx.append(email_hash(email))
 
+    handles = (
+        await db.execute(
+            select(EnrichmentProfile.twitter_handle).where(
+                EnrichmentProfile.site_id == site_id,
+                EnrichmentProfile.visitor_id == visitor_id,
+            )
+        )
+    ).scalars().all()
+    authors = [k for h in handles if (k := contact_key(ERASABLE_PLATFORM, h))]
+    if bidx:
+        # Handles other sites already linked to the same email.
+        known = select(EngageContactMemory.author_bidx).where(
+            EngageContactMemory.email_bidx.in_(bidx)
+        )
+        authors.extend((await db.execute(known)).scalars().all())
+
     # Dedupe, order-stable.
-    return list(dict.fromkeys(fingerprints)), list(dict.fromkeys(bidx))
+    return (
+        list(dict.fromkeys(fingerprints)),
+        list(dict.fromkeys(bidx)),
+        list(dict.fromkeys(authors)),
+    )
 
 
 async def _volume_marker_tripped(db: AsyncSession, site_id: str) -> bool:
@@ -219,7 +243,7 @@ async def enqueue_erasure(
     slip through the sweep-interval window and mint a permanent cross-tenant row
     for a person who has already asked to be forgotten.
     """
-    fingerprints, bidx = await _collect_match_keys(db, site_id, visitor_id)
+    fingerprints, bidx, author_bidxs = await _collect_match_keys(db, site_id, visitor_id)
 
     flagged = await _volume_marker_tripped(db, site_id)
     if flagged:
@@ -233,6 +257,7 @@ async def enqueue_erasure(
         visitor_id=visitor_id,
         email_bidx_list=bidx or None,
         fingerprint_list=fingerprints or None,
+        author_bidx_list=author_bidxs or None,
         targets=list(ERASURE_TARGETS),
         status="pending",
         attempts=0,
@@ -258,6 +283,7 @@ async def enqueue_erasure(
         visitor_id=visitor_id[:8],
         fingerprint_count=len(fingerprints),
         email_bidx_count=len(bidx),
+        author_bidx_count=len(author_bidxs),
         throttle_flagged=flagged,
     )
     return row
@@ -327,6 +353,7 @@ async def _claim_next(db: AsyncSession) -> dict | None:
                 ErasureRequest.email_bidx_list,
                 ErasureRequest.fingerprint_list,
                 ErasureRequest.targets,
+                ErasureRequest.author_bidx_list,
             )
         )
     ).first()
@@ -341,6 +368,7 @@ async def _claim_next(db: AsyncSession) -> dict | None:
         "email_bidx_list": list(claimed[2] or []),
         "fingerprint_list": list(claimed[3] or []),
         "targets": list(claimed[4] or ERASURE_TARGETS),
+        "author_bidx_list": list(claimed[5] or []),
     }
 
 
@@ -395,12 +423,43 @@ def _identity_signals_delete_stmt(bidx_list: list[str]):
     )
 
 
+def _engage_memory_delete_stmt(bidx_list: list[str], author_bidxs: list[str]):
+    """Delete contact memory on every site, by social or email blind index."""
+    return EngageContactMemory.__table__.delete().where(
+        or_(
+            EngageContactMemory.author_bidx == func.any(cast(author_bidxs, ARRAY(String))),
+            EngageContactMemory.email_bidx == func.any(cast(bidx_list, ARRAY(String))),
+        )
+    )
+
+
+def _engage_outcomes_unlink_stmt(author_bidxs: list[str]):
+    """Drop the contact key on every site but keep the rows: what remains is Beam's
+    own post facts, which the track record is computed from."""
+    return (
+        update(EngageOutcome.__table__)
+        .where(EngageOutcome.contact_bidx == func.any(cast(author_bidxs, ARRAY(String))))
+        .values(contact_bidx=None)
+    )
+
+
+def _closed_won_delete_stmt(bidx_list: list[str]):
+    """Delete closed-won seed contacts for every erased blind index."""
+    from apps.api.models.crm_closed_won import CrmClosedWonContact
+
+    b = cast(bidx_list, ARRAY(String))
+    return CrmClosedWonContact.__table__.delete().where(
+        CrmClosedWonContact.email_bidx == func.any(b)
+    )
+
+
 async def _process_claimed(db: AsyncSession, claimed: dict) -> bool:
     """Run one claimed row's destructive work. Never raises."""
     bidx = claimed["email_bidx_list"]
     fps = claimed["fingerprint_list"]
+    author_bidxs = claimed.get("author_bidx_list") or []
     try:
-        if bidx or fps:
+        if bidx or fps or author_bidxs:
             # Boundary 2: ONE explicit transaction, tombstone-first, no
             # intervening commit. The `async with` makes that structurally
             # obvious at the call site rather than prose-only.
@@ -415,8 +474,16 @@ async def _process_claimed(db: AsyncSession, claimed: dict) -> bool:
                         # bidx (fingerprint-only requests can't touch this table).
                         if bidx:
                             await db.execute(_identity_signals_delete_stmt(bidx))
+                    elif target == "engage_contact_memory":
+                        await db.execute(_engage_memory_delete_stmt(bidx, author_bidxs))
+                    elif target == "engage_outcomes":
+                        await db.execute(_engage_outcomes_unlink_stmt(author_bidxs))
                     else:
                         logger.warning("erasure_unknown_target", target=target)
+                # closed-won-lookalikes (Gap 8): per-site seed contacts are
+                # erased by blind index on every request that carries one.
+                if bidx:
+                    await db.execute(_closed_won_delete_stmt(bidx))
 
         await db.execute(
             update(ErasureRequest)
@@ -614,7 +681,21 @@ async def lookup_graph_identity(
             )
         ).scalar_one_or_none() is not None
 
+    # Sites whose own records still name this person. A lower bound: rows whose
+    # blind index was never filled in cannot be matched.
+    holders: set[str] = set()
+    if bidx is not None:
+        for model in (IdentifiedVisitor, VisitorEmail):
+            holders.update(
+                (
+                    await db.execute(
+                        select(model.site_id).where(model.email_bidx == bidx).distinct()
+                    )
+                ).scalars()
+            )
+
     return {
+        "holding_site_ids": sorted(holders),
         "exists": bool(site_ids),
         "row_count": len(site_ids),
         "contributing_site_ids": sorted(set(site_ids)),

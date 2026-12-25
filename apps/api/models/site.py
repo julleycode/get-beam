@@ -38,6 +38,11 @@ class Site(Base):
     contribution_enabled: Mapped[bool] = mapped_column(
         default=False, nullable=False, server_default="false"
     )
+    # Owner opt-out from automatic re-identify attempts on unresolved visitors.
+    # Independent of auto_identify_enabled, which only gates first lookups.
+    auto_reidentify_opt_out: Mapped[bool] = mapped_column(
+        default=False, nullable=False, server_default="false"
+    )
     # When True (default), email the owner the moment a high-intent US visitor is
     # identified — the "hot visitor" ping. Gated to US + intent >= 40 + once per
     # visitor; toggle off per site to silence.
@@ -115,6 +120,16 @@ class Site(Base):
     # Validated at the API boundary (http(s) only, no HTML-injection or
     # link-decorator-terminator characters) — nothing downstream escapes it.
     booking_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Structured CTA set (signal-creative-cta): {default, types: {type: {url, label}}}.
+    # Validated in schemas/sites.py; book_demo reuses booking_url above.
+    cta_config: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # On-site company greeting (onsite-greeting). Default OFF; also needs
+    # settings.onsite_greeting_enabled. greeting_templates is
+    # {"default": {"text": str, "cta_url": str|None}} — validated in schemas/sites.py.
+    greeting_enabled: Mapped[bool] = mapped_column(
+        default=False, nullable=False, server_default="false"
+    )
+    greeting_templates: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     # Campaign-benchmark opt-in (marketing-claims-gap Phase 3). When True AND
     # settings.campaign_benchmark_enabled is True, this site's ZERO-PII campaign
     # counters (sends/opens/clicks/conversions) are pooled into a k-anonymous
@@ -126,6 +141,11 @@ class Site(Base):
     # breach — it would enroll co-op sites in a purpose they never saw.
     benchmark_contribution_enabled: Mapped[bool] = mapped_column(
         default=False, nullable=True, server_default="false"
+    )
+    # Consent to pool this site's reply-strategy counts into engage_benchmarks.
+    # Its own flag for the same purpose-limitation reason as the one above.
+    engage_learning_contribution_enabled: Mapped[bool] = mapped_column(
+        default=False, nullable=False, server_default="false"
     )
     # ─── Site analysis (onboarding) — all five flag-gated on settings.site_analysis_enabled ───
     # Two-slot storage so a re-run can never destroy a confirmed profile.
@@ -149,5 +169,10 @@ class Site(Base):
     # one writer: the analysis task. PUT never stamps it. NULL on a
     # user-authored profile with no analysis behind it.
     site_profile_analyzed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Go-to-market plan built from the CONFIRMED profile, then edited by the owner.
+    gtm_plan: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    gtm_plan_generated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Shown in the footer of cold outbound email; NULL blocks cold sends.
+    postal_address: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())

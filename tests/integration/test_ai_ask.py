@@ -87,6 +87,28 @@ class TestAiAsk:
         assert resp.json()["answer"]
 
     @pytest.mark.asyncio
+    async def test_prompt_states_the_real_resolution_floor(
+        self, test_client, ai_setup, monkeypatch
+    ):
+        from apps.api.definitions import RESOLUTION_FLOOR
+
+        prompts = []
+
+        async def fake_generate(prompt, **kwargs):
+            prompts.append(prompt)
+            return "ok"
+
+        monkeypatch.setattr("apps.api.routers.ai.gemini_generate", fake_generate)
+        resp = await test_client.post(
+            "/api/v1/ai/ask",
+            json={"question": "Who gets identified?", "site_id": ai_setup["site_id"]},
+            headers=_auth(ai_setup["token"]),
+        )
+        assert resp.status_code == 200, resp.text
+        assert f"intent score of at least {RESOLUTION_FLOOR}." in prompts[0]
+        assert ">= 40" not in prompts[0] and ">=40" not in prompts[0]
+
+    @pytest.mark.asyncio
     async def test_requires_auth(self, test_client):
         resp = await test_client.post("/api/v1/ai/ask", json={"question": "hi"})
         assert resp.status_code == 401, resp.text

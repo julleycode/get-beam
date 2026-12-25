@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +16,7 @@ from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.config import settings
 from apps.api.dependencies import get_current_user, verify_site_access
 from apps.api.schemas.campaigns import (
+    CampaignEmailUpdate,
     MAX_LINKEDIN_OUTREACH_LIMIT,
     CampaignListResponse,
     CampaignOut,
@@ -32,6 +33,7 @@ from apps.api.schemas.campaigns import (
 )
 from apps.api.agents.campaign_planner import plan_campaign
 from apps.api.agents.segmenter import build_visitor_profiles
+from apps.api.services.campaign_email_edit import apply_email_edit
 from apps.api.services.campaign_sender import (
     _first_email_touchpoint,
     _personalize,
@@ -49,11 +51,22 @@ from apps.api.services.phantommm_client import (
     PhantommmError,
     PhantommmNotConfigured,
 )
+from apps.api.services.cold_outreach import blocker_for_segment, is_cold_segment
 from apps.api.services.pii import mask_email
 from apps.api.services.suppression import is_email_suppressed
+from apps.api.services import slack_notifier
 
 router = APIRouter()
 logger = structlog.get_logger()
+
+def _audience_finished(summary: dict) -> bool:
+    """True when nobody was left for a later run (hourly cap, or Gmail disconnected)."""
+    return (
+        summary["sent"] > 0
+        and summary["throttled"] == 0
+        and summary["held_needs_gmail"] == 0
+    )
+
 
 VALID_TRANSITIONS: dict[str, list[str]] = {
     "draft": ["approved"],
@@ -70,7 +83,7 @@ async def list_campaigns(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CampaignListResponse:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     query = select(Campaign).where(Campaign.site_id == site_id)
     if not include_archived:
@@ -86,6 +99,7 @@ async def list_campaigns(
 async def create_campaign_from_segment(
     site_id: str,
     segment_id: str,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CampaignOut:
@@ -104,11 +118,20 @@ async def create_campaign_from_segment(
     if not segment:
         raise HTTPException(status_code=404, detail="Segment not found")
 
-    # Get visitor profiles in this segment
-    members_result = await db.execute(
-        select(SegmentMember.visitor_id).where(SegmentMember.segment_id == segment.id)
-    )
-    visitor_ids = [row[0] for row in members_result.all()]
+    # Get visitor profiles in this segment. A cold audience has nothing to profile
+    # (name and email only), so its contacts never reach the model.
+    visitor_ids: list[str] = []
+    if not is_cold_segment(segment):
+        members_result = await db.execute(
+            select(SegmentMember.visitor_id).where(SegmentMember.segment_id == segment.id)
+        )
+        visitor_ids = [row[0] for row in members_result.all()]
+
+    # Company exclusion list: planner input never sees excluded visitors.
+    if settings.company_exclusion_enabled and visitor_ids:
+        from apps.api.services.company_exclusion import filter_visitor_ids
+
+        visitor_ids = await filter_visitor_ids(db, site_id, visitor_ids, "campaign_planner")
 
     profiles: list[dict] = []
     if visitor_ids:
@@ -161,7 +184,33 @@ async def create_campaign_from_segment(
             for tp in campaign.plan.get("touchpoints", [])
         ),
     )
+    # Slack approval (flag-gated, fire-and-forget after the response).
+    if settings.slack_approval_enabled:
+        background_tasks.add_task(slack_notifier.notify_campaign_ready_bg, campaign.id)
     return CampaignOut.model_validate(campaign)
+
+
+# Declared ABOVE /{site_id}/{campaign_id} so "cta-clicks" is not captured as a
+# campaign id (signal-creative-cta).
+@router.get("/{site_id}/cta-clicks")
+async def get_cta_click_counts(
+    site_id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Per-CTA-type click counts from cta_click_events. Click-level only —
+    not conversions. Site.user_id-scoped (404 on a foreign site)."""
+    from apps.api.models.cta_click_event import CtaClickEvent
+
+    await verify_site_access(db, site_id, user, min_role="viewer")
+    rows = (
+        await db.execute(
+            select(CtaClickEvent.cta_type, func.count())
+            .where(CtaClickEvent.site_id == site_id)
+            .group_by(CtaClickEvent.cta_type)
+        )
+    ).all()
+    return {"counts": {cta_type: int(n) for cta_type, n in rows}}
 
 
 @router.get("/{site_id}/{campaign_id}", response_model=CampaignOut)
@@ -171,7 +220,7 @@ async def get_campaign(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CampaignOut:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     result = await db.execute(
         select(Campaign).where(Campaign.id == campaign_id, Campaign.site_id == site_id)
@@ -198,7 +247,7 @@ async def get_campaign_stats(
     their email's sent_at (same-device attribution; a click from a brand-new
     device still stamps clicked_at via _tp but may not appear as returned).
     """
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
 
     result = await db.execute(
         select(Campaign).where(Campaign.id == campaign_id, Campaign.site_id == site_id)
@@ -342,17 +391,23 @@ async def update_campaign_status(
             detail=f"Cannot transition from '{campaign.status}' to '{body.status}'",
         )
 
+    previous_status = campaign.status
     campaign.status = body.status
     # Naive UTC: Campaign datetime columns are TIMESTAMP WITHOUT TIME ZONE;
     # asyncpg rejects tz-aware values for them (same pattern as
     # visitor_aggregator). Do not pass datetime.now(timezone.utc) directly.
     if body.status == "approved":
         campaign.approved_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        campaign.approved_via = "dashboard"
     elif body.status == "active":
         campaign.started_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     await db.commit()
     await db.refresh(campaign)
+    if previous_status == "draft":
+        await slack_notifier.refresh_message(
+            db, "campaign", campaign.id, slack_notifier.campaign_outcome(campaign.status)
+        )
     return CampaignOut.model_validate(campaign)
 
 
@@ -368,6 +423,54 @@ async def _get_campaign_or_404(
     return campaign
 
 
+@router.patch("/{site_id}/{campaign_id}/email", response_model=CampaignOut)
+async def update_campaign_email(
+    site_id: str,
+    campaign_id: str,
+    body: CampaignEmailUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> CampaignOut:
+    """Edit the campaign email before launch, keeping the AI original.
+
+    Draft only: an approved campaign must go back to draft first, so approval
+    always refers to the copy that gets sent. The row lock serializes this with
+    a concurrent status change.
+    """
+    await verify_site_access(db, site_id, user)
+
+    result = await db.execute(
+        select(Campaign)
+        .where(Campaign.id == campaign_id, Campaign.site_id == site_id)
+        .with_for_update()
+    )
+    campaign = result.scalar_one_or_none()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    if campaign.status != "draft":
+        raise HTTPException(
+            status_code=409, detail="Only draft campaigns can be edited"
+        )
+
+    try:
+        # Assigns a new dict: plain JSONB columns do not track in-place mutation.
+        campaign.plan = apply_email_edit(
+            campaign.plan or {}, subject=body.subject, body=body.body, note=body.note
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    await db.commit()
+    await db.refresh(campaign)
+    logger.info(
+        "campaign_email_edited",
+        site_id=site_id,
+        campaign_id=campaign_id,
+        has_note=body.note is not None,
+    )
+    return CampaignOut.model_validate(campaign)
+
+
 @router.post("/{site_id}/{campaign_id}/archive", response_model=CampaignOut)
 async def archive_campaign(
     site_id: str,
@@ -380,9 +483,12 @@ async def archive_campaign(
     await verify_site_access(db, site_id, user)
     campaign = await _get_campaign_or_404(db, site_id, campaign_id)
 
+    previous_status = campaign.status
     campaign.status = "archived"
     await db.commit()
     await db.refresh(campaign)
+    if previous_status == "draft":
+        await slack_notifier.refresh_message(db, "campaign", campaign.id, "campaign_archived")
     logger.info("campaign_archived", site_id=site_id, campaign_id=campaign_id)
     return CampaignOut.model_validate(campaign)
 
@@ -470,11 +576,24 @@ async def test_send_campaign(
     # preview renders exactly what a real send would.
     site_row = (
         await db.execute(
-            select(Site.name, Site.booking_url).where(Site.site_id == site_id)
+            select(Site.name, Site.booking_url, Site.cta_config).where(
+                Site.site_id == site_id
+            )
         )
     ).first()
     site_name = (site_row[0] if site_row else None) or "Beam"
     booking_url = (site_row[1] if site_row else None) or None
+    # Structured CTA (signal-creative-cta): the preview shows the stored
+    # destination UNWRAPPED (no /c/ click link — a test click must not record
+    # attribution). None when the flag is OFF → {{cta_link}} renders empty.
+    preview_cta_link = None
+    if settings.cta_types_enabled:
+        from apps.api.services.signal_angle import cta_url, resolve_cta
+
+        _cfg = site_row[2] if site_row and len(site_row) > 2 else None
+        preview_cta_link = cta_url(
+            _cfg, resolve_cta(_cfg, touchpoint.get("cta_type"), booking_url), booking_url
+        )
 
     # Sample recipient values so the preview renders fully (no raw
     # {{placeholders}}); [Your Name] resolves to the admin running the test.
@@ -482,12 +601,22 @@ async def test_send_campaign(
     sample_company = "Acme Inc"
     sender_name = user.full_name or None
     subject = "[TEST] " + _personalize(
-        touchpoint["subject"], sample_name, sample_company, sender_name, booking_url
+        touchpoint["subject"],
+        sample_name,
+        sample_company,
+        sender_name,
+        booking_url,
+        preview_cta_link,
     )
     # Links are NOT click-decorated here: a test click must not create
     # VisitorEmail rows or tracking state for the admin's own address.
     body_html = _personalize(
-        touchpoint["body"], sample_name, sample_company, sender_name, booking_url
+        touchpoint["body"],
+        sample_name,
+        sample_company,
+        sender_name,
+        booking_url,
+        preview_cta_link,
     ).replace("\n", "<br/>")
 
     # Preview through the SAME channel a real send would use: the owner's
@@ -578,6 +707,11 @@ async def start_campaign(
 
     if campaign.status == "completed":
         raise HTTPException(status_code=409, detail="Campaign is already completed")
+    if campaign.status not in ("draft", "approved", "active", "paused"):
+        # e.g. "archived": must never mail its audience.
+        raise HTTPException(
+            status_code=409, detail=f"Campaign is {campaign.status} and can't be started"
+        )
 
     is_email = campaign.campaign_type == "email"
     # Validate sendability BEFORE mutating status so a doomed start leaves the
@@ -587,17 +721,24 @@ async def start_campaign(
             raise HTTPException(status_code=400, detail="Campaign has no email touchpoint to send")
         if campaign.segment_id is None:
             raise HTTPException(status_code=400, detail="Campaign has no segment audience")
+        blocker = await blocker_for_segment(db, site_id, campaign.segment_id)
+        if blocker:
+            raise HTTPException(status_code=400, detail=blocker)
 
     # Naive UTC — same TIMESTAMP WITHOUT TIME ZONE constraint as update_campaign_status.
     now = datetime.now(timezone.utc).replace(tzinfo=None)
-    if campaign.status == "draft":
+    was_draft = campaign.status == "draft"
+    if was_draft:
         campaign.approved_at = now
+        campaign.approved_via = "dashboard"
     if campaign.status in ("draft", "approved", "paused"):
         campaign.status = "active"
     if campaign.started_at is None:
         campaign.started_at = now
     await db.commit()
     await db.refresh(campaign)
+    if was_draft:
+        await slack_notifier.refresh_message(db, "campaign", campaign.id, "campaign_started")
 
     summary = {
         "total_audience": 0,
@@ -608,6 +749,7 @@ async def start_campaign(
         "skipped_already_sent": 0,
         "throttled": 0,
         "failed": 0,
+        "held_needs_gmail": 0,
     }
     if is_email:
         try:
@@ -615,7 +757,7 @@ async def start_campaign(
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         # Same completion rule as the legacy send endpoint.
-        if summary["throttled"] == 0 and summary["sent"] > 0:
+        if _audience_finished(summary):
             campaign.status = "completed"
             await db.commit()
 
@@ -660,6 +802,9 @@ async def send_campaign(
             status_code=400,
             detail="Campaign must be 'active' to send. Approve and activate it first.",
         )
+    blocker = await blocker_for_segment(db, site_id, campaign.segment_id)
+    if blocker:
+        raise HTTPException(status_code=400, detail=blocker)
 
     try:
         summary = await send_campaign_emails(db, campaign)
@@ -667,7 +812,7 @@ async def send_campaign(
         raise HTTPException(status_code=400, detail=str(e))
 
     # Mark completed once the full audience was processed without hitting the cap.
-    if summary["throttled"] == 0 and summary["sent"] > 0:
+    if _audience_finished(summary):
         campaign.status = "completed"
         await db.commit()
 
@@ -712,6 +857,12 @@ async def _resolve_linkedin_targets(
         )
     )
     visitor_ids = [r[0] for r in member_rows.all()]
+
+    # Company exclusion list: drop excluded visitors BEFORE the loop.
+    if settings.company_exclusion_enabled and visitor_ids:
+        from apps.api.services.company_exclusion import filter_visitor_ids
+
+        visitor_ids = await filter_visitor_ids(db, site_id, visitor_ids, "linkedin_outreach")
 
     urls: list[str] = []
     skipped_no_linkedin = 0
@@ -922,7 +1073,7 @@ async def get_linkedin_outreach_job(
     db: AsyncSession = Depends(get_db),
 ) -> LinkedInOutreachJobResponse:
     """Proxy a phantommm outreach job's status for the campaign owner."""
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     await _get_campaign_or_404(db, site_id, campaign_id)
 
     try:
@@ -1051,7 +1202,7 @@ async def get_linkedin_campaign_detail(
     db: AsyncSession = Depends(get_db),
 ) -> LinkedInCampaignDetailResponse:
     """Proxy a durable phantommm campaign's status for the campaign owner."""
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     await _get_campaign_or_404(db, site_id, campaign_id)
 
     connection_id = await _linkedin_connection_id(db, user)

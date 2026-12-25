@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Hash, LineChart as LineChartIcon } from "lucide-react";
 import { api, SiteKpis, type TimeseriesPoint } from "@/lib/api";
+import { METRIC_LABELS } from "@/lib/definitions";
 import { cn } from "@/lib/utils";
 import { StatTile } from "@/components/stat-tile";
 import { FunnelTrendChart } from "@/components/funnel-trend-chart";
@@ -158,14 +159,17 @@ export function KpiStrip({ siteId, period, onPeriodChange }: { siteId: string; p
         ) : (
           <>
             <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4">
-              <StatTile label="Visitors" value={data.visitors.toLocaleString()} />
               <StatTile
-                label="Identified"
+                label={METRIC_LABELS["kpi.visitors"]}
+                value={data.visitors.toLocaleString()}
+              />
+              <StatTile
+                label={METRIC_LABELS["kpi.identified"]}
                 value={data.identified.toLocaleString()}
                 tone="info"
               />
               <StatTile
-                label="High-intent leads"
+                label={METRIC_LABELS["kpi.high_intent"]}
                 value={data.high_intent.toLocaleString()}
                 tone="primary"
               />

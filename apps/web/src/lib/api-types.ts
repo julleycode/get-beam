@@ -6,11 +6,84 @@
  * unchanged for all importers.
  */
 
+export type ExclusionReason = "customer" | "competitor" | "other";
+
+export interface SiteExclusion {
+  id: string;
+  domain: string;
+  company_name: string | null;
+  reason: ExclusionReason | string;
+  note: string | null;
+  created_at: string | null;
+}
+
+export interface ExclusionImportResult {
+  upserted: number;
+  errors: { row: number; error: string }[];
+}
+
 export interface KnownUploadResult {
   inserted: number;
   skipped: number;
   total: number;
   truncated: boolean;
+}
+
+// ── Strategy: site profile and go-to-market plan ────────
+export interface SiteProfile {
+  summary: string;
+  sells: string[];
+  category: string;
+  sub_industry: string | null;
+  icp: {
+    personas: { role: string; pain: string }[];
+    firmographics: {
+      size_band: string | null;
+      industries: string[];
+      geography: string[];
+    };
+  };
+  competitors: { name: string; domain: string | null; how: string }[];
+}
+
+export interface SiteAnalysis {
+  site_id: string;
+  status: "none" | "pending" | "ready" | "failed";
+  /** Confirmed by the owner. */
+  profile: SiteProfile | null;
+  /** Latest reading of the site, waiting for review. */
+  candidate: SiteProfile | null;
+  analyzed_at: string | null;
+  message: string | null;
+  budget: { used: number; limit: number | null; allowed: boolean };
+}
+
+export interface GtmPlay {
+  channel: "outbound" | "inbound" | "agents";
+  title: string;
+  why: string;
+  message: string;
+  steps: string[];
+}
+
+export interface GtmPlan {
+  target_buyer: string;
+  positioning: string;
+  key_message: string;
+  plays: GtmPlay[];
+}
+
+export interface GtmPlanResponse {
+  site_id: string;
+  plan: GtmPlan | null;
+  generated_at: string | null;
+  has_profile: boolean;
+}
+
+export interface OutboundStatus {
+  eligible: number;
+  gmail_connected: boolean;
+  postal_address: string | null;
 }
 
 // ── Imported contacts (Phase 4) ─────────────────────────
@@ -46,18 +119,18 @@ export interface ImportedContactList {
 // Phase 6 — "N of your M imported contacts active this week". Activity is
 // resolved through the merged-child pointer server-side; the phantom's own
 // last_seen is meaningless here.
-export interface HotImportedContact {
+export interface RecentlyActiveContact {
   visitor_id: string;
   email: string | null;
   full_name: string | null;
   last_activity_at: string | null;
 }
 
-export interface HotImportedContactsSummary {
+export interface RecentlyActiveContactsSummary {
   active_count: number;
   total_count: number;
   window_days: number;
-  contacts: HotImportedContact[];
+  contacts: RecentlyActiveContact[];
 }
 
 // ── Blog CMS types ──────────────────────────────────────
@@ -169,11 +242,75 @@ export interface Site {
    * configured, in which case the token resolves to an empty string.
    */
   booking_url?: string | null;
+  /** Structured CTA set (book_demo reuses booking_url). null = not configured. */
+  cta_config?: CtaConfig | null;
   /** Cookie-consent mode emitted into the pixel snippet: off | eu | all | cmp. */
   consent_mode: ConsentMode;
   /** Optional — backend SiteOut may not return it; callers fall back to "unknown". */
   detected_platform?: string | null;
+  /**
+   * Caller's access level on this site. Absent (older backend / constructions
+   * that don't set it) means "owner". Advisory only for the UI — the backend is
+   * the enforcement point; hiding a control here never grants access.
+   */
+  role?: TeamRole;
   created_at: string;
+}
+
+// ── Team seats (account-level sharing) ────────────────────
+
+/** Owner is implicit (never a team_members row) — it only ever appears on Site.role. */
+export type TeamRole = "owner" | "member" | "viewer";
+
+/** One person the current user has invited to their own workspace. */
+export interface TeamMemberEntry {
+  id: string;
+  email: string;
+  role: Exclude<TeamRole, "owner">;
+  status: "pending" | "active" | "revoked";
+  invited_at: string;
+  accepted_at: string | null;
+  /** Populated only once the invite is accepted (member_user_id resolved). */
+  member_name: string | null;
+  member_avatar_url: string | null;
+  /** Server-derived: pending invite past the 14-day TTL. Still occupies a seat. */
+  expired: boolean;
+  /** Copyable accept link; non-null only while the invite is pending and live. */
+  accept_url: string | null;
+}
+
+/** Another owner's workspace that the current user has been given access to. */
+export interface TeamMembership {
+  id: string;
+  owner_name: string;
+  owner_email: string;
+  role: Exclude<TeamRole, "owner">;
+  accepted_at: string | null;
+}
+
+/** GET /team — both directions of sharing plus the seat meter. */
+export interface TeamOverview {
+  members: TeamMemberEntry[];
+  memberships: TeamMembership[];
+  seats_used: number;
+  /** 0 on plans without team seats (free, pro) — render the upsell instead of the form. */
+  seat_limit: number;
+  plan: string;
+}
+
+/** Public pre-auth view of an invite token. Never returns the full email. */
+export interface TeamInvitePreview {
+  valid: boolean;
+  expired: boolean;
+  owner_name: string | null;
+  role: Exclude<TeamRole, "owner"> | null;
+  invited_email_masked: string | null;
+}
+
+export interface TeamAcceptResponse {
+  status: string;
+  role: Exclude<TeamRole, "owner">;
+  owner_name: string;
 }
 
 export type ConsentMode = "off" | "eu" | "all" | "cmp";
@@ -188,6 +325,79 @@ export interface SiteUpdate {
   internal_damping_enabled: boolean;
   consent_mode: ConsentMode;
   booking_url: string;
+  cta_config: CtaConfig;
+}
+
+// ── Structured CTA types (signal-creative-cta) ────────────
+export type CtaType = "book_demo" | "free_trial" | "pricing_page" | "resource" | "reply";
+/** Types with their own stored URL (https, on the site's own host). */
+export type CtaLinkedType = "free_trial" | "pricing_page" | "resource";
+
+export interface CtaConfig {
+  default?: CtaType | null;
+  types?: Partial<Record<CtaLinkedType, { url: string; label?: string | null }>>;
+}
+
+export interface CtaClickCounts {
+  counts: Partial<Record<CtaType, number>>;
+}
+
+// ── Account rollup (account-measurement) — counts only, no PII ──
+export type AccountSort =
+  | "last_seen"
+  | "visitors"
+  | "identified"
+  | "sessions"
+  | "pricing"
+  | "touched"
+  | "clicks"
+  | "conversions";
+
+export interface AccountRow {
+  domain: string;
+  company_name: string | null;
+  industry: string | null;
+  employee_count: string | null;
+  visitors: number;
+  identified_people: number;
+  sessions: number;
+  pageviews: number;
+  pricing_visitors: number;
+  touched: number;
+  clicks: number;
+  conversions: number;
+  demo_bookings: number;
+  /** Always null today — see known_gaps. */
+  replies: number | null;
+  /** Always null today — see known_gaps. */
+  pipeline_value_cents: number | null;
+  last_seen: string | null;
+}
+
+export interface AccountListResponse {
+  accounts: AccountRow[];
+  total: number;
+  page: number;
+  page_size: number;
+  days: number;
+  sort: AccountSort;
+  definitions: Record<string, string>;
+  known_gaps: string[];
+}
+
+export interface AccountCampaign {
+  campaign_id: string;
+  name: string;
+  touched: number;
+  clicks: number;
+  conversions: number;
+}
+
+export interface AccountDetail extends AccountRow {
+  days: number;
+  campaigns: AccountCampaign[];
+  definitions: Record<string, string>;
+  known_gaps: string[];
 }
 
 // ── Agent gateway (agent-facing site content) ─────────────
@@ -305,6 +515,8 @@ export interface Visitor {
   confidence_score?: number | null;
   is_known?: boolean;
   known_source?: string | null;
+  // Company exclusion list reason; null unless company_exclusion_enabled is ON.
+  excluded_reason?: string | null;
   conviction?: string | null;
   // Handoff Detection H2: strongest fetch↔click handoff link confidence
   // ("high"/"medium"), or null/undefined when none. PROBABILISTIC list-row pill.
@@ -600,6 +812,7 @@ export interface CampaignSendSummary {
   skipped_already_sent: number;
   throttled: number;
   failed: number;
+  held_needs_gmail: number;
 }
 
 export interface CampaignSendResponse {
@@ -984,6 +1197,19 @@ export interface CrmConnection {
   created_at: string;
 }
 
+// ── Slack approvals (one workspace + channel per site) ──
+// Every /api/v1/slack route 404s while the backend flag is off.
+export type SlackConnectionStatus = "not_connected" | "connected" | "error";
+
+export interface SlackConnection {
+  connected: boolean;
+  status: SlackConnectionStatus;
+  team_name: string | null;
+  channel_name: string | null;
+  owner_linked: boolean;
+  connected_at: string | null;
+}
+
 // ── Ad Audiences (push a segment straight to an ad platform) ──
 export type AdProvider = "meta" | "google" | "linkedin";
 
@@ -1014,6 +1240,41 @@ export interface AdPushResult {
   minimum_threshold?: number;
   errors: string[];
   queued?: boolean;
+}
+
+// ── Closed-won lookalikes ──
+export interface ClosedWonSeedSummary {
+  total: number;
+  matched: number;
+  eligible: number;
+  excluded: number;
+  needs_reconnect: boolean;
+}
+
+export interface ClosedWonCsvResult {
+  upserted: number;
+  skipped_erased: number;
+  skipped_invalid: number;
+}
+
+export interface ClosedWonLookalikeRequest {
+  provider: "meta" | "google";
+  country: string;
+  ratio?: string;
+  expansion?: "NARROW" | "BALANCED" | "BROAD";
+  push_seed?: boolean;
+}
+
+export interface ClosedWonLookalikeResult {
+  provider: string;
+  seed_audience_id: string;
+  seed_pushed: number | null;
+  lookalike_audience_id: string;
+  status: string;
+  reused: boolean;
+  previous_lookalike_id: string | null;
+  warning: string;
+  error: string;
 }
 
 export interface CrmPushResult {
@@ -1126,10 +1387,29 @@ export interface WaitlistSignup {
   id: string;
   email: string;
   site_url: string | null;
+  x_handle: string | null;
+  business_description: string | null;
+  use_case: string | null;
+  monthly_visitors: string | null;
+  role: string | null;
+  company_size: string | null;
+  plan_interest: string | null;
+  applied_at: string | null;
   status: string;
-  invite_token: string | null;
   created_at: string | null;
   approved_at: string | null;
+}
+
+export interface ApplicationRequest {
+  email: string;
+  site_url: string;
+  business_description: string;
+  use_case: string;
+  monthly_visitors: string;
+  role: string;
+  company_size: string;
+  x_handle?: string;
+  plan_interest?: string;
 }
 
 export interface WaitlistListResponse {
@@ -1222,4 +1502,43 @@ export interface RequestLogStats {
   by_reason: { reason: string; count: number }[];
   by_status: { status_code: number; count: number }[];
   by_site: { site_id: string; count: number }[];
+}
+
+// ── Ad insights → SEO/AEO content opportunities (ad-insights-seo-aeo) ──
+export interface TopAd {
+  rank: number;
+  platform_ad_id: string;
+  provider: string;
+  headline: string;
+  landing_url: string;
+  campaign_name: string;
+  impressions: number;
+  clicks: number;
+  conversions: number;
+  ctr: number;
+  conv_rate: number;
+  angles: string[];
+}
+
+export interface TopAdsResponse {
+  min_impressions: number;
+  min_qualifying_ads: number;
+  enough_data: boolean;
+  ads: TopAd[];
+}
+
+export type ContentOpportunityKind = "page_title" | "faq" | "llms_txt";
+export type ContentOpportunityStatus = "new" | "dismissed" | "copied";
+
+export interface ContentOpportunity {
+  id: string;
+  kind: ContentOpportunityKind;
+  title: string;
+  body: string;
+  rationale: string | null;
+  source_ad_ids: string[];
+  signals: Record<string, unknown>;
+  status: ContentOpportunityStatus;
+  generated_on: string;
+  created_at: string | null;
 }

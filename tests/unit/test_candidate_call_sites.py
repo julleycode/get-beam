@@ -115,12 +115,12 @@ class TestVisitorStatCounts:
             "apps.api.routers.visitors_helpers.first_win_boost_site_ids",
             AsyncMock(return_value=[]),
         )
-        row = SimpleNamespace(total=50, identified=5, candidates=4, enriched=3,
+        row = SimpleNamespace(site_id="test-site", total=50, identified=5, candidates=4, enriched=3,
                               enriched_unsegmented=1, eligible_for_resolution=9)
         stats_result = MagicMock()
-        stats_result.one.return_value = row
+        stats_result.all.return_value = [row]
         enrich_result = MagicMock()
-        enrich_result.scalar.return_value = 0
+        enrich_result.all.return_value = []
         site_result = MagicMock()
         site_result.scalar_one_or_none.return_value = "https://example.com"
 

@@ -75,11 +75,19 @@ class FakeSession:
         _stamp(obj)
 
 
+# Stable owner id shared by _user()/_site(): verify_site_access now fetches the
+# site by site_id and compares ownership in PYTHON (team seats added a
+# membership fallback), so a scripted fake site must actually BELONG to the
+# stubbed caller — a random user_id would fall through to the membership lookup
+# and consume the next scripted result.
+_OWNER_ID = uuid.uuid4()
+
+
 def _site(site_id="site_abc", user_id=None):
     return Site(
         id=uuid.uuid4(),
         site_id=site_id,
-        user_id=user_id or uuid.uuid4(),
+        user_id=user_id or _OWNER_ID,
         name="Acme",
         url="https://acme.example",
         description="We sell widgets",
@@ -87,7 +95,7 @@ def _site(site_id="site_abc", user_id=None):
 
 
 def _user():
-    return User(id=uuid.uuid4(), email="owner@example.com")
+    return User(id=_OWNER_ID, email="owner@example.com")
 
 
 def _profile(site_id="site_abc", **kw):

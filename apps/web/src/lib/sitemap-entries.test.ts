@@ -62,7 +62,7 @@ describe("sitemap entries", () => {
     for (const entry of entries) {
       const file = routeFile(sitemapPath(entry.url));
       expect(file, entry.url).toBeTruthy();
-      expect(fs.existsSync(path.join(WEB_ROOT, file!)), file).toBe(true);
+      expect(fs.existsSync(path.join(WEB_ROOT, file!)), file ?? undefined).toBe(true);
     }
 
     console.log(

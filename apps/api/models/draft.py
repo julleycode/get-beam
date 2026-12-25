@@ -87,6 +87,9 @@ class Draft(Base):
         nullable=True,
         index=True,
     )
+    # Where the human approval came from: "dashboard" | "slack". NULL for
+    # historical rows and drafts never approved. Both are human approvals.
+    approved_via: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

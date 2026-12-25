@@ -15,10 +15,12 @@ from apps.api.config import settings
 from apps.api.sentry_init import bind_clerk_user
 from apps.api.models.database import get_db
 from apps.api.models.site import Site
+from apps.api.models.team_member import ROLE_ORDER
 from apps.api.models.user import User
 from apps.api.models.waitlist import WaitlistSignup
 from apps.api.services.pii import mask_email
 from apps.api.services.reengagement import record_user_activity
+from apps.api.services.team import get_membership_role, has_pending_team_invite
 
 logger = structlog.get_logger()
 
@@ -28,19 +30,37 @@ _bearer = HTTPBearer(auto_error=False)
 _clerk_jwks: Optional[dict] = None
 
 
-async def verify_site_access(db: AsyncSession, site_id: str, user: User) -> Site:
-    """Return the Site iff it exists AND belongs to ``user``; else 404.
+async def verify_site_access(
+    db: AsyncSession, site_id: str, user: User, min_role: str = "member"
+) -> Site:
+    """Return the Site iff ``user`` holds at least ``min_role`` on it; else 404.
 
-    404 (not 403) so we never leak which site_ids exist. The single shared
-    site-ownership check for every site-scoped router (was copy-pasted as
-    per-router _verify_site_access / _owned_site helpers).
+    404 (not 403) for EVERY denial — missing site, stranger, or insufficient
+    role — so we never leak which site_ids exist. The single shared access check
+    for every site-scoped router.
+
+    Access comes from one of two places:
+      * ownership (``site.user_id``) — always "owner", resolved in one query;
+      * an active team membership on the owner's account (see services/team),
+        which costs one extra indexed query and only on the non-owner path.
+
+    ``min_role`` defaults to "member", so every WRITE endpoint gets the correct
+    policy without being touched: viewers are refused, members are allowed. Read
+    endpoints opt down to "viewer"; the three owner-only endpoints (delete site,
+    clear privacy hold, rotate webhook secret) opt up to "owner".
     """
     site = (
-        await db.execute(
-            select(Site).where(Site.site_id == site_id, Site.user_id == user.id)
-        )
+        await db.execute(select(Site).where(Site.site_id == site_id))
     ).scalar_one_or_none()
     if not site:
+        raise HTTPException(status_code=404, detail="Site not found")
+    if site.user_id == user.id:
+        return site
+    if min_role == "owner":
+        # Nothing a membership can grant clears an owner-only bar — skip the query.
+        raise HTTPException(status_code=404, detail="Site not found")
+    role = await get_membership_role(db, site.user_id, user.id)
+    if role is None or ROLE_ORDER[role] < ROLE_ORDER[min_role]:
         raise HTTPException(status_code=404, detail="Site not found")
     return site
 
@@ -302,8 +322,13 @@ async def get_current_user(
                     # Genuinely new account — enforce invite-only access when
                     # enabled. (Existing users were matched above and never
                     # reach here, so all current users are grandfathered in.)
-                    if settings.invite_only and not await _is_email_allowlisted(
-                        db, email
+                    # A pending team invite is its own admission ticket: without
+                    # this, flipping invite_only back on would brick the accept
+                    # flow for every teammate who has no waitlist row.
+                    if (
+                        settings.invite_only
+                        and not await _is_email_allowlisted(db, email)
+                        and not await has_pending_team_invite(db, email)
                     ):
                         logger.warning(
                             "clerk_signup_blocked_not_allowlisted",

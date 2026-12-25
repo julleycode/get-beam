@@ -12,16 +12,20 @@ Product copy must keep the two visibly apart: "Imported Contacts" here vs.
 "Known Contacts" there.
 """
 
+from typing import Literal
+
 import structlog
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.config import settings
 from apps.api.dependencies import get_current_user, verify_site_access
 from apps.api.models.database import get_db
 from apps.api.models.user import User
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
+from apps.api.services.cold_outreach import create_cold_segment, eligible_contact_ids
 from apps.api.services.contact_importer import (
     MAX_FILE_BYTES,
     MAX_IMPORTED_CONTACTS_PER_SITE,
@@ -29,6 +33,7 @@ from apps.api.services.contact_importer import (
     count_imported_contacts,
     import_contacts,
 )
+from apps.api.services.email_providers.gmail_sender import resolve_sender_for_site
 from apps.api.services.link_decorator import generate_bid
 
 logger = structlog.get_logger()
@@ -60,6 +65,29 @@ class ImportedContactList(BaseModel):
     contacts: list[ImportedContactOut]
     total: int
     limit: int
+
+
+class OutboundStatus(BaseModel):
+    eligible: int
+    gmail_connected: bool
+    postal_address: str | None
+
+
+class OutboundCreate(BaseModel):
+    source: str = Field(min_length=3, max_length=300)
+    postal_address: str = Field(min_length=10, max_length=300)
+    # The owner's statement that they may lawfully email this list.
+    confirm_permission: Literal[True]
+
+
+class OutboundCreated(BaseModel):
+    segment_id: str
+    recipients: int
+
+
+def _require_cold_outbound() -> None:
+    if not settings.cold_outbound_enabled:
+        raise HTTPException(status_code=404, detail="Not Found")
 
 
 def _tracking_link(site_url: str | None, email: str | None) -> str | None:
@@ -116,7 +144,7 @@ async def list_imported_contacts(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ImportedContactList:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     rows = (
         await db.execute(
             select(Visitor, IdentifiedVisitor)
@@ -156,7 +184,7 @@ async def get_imported_contact(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ImportedContactDetail:
-    site = await verify_site_access(db, site_id, user)
+    site = await verify_site_access(db, site_id, user, min_role="viewer")
     row = (
         await db.execute(
             select(Visitor, IdentifiedVisitor)
@@ -194,8 +222,51 @@ async def imported_contacts_count(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    await verify_site_access(db, site_id, user)
+    await verify_site_access(db, site_id, user, min_role="viewer")
     return {
         "count": await count_imported_contacts(db, site_id),
         "limit": MAX_IMPORTED_CONTACTS_PER_SITE,
     }
+
+
+@router.get("/{site_id}/contacts-outbound", response_model=OutboundStatus)
+async def outbound_status(
+    site_id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> OutboundStatus:
+    """How many uploaded contacts can get a first email, and what is still missing."""
+    _require_cold_outbound()
+    site = await verify_site_access(db, site_id, user, min_role="viewer")
+    return OutboundStatus(
+        eligible=len(await eligible_contact_ids(db, site_id)),
+        gmail_connected=await resolve_sender_for_site(db, site_id) is not None,
+        postal_address=site.postal_address,
+    )
+
+
+@router.post("/{site_id}/contacts-outbound", response_model=OutboundCreated)
+async def create_outbound_audience(
+    site_id: str,
+    body: OutboundCreate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> OutboundCreated:
+    """Group eligible uploaded contacts into an audience. Sends nothing."""
+    _require_cold_outbound()
+    site = await verify_site_access(db, site_id, user)
+    segment = await create_cold_segment(
+        db,
+        site,
+        source=body.source.strip(),
+        postal_address=body.postal_address.strip(),
+    )
+    if segment is None:
+        raise HTTPException(status_code=409, detail="No contacts left to email.")
+    logger.info(
+        "cold_audience_created",
+        site_id=site_id,
+        user_id=str(user.id),
+        recipients=segment.visitor_count,
+    )
+    return OutboundCreated(segment_id=str(segment.id), recipients=segment.visitor_count)

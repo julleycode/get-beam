@@ -1,9 +1,12 @@
 import type { CanaryResponse } from "@/lib/canary-format";
 import type {
+  ExclusionImportResult,
+  ExclusionReason,
+  SiteExclusion,
   KnownUploadResult,
   ImportContactsResult,
   ImportedContactList,
-  HotImportedContactsSummary,
+  RecentlyActiveContactsSummary,
   RequestLogEntry,
   RequestLogListResponse,
   RequestLogStats,
@@ -18,6 +21,10 @@ import type {
   Site,
   SiteUpdate,
   ConsentMode,
+  TeamOverview,
+  TeamMemberEntry,
+  TeamInvitePreview,
+  TeamAcceptResponse,
   AgentProfile,
   AgentProfileUpdate,
   FeatureRequest,
@@ -53,12 +60,24 @@ import type {
   SiteKpis,
   SiteTimeseries,
   SiteStats,
+  CtaClickCounts,
+  AccountListResponse,
+  AccountDetail,
+  AccountSort,
+  TopAdsResponse,
+  ContentOpportunity,
+  ContentOpportunityStatus,
   CostSummary,
   ApiKeyInfo,
   CrmConnection,
   CrmPushResult,
   AdConnection,
   AdPushResult,
+  SlackConnection,
+  ClosedWonSeedSummary,
+  ClosedWonCsvResult,
+  ClosedWonLookalikeRequest,
+  ClosedWonLookalikeResult,
   Platform,
   DraftStatus,
   SocialAccount,
@@ -78,9 +97,15 @@ import type {
   BillingInterval,
   LimitKind,
   WaitlistListResponse,
+  ApplicationRequest,
   BillingStatus,
   CancelSubscriptionResponse,
   ReferralInfo,
+  SiteAnalysis,
+  SiteProfile,
+  GtmPlan,
+  GtmPlanResponse,
+  OutboundStatus,
 } from "./api-types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -202,9 +227,12 @@ class ApiClient {
         const err = new Error(
           body.detail.message || `Request failed: ${res.status}`,
         );
-        throw Object.assign(err, { detail: body.detail });
+        throw Object.assign(err, { detail: body.detail, status: res.status });
       }
-      throw new Error(body.detail || `Request failed: ${res.status}`);
+      throw Object.assign(
+        new Error(body.detail || `Request failed: ${res.status}`),
+        { status: res.status },
+      );
     }
 
     if (res.status === 204) return undefined as T;
@@ -297,6 +325,8 @@ class ApiClient {
       email: string;
       full_name: string | null;
       is_admin?: boolean;
+      strategy_enabled?: boolean;
+      team_enabled?: boolean;
     }>("/api/v1/auth/me");
   }
 
@@ -358,6 +388,64 @@ class ApiClient {
 
   async getSite(siteId: string) {
     return this.request<Site>(`/api/v1/sites/${siteId}`);
+  }
+
+  // ── Team seats ───────────────────────────────────────────
+  // Sharing is account-level: one invite shares every site the owner has, now
+  // and in future. `members` = people I invited; `memberships` = workspaces I
+  // was invited into.
+
+  async getTeam() {
+    return this.request<TeamOverview>("/api/v1/team");
+  }
+
+  /**
+   * Invite by email. Throws with a structured `detail` on 402
+   * (`team_seats_unavailable` = plan has no seats, `team_seat_limit_reached` =
+   * all seats taken) — same shape as `site_limit_reached`, so callers branch on
+   * `detail.code` and open the upgrade modal.
+   */
+  async inviteTeamMember(email: string, role: "member" | "viewer") {
+    return this.request<TeamMemberEntry & { email_sent: boolean }>(
+      "/api/v1/team/invites",
+      { method: "POST", body: JSON.stringify({ email, role }) }
+    );
+  }
+
+  async updateTeamMemberRole(memberId: string, role: "member" | "viewer") {
+    return this.request<TeamMemberEntry>(`/api/v1/team/members/${memberId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    });
+  }
+
+  // Revoke a pending invite or remove an active member. Access is lost at once.
+  async revokeTeamMember(memberId: string) {
+    return this.request<void>(`/api/v1/team/members/${memberId}`, {
+      method: "DELETE",
+    });
+  }
+
+  // Leave someone else's workspace (the member's own side of a membership).
+  async leaveTeam(membershipId: string) {
+    return this.request<void>(`/api/v1/team/memberships/${membershipId}`, {
+      method: "DELETE",
+    });
+  }
+
+  // Public (pre-auth) — powers the /team-invite landing page. A dead or expired
+  // token returns `{ valid: false }` rather than an error.
+  async previewTeamInvite(token: string) {
+    return this.request<TeamInvitePreview>(
+      `/api/v1/team/invites/${encodeURIComponent(token)}/preview`
+    );
+  }
+
+  async acceptTeamInvite(token: string) {
+    return this.request<TeamAcceptResponse>("/api/v1/team/accept", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
   }
 
   // Permanently delete a site and ALL of its data. Destructive + irreversible.
@@ -693,6 +781,52 @@ class ApiClient {
     );
   }
 
+  // Strategy
+  async getSiteAnalysis(siteId: string) {
+    return this.request<SiteAnalysis>(`/api/v1/sites/${siteId}/analysis`);
+  }
+
+  async runSiteAnalysis(siteId: string) {
+    return this.request<SiteAnalysis>(`/api/v1/sites/${siteId}/analysis`, { method: "POST" });
+  }
+
+  async confirmSiteProfile(siteId: string, profile: SiteProfile) {
+    return this.request<SiteAnalysis>(`/api/v1/sites/${siteId}/analysis`, {
+      method: "PUT",
+      body: JSON.stringify({ profile }),
+    });
+  }
+
+  async getGtmPlan(siteId: string) {
+    return this.request<GtmPlanResponse>(`/api/v1/gtm/${siteId}`);
+  }
+
+  async generateGtmPlan(siteId: string) {
+    return this.request<GtmPlanResponse>(`/api/v1/gtm/${siteId}/generate`, { method: "POST" });
+  }
+
+  async saveGtmPlan(siteId: string, plan: GtmPlan) {
+    return this.request<GtmPlanResponse>(`/api/v1/gtm/${siteId}`, {
+      method: "PUT",
+      body: JSON.stringify(plan),
+    });
+  }
+
+  // Cold outbound to uploaded contacts
+  async getOutboundStatus(siteId: string) {
+    return this.request<OutboundStatus>(`/api/v1/sites/${siteId}/contacts-outbound`);
+  }
+
+  async createOutboundAudience(
+    siteId: string,
+    body: { source: string; postal_address: string; confirm_permission: true },
+  ) {
+    return this.request<{ segment_id: string; recipients: number }>(
+      `/api/v1/sites/${siteId}/contacts-outbound`,
+      { method: "POST", body: JSON.stringify(body) },
+    );
+  }
+
   // Segments
   async listSegments(siteId: string) {
     return this.request<SegmentListResponse>(`/api/v1/segments/${siteId}`);
@@ -743,6 +877,18 @@ class ApiClient {
     });
   }
 
+  /** Edit a draft campaign's email. Beam keeps the AI original to learn from. */
+  async updateCampaignEmail(
+    siteId: string,
+    campaignId: string,
+    data: { subject: string; body: string; note: string | null }
+  ) {
+    return this.request<Campaign>(
+      `/api/v1/campaigns/${siteId}/${campaignId}/email`,
+      { method: "PATCH", body: JSON.stringify(data) }
+    );
+  }
+
   async updateCampaignStatus(siteId: string, campaignId: string, status: string) {
     return this.request<Campaign>(
       `/api/v1/campaigns/${siteId}/${campaignId}/status`,
@@ -791,6 +937,57 @@ class ApiClient {
     return this.request<CampaignStats>(
       `/api/v1/campaigns/${siteId}/${campaignId}/stats`
     );
+  }
+
+  /** Per-CTA-type click counts (click-level, not conversions). */
+  async getCtaClickCounts(siteId: string) {
+    return this.request<CtaClickCounts>(`/api/v1/campaigns/${siteId}/cta-clicks`);
+  }
+
+  // ── Account rollup (flag-gated; 404 when off) ──
+  async listAccounts(
+    siteId: string,
+    opts: { days?: number; sort?: AccountSort; page?: number; pageSize?: number } = {}
+  ) {
+    const q = new URLSearchParams({
+      days: String(opts.days ?? 30),
+      sort: opts.sort ?? "last_seen",
+      page: String(opts.page ?? 1),
+      page_size: String(opts.pageSize ?? 25),
+    });
+    return this.request<AccountListResponse>(`/api/v1/accounts/${siteId}?${q}`);
+  }
+
+  async getAccount(siteId: string, domain: string, days = 30) {
+    return this.request<AccountDetail>(
+      `/api/v1/accounts/${siteId}/${encodeURIComponent(domain)}?days=${days}`
+    );
+  }
+
+  // ── Ad insights → content opportunities (suggestions only) ──
+  async getTopAds(siteId: string) {
+    return this.request<TopAdsResponse>(`/api/v1/ad-insights/${siteId}/top-ads`);
+  }
+
+  async listContentOpportunities(siteId: string) {
+    return this.request<ContentOpportunity[]>(`/api/v1/ad-insights/${siteId}/opportunities`);
+  }
+
+  async setContentOpportunityStatus(
+    siteId: string,
+    opportunityId: string,
+    status: ContentOpportunityStatus
+  ) {
+    return this.request<ContentOpportunity>(
+      `/api/v1/ad-insights/${siteId}/opportunities/${opportunityId}`,
+      { method: "PATCH", body: JSON.stringify({ status }) }
+    );
+  }
+
+  async refreshAdInsights(siteId: string) {
+    return this.request<{ scheduled: boolean }>(`/api/v1/ad-insights/${siteId}/refresh`, {
+      method: "POST",
+    });
   }
 
   // ── Conversion outcomes ──
@@ -1083,11 +1280,55 @@ class ApiClient {
     );
   }
 
+  // Closed-won lookalikes (404 when the feature flag is off)
+  async getClosedWonSeed(siteId: string) {
+    return this.request<ClosedWonSeedSummary>(`/api/v1/ads/${siteId}/closed-won/seed`);
+  }
+
+  async uploadClosedWonCsv(siteId: string, csv: string) {
+    return this.request<ClosedWonCsvResult>(`/api/v1/ads/${siteId}/closed-won/csv`, {
+      method: "POST",
+      body: JSON.stringify({ csv }),
+    });
+  }
+
+  async createClosedWonLookalike(siteId: string, body: ClosedWonLookalikeRequest) {
+    return this.request<ClosedWonLookalikeResult>(`/api/v1/ads/${siteId}/closed-won/lookalike`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
   async disconnectAdProvider(siteId: string, provider: string) {
     return this.request<{ status: string }>(
       `/api/v1/ads/${siteId}/connections/${provider}`,
       { method: "DELETE" }
     );
+  }
+
+  // Slack approvals — every route 404s while the backend flag is off; callers
+  // use isNotFoundError() to hide the panel instead of showing an error.
+  async getSlackConnection(siteId: string) {
+    return this.request<SlackConnection>(`/api/v1/slack/${siteId}/connection`);
+  }
+
+  async connectSlack(siteId: string) {
+    return this.request<{ authorize_url: string }>(
+      `/api/v1/slack/${siteId}/connect`,
+      { method: "POST" }
+    );
+  }
+
+  async testSlackConnection(siteId: string) {
+    return this.request<{ ok: boolean }>(`/api/v1/slack/${siteId}/test`, {
+      method: "POST",
+    });
+  }
+
+  async disconnectSlack(siteId: string) {
+    return this.request<{ ok: true }>(`/api/v1/slack/${siteId}/connection`, {
+      method: "DELETE",
+    });
   }
 
   // BYOK API Keys
@@ -1421,6 +1662,14 @@ class ApiClient {
     });
   }
 
+  // Public: the /apply form
+  async submitApplication(body: ApplicationRequest) {
+    return this.request<{ status: "ok" | "invalid" | "error" }>("/api/v1/demo/waitlist", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
   // ── Waitlist Admin ─────────────────────────────────────
   async getWaitlist() {
     return this.request<WaitlistListResponse>("/api/v1/waitlist/");
@@ -1736,6 +1985,56 @@ class ApiClient {
     );
   }
 
+  // ── Company exclusion list (customers / competitors) ───────────────────
+  async listExclusions(siteId: string) {
+    return this.request<SiteExclusion[]>(`/api/v1/sites/${siteId}/exclusions`);
+  }
+
+  async createExclusion(
+    siteId: string,
+    body: { domain: string; reason: ExclusionReason; company_name?: string; note?: string },
+  ) {
+    return this.request<SiteExclusion>(`/api/v1/sites/${siteId}/exclusions`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async deleteExclusion(siteId: string, id: string) {
+    return this.request<void>(`/api/v1/sites/${siteId}/exclusions/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  async importExclusions(siteId: string, file: File): Promise<ExclusionImportResult> {
+    // Multipart — bypass the JSON request helper (browser sets the boundary).
+    const form = new FormData();
+    form.append("file", file);
+    const send = (token: string | null) =>
+      fetch(`${API_BASE}/api/v1/sites/${siteId}/exclusions/import`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      });
+    let res = await send(this.getToken());
+    if (res.status === 401 && this.clerkTokenGetter) {
+      try {
+        const fresh = await this.clerkTokenGetter();
+        if (fresh) {
+          this.setClerkToken(fresh);
+          res = await send(fresh);
+        }
+      } catch {
+        // fall through to the error handling below
+      }
+    }
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.detail || `Import failed: ${res.status}`);
+    }
+    return res.json() as Promise<ExclusionImportResult>;
+  }
+
   // ── Imported contacts (Phase 4) ────────────────────────────────────────
   // NOT the same as known contacts above. Known contacts are a hash-only
   // EXCLUSION list (no visitor created, no plaintext email kept). These are
@@ -1784,8 +2083,8 @@ class ApiClient {
   }
 
   // Phase 6 — imported contacts with real activity in the last `days` days.
-  async getHotImportedContacts(siteId: string, days = 7) {
-    return this.request<HotImportedContactsSummary>(
+  async getRecentlyActiveContacts(siteId: string, days = 7) {
+    return this.request<RecentlyActiveContactsSummary>(
       `/api/v1/sites/${siteId}/contacts/hot?days=${days}`
     );
   }
@@ -1834,14 +2133,22 @@ class ApiClient {
 
 export const api = new ApiClient();
 
+/** True when an error thrown by `api.*` came from an HTTP 404 response. */
+export function isNotFoundError(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    (err as Error & { status?: unknown }).status === 404
+  );
+}
+
 export type {
   KnownUploadResult,
   ImportContactsResult,
   ImportContactsRejectedRow,
   ImportedContact,
   ImportedContactList,
-  HotImportedContact,
-  HotImportedContactsSummary,
+  RecentlyActiveContact,
+  RecentlyActiveContactsSummary,
   RequestLogEntry,
   RequestLogListResponse,
   RequestLogStats,
@@ -1859,6 +2166,12 @@ export type {
   Site,
   SiteUpdate,
   ConsentMode,
+  TeamRole,
+  TeamMemberEntry,
+  TeamMembership,
+  TeamOverview,
+  TeamInvitePreview,
+  TeamAcceptResponse,
   AgentProfile,
   AgentProfileUpdate,
   AgentOffer,
@@ -1916,6 +2229,12 @@ export type {
   AdProvider,
   AdConnection,
   AdPushResult,
+  SlackConnection,
+  SlackConnectionStatus,
+  ClosedWonSeedSummary,
+  ClosedWonCsvResult,
+  ClosedWonLookalikeRequest,
+  ClosedWonLookalikeResult,
   Platform,
   DraftStatus,
   SocialAccount,
@@ -1936,6 +2255,13 @@ export type {
   LimitKind,
   WaitlistSignup,
   WaitlistListResponse,
+  ApplicationRequest,
   BillingStatus,
   CancelSubscriptionResponse,
+  SiteAnalysis,
+  SiteProfile,
+  GtmPlan,
+  GtmPlay,
+  GtmPlanResponse,
+  OutboundStatus,
 } from "./api-types";

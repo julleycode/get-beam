@@ -187,6 +187,16 @@ async def _campaign_benchmark_job() -> None:
         logger.exception("campaign_benchmark_crashed")
 
 
+async def _engage_benchmark_job() -> None:
+    """Weekly job: pool consenting sites' reply-strategy counts (engage Phase 2)."""
+    try:
+        from apps.api.services.engage_benchmark import aggregate_engage_benchmarks
+
+        await aggregate_engage_benchmarks()
+    except Exception:
+        logger.exception("engage_benchmark_crashed")
+
+
 async def _daily_digest_job() -> None:
     """Daily job: email owners of pixel-active sites their 24h working report.
 
@@ -377,6 +387,63 @@ async def _coop_expiry_sweep_job() -> None:
         logger.exception("coop_expiry_sweep_crashed")
 
 
+async def _ad_conversions_sweep_job() -> None:
+    """Periodic job: server-side ad conversions (conversion-apis).
+
+    Gated at registration AND here at runtime (N6): a runtime flip to OFF in a
+    process that booted flag-ON must stop sending immediately.
+    """
+    from apps.api.config import settings
+
+    if not settings.ad_conversions_enabled:
+        return
+    try:
+        from apps.api.services.ad_conversions import run_conversion_sweep_once
+
+        async with async_session() as db:
+            await run_conversion_sweep_once(db)
+    except Exception:
+        logger.exception("ad_conversions_sweep_crashed")
+
+
+async def _ad_insights_job() -> None:
+    """Daily job: ad-insights ingest -> rank -> content suggestions.
+
+    Gated at registration AND here at runtime (coop-expiry pattern): a runtime
+    flip to OFF in a process that booted flag-ON must stop immediately.
+    run_ad_insights_once owns the advisory lock.
+    """
+    from apps.api.config import settings
+
+    if not settings.ad_insights_enabled:
+        return
+    try:
+        from apps.api.services.ad_insights_ingest import run_ad_insights_once
+
+        async with async_session() as db:
+            await run_ad_insights_once(db)
+    except Exception:
+        logger.exception("ad_insights_crashed")
+
+
+async def _poll_closed_won_job() -> None:
+    """Periodic job: CRM closed-won read-back (closed-won-lookalikes).
+
+    Gated at registration AND here at runtime (coop-expiry pattern).
+    """
+    from apps.api.config import settings
+
+    if not settings.closed_won_lookalikes_enabled:
+        return
+    try:
+        from apps.api.services.closed_won_seed import poll_closed_won_once
+
+        async with async_session() as db:
+            await poll_closed_won_once(db)
+    except Exception:
+        logger.exception("poll_closed_won_crashed")
+
+
 async def _ws2_classifier_sweep_job() -> None:
     """Periodic job: agent-OPERATED session detection (WS2 session classifier).
 
@@ -446,6 +513,16 @@ async def _promotion_sweep_job() -> None:
         await run_promotion_sweep()
     except Exception:
         logger.exception("promotion_sweep_crashed")
+
+
+async def _reidentify_sweep_job() -> None:
+    """Periodic job: next automatic lookup for unresolved visitors that are due."""
+    try:
+        from apps.api.services.reidentify_sweep_runner import run_reidentify_sweep
+
+        await run_reidentify_sweep()
+    except Exception:
+        logger.exception("reidentify_sweep_crashed")
 
 
 async def _graph_erasure_sweep_job() -> None:
@@ -984,6 +1061,17 @@ def start_scheduler() -> None:
             jitter=15,
             misfire_grace_time=60,
         )
+    if settings.auto_reidentify_enabled:
+        scheduler.add_job(
+            _reidentify_sweep_job,
+            "interval",
+            minutes=settings.auto_reidentify_interval_minutes,
+            id="reidentify_sweep",
+            replace_existing=True,
+            next_run_time=datetime.now(timezone.utc) + timedelta(seconds=75),
+            jitter=120,
+            misfire_grace_time=600,
+        )
     if settings.graph_erasure_sweep_enabled:
         scheduler.add_job(
             _graph_erasure_sweep_job,
@@ -1097,6 +1185,16 @@ def start_scheduler() -> None:
             replace_existing=True,
             misfire_grace_time=3600,
         )
+    if settings.engage_benchmark_enabled:
+        from apscheduler.triggers.cron import CronTrigger
+
+        scheduler.add_job(
+            _engage_benchmark_job,
+            CronTrigger(day_of_week="sun", hour=4, timezone="UTC"),
+            id="engage_benchmark_aggregate",
+            replace_existing=True,
+            misfire_grace_time=3600,
+        )
     if settings.daily_digest_enabled:
         from apscheduler.triggers.cron import CronTrigger
 
@@ -1122,6 +1220,40 @@ def start_scheduler() -> None:
             # Cron, so no jitter (E20 excludes cron jobs); the advisory lock in
             # run_reengagement_sweep is what keeps replicas from double-sending.
             # Thresholds are day-granular, so a generous grace window is safe.
+            misfire_grace_time=3600,
+        )
+    # conversion-apis: flag-OFF process registers NO job (runtime re-check in wrapper).
+    if settings.ad_conversions_enabled:
+        scheduler.add_job(
+            _ad_conversions_sweep_job,
+            "interval",
+            seconds=settings.ad_conversions_sweep_interval_s,
+            id="ad_conversions_sweep",
+            replace_existing=True,
+            jitter=30,
+            misfire_grace_time=300,
+        )
+    if settings.closed_won_lookalikes_enabled:
+        scheduler.add_job(
+            _poll_closed_won_job,
+            "interval",
+            hours=settings.closed_won_poll_interval_hours,
+            id="poll_closed_won",
+            replace_existing=True,
+            jitter=120,
+            misfire_grace_time=1800,
+        )
+    # ad-insights-seo-aeo: flag-OFF process registers NO job (runtime re-check in wrapper).
+    if settings.ad_insights_enabled:
+        from apscheduler.triggers.cron import CronTrigger
+
+        scheduler.add_job(
+            _ad_insights_job,
+            CronTrigger(hour=4, minute=30, timezone="UTC"),
+            id="ad_insights_daily",
+            replace_existing=True,
+            # Cron, so no jitter (E20 excludes cron jobs); the advisory lock in
+            # run_ad_insights_once keeps replicas from double-running.
             misfire_grace_time=3600,
         )
     scheduler.start()

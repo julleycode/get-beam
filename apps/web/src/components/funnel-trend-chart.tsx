@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import type { TimeseriesPoint } from "@/lib/api";
+import { METRIC_LABELS } from "@/lib/definitions";
 
 // "YYYY-MM-DD" → "M/D" for compact axis ticks.
 const fmtDay = (d: string) => {
@@ -19,9 +20,9 @@ const fmtDay = (d: string) => {
 };
 
 const SERIES = [
-  { key: "visitors", name: "Visitors", color: "hsl(var(--muted-foreground))" },
-  { key: "identified", name: "Identified", color: "hsl(var(--info))" },
-  { key: "high_intent", name: "High-intent", color: "hsl(var(--primary))" },
+  { key: "visitors", name: METRIC_LABELS["kpi.visitors"], color: "hsl(var(--muted-foreground))" },
+  { key: "identified", name: METRIC_LABELS["kpi.identified"], color: "hsl(var(--info))" },
+  { key: "high_intent", name: METRIC_LABELS["kpi.high_intent"], color: "hsl(var(--primary))" },
 ] as const;
 
 /** Per-day funnel trend (visitors / identified / high-intent) as a line chart.

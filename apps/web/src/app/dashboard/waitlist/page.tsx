@@ -1,10 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { StatGridSkeleton, TableSkeleton } from "@/components/skeletons";
 import { Button } from "@/components/ui/button";
+import type { WaitlistSignup } from "@/lib/api-types";
+import {
+  COMPANY_SIZE_OPTIONS,
+  ROLE_OPTIONS,
+  VISITOR_OPTIONS,
+  optionLabel,
+  safeHref,
+} from "@/lib/apply-options";
 
 function timeAgo(dateStr: string | null): string {
   if (!dateStr) return "";
@@ -34,6 +42,28 @@ function StatusBadge({ status }: { status: string }) {
     >
       {status}
     </span>
+  );
+}
+
+function Application({ signup }: { signup: WaitlistSignup }) {
+  const facts: [string, string | null][] = [
+    ["Business", signup.business_description],
+    ["Use case", signup.use_case],
+    ["Monthly visitors", optionLabel(VISITOR_OPTIONS, signup.monthly_visitors)],
+    ["Role", optionLabel(ROLE_OPTIONS, signup.role)],
+    ["Company size", optionLabel(COMPANY_SIZE_OPTIONS, signup.company_size)],
+    ["Plan interest", signup.plan_interest],
+    ["X handle", signup.x_handle ? `@${signup.x_handle}` : null],
+  ];
+  return (
+    <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[9rem_1fr]">
+      {facts.map(([label, value]) => (
+        <Fragment key={label}>
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="break-words">{value || "\u2014"}</dd>
+        </Fragment>
+      ))}
+    </dl>
   );
 }
 
@@ -127,12 +157,15 @@ export default function WaitlistPage() {
             </thead>
             <tbody>
               {signups.map((s) => (
-                <tr key={s.id} className="border-b last:border-0 hover:bg-muted/20">
+                <Fragment key={s.id}>
+                <tr className="border-b last:border-0 hover:bg-muted/20">
                   <td className="px-4 py-3 font-medium">{s.email}</td>
                   <td className="px-4 py-3 text-muted-foreground">
-                    {s.site_url ? (
+                    {s.site_url && !safeHref(s.site_url) ? (
+                      <span className="truncate block max-w-[200px]">{s.site_url}</span>
+                    ) : s.site_url ? (
                       <a
-                        href={s.site_url}
+                        href={safeHref(s.site_url) ?? undefined}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-[hsl(345,100%,60%)] hover:underline truncate block max-w-[200px]"
@@ -206,6 +239,14 @@ export default function WaitlistPage() {
                     </div>
                   </td>
                 </tr>
+                {s.applied_at || s.x_handle ? (
+                  <tr className="border-b last:border-0">
+                    <td colSpan={5} className="px-4 pb-4 pt-1">
+                      <Application signup={s} />
+                    </td>
+                  </tr>
+                ) : null}
+                </Fragment>
               ))}
             </tbody>
           </table>

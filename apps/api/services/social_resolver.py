@@ -188,7 +188,7 @@ def _slug(url: str | None) -> str | None:
 
 
 def _pdl_accounts(profile) -> list[OsintAccount]:
-    """Email-keyed handles PDL/Proxycurl already wrote to the profile → confirmed."""
+    """Email-keyed handles PDL/Apollo already wrote to the profile → confirmed."""
     out: list[OsintAccount] = []
     li = getattr(profile, "linkedin_url", None)
     if li:
@@ -217,7 +217,7 @@ async def resolve_social(db, *, visitor, identified, profile, run_gemini: bool =
     stages: list[str] = []
     engines = _enabled_engines()
 
-    # ── Stage A0: cascade enrichment (PDL → Proxycurl → Twitter) ──
+    # ── Stage A0: cascade enrichment (PDL → Apollo → Twitter) ──
     # Populates job/company + LinkedIn/Twitter on the profile (the "Enrichment"
     # card) AND gives the handles below higher-signal username candidates.
     try:

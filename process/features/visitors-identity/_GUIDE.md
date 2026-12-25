@@ -9,7 +9,7 @@ The core visitor pipeline: raw pixel events → visitor aggregation + intent sco
 ## Key Source Files
 
 - `apps/api/services/identity_resolver.py` — waterfall orchestration (RB2B → Leadpipe → Capturify → PDL → ipinfo/Hunter/Apollo), budget + 30-day-no-retry gates; `_graph_node_by_email` now returns full profile fields (owned-data-layer, 23-07-26)
-- `apps/api/services/enricher.py` — tiered enrichment (PDL/Proxycurl/Twitter) + Gemini grounded deep research
+- `apps/api/services/enricher.py` — tiered enrichment (PDL/Apollo/Twitter) + Gemini grounded deep research
 - `apps/api/services/osint_scanner.py`, `apps/api/services/social_resolver.py` — OSINT engines (holehe/maigret/user-scanner), handle resolution
 - `apps/api/services/company_resolver.py`, `apps/api/services/geoip*.py` — company-from-IP, ASN/datacenter filtering; write-through to `company_graph` + read-time staleness re-validation (owned-data-layer, 23-07-26, `company_graph_enabled` — default OFF)
 - `apps/api/services/identity_signals.py` — SendGrid open/click corroborating signals: `record_signal()` (4 write gates), `decay_confidence()`, `corroborate_identity()` (join-only, zero `IdentifiedVisitor` write access) (owned-data-layer, 23-07-26, `identity_signals_enabled` — default OFF)

@@ -1,4 +1,4 @@
-"""BYOK API key management — users store their own Proxycurl/Twitter keys."""
+"""BYOK API key management — users store their own provider keys."""
 
 import httpx
 import structlog
@@ -127,14 +127,7 @@ async def _test_key(provider: str, api_key: str) -> bool:
     """Make a lightweight test call to verify the API key works."""
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
-            if provider == "proxycurl":
-                resp = await client.get(
-                    "https://nubela.co/proxycurl/api/credit-balance",
-                    headers={"Authorization": f"Bearer {api_key}"},
-                )
-                return resp.status_code == 200
-
-            elif provider == "twitter":
+            if provider == "twitter":
                 resp = await client.get(
                     "https://api.twitter.com/2/users/me",
                     headers={"Authorization": f"Bearer {api_key}"},

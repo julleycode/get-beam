@@ -38,23 +38,6 @@ class TestRecordMatchesVisitor:
 
 
 class TestApplyDoesNotClobber:
-    def test_proxycurl_null_preserves_existing(self):
-        profile = SimpleNamespace(
-            linkedin_headline="Existing Headline",
-            linkedin_summary="Existing Summary",
-            linkedin_follower_count=500,
-        )
-        enricher._apply_proxycurl(profile, {"linkedin_headline": None})  # partial response
-        assert profile.linkedin_headline == "Existing Headline"
-        assert profile.linkedin_summary == "Existing Summary"
-        assert profile.linkedin_follower_count == 500
-
-    def test_proxycurl_value_overwrites(self):
-        profile = SimpleNamespace(linkedin_headline=None, linkedin_summary=None, linkedin_follower_count=None)
-        enricher._apply_proxycurl(profile, {"linkedin_headline": "New", "linkedin_follower_count": 10})
-        assert profile.linkedin_headline == "New"
-        assert profile.linkedin_follower_count == 10
-
     def test_twitter_empty_topics_preserve_prior(self):
         profile = SimpleNamespace(twitter_bio="bio", twitter_follower_count=99, twitter_recent_topics=["ai", "saas"])
         enricher._apply_twitter(profile, {"twitter_bio": None, "twitter_recent_topics": []})

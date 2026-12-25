@@ -5,6 +5,7 @@ from sqlalchemy import Boolean, String, Text, DateTime, Float, Integer, Index, a
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from apps.api.definitions.intent_bands import RESOLUTION_FLOOR
 from apps.api.models.database import Base
 
 
@@ -44,6 +45,10 @@ class Visitor(Base):
     utm_source: Mapped[str | None] = mapped_column(String(200))
     utm_medium: Mapped[str | None] = mapped_column(String(200))
     country_code: Mapped[str | None] = mapped_column(String(5))
+    # conversion-apis: first-ad-click ids parsed server-side from events.url
+    # ({fbclid, fbc_ts, gclid, wbraid, gbraid, li_fat_id}, only keys present).
+    # Write-once; NULL (never {}) when no click id was ever seen.
+    click_ids: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     device_type: Mapped[str | None] = mapped_column(String(20))
     ip_address: Mapped[str | None] = mapped_column(String(45))
     company_domain: Mapped[str | None] = mapped_column(String(253))
@@ -190,6 +195,23 @@ class Visitor(Base):
     resolution_defer_count: Mapped[int] = mapped_column(
         Integer, default=0, server_default="0", nullable=False
     )
+    # Automatic re-identify ledger (services/reidentify_sweep_runner.py).
+    # count: lifetime automatic attempts, first identify included; never reset.
+    auto_reidentify_count: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
+    # Naive UTC. NULL = never evaluated.
+    auto_reidentify_next_at: Mapped[datetime | None] = mapped_column(
+        DateTime, nullable=True
+    )
+    # IPs already looked up for this visitor. NULL = history not collected yet.
+    auto_reidentify_tried_ips: Mapped[list[str] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
+    # Evaluations that had nothing worth paying for.
+    auto_reidentify_skip_count: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -281,9 +303,9 @@ class ResolutionLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
-# Resolution-eligibility floor ONLY. The "hot / high-intent" DISPLAY label used by
-# kpi.py / hot_alert.py / conviction.py / timeseries.py stays at 40 — do not couple them.
-RESOLUTION_MIN_INTENT = 20
+# Resolution-eligibility floor ONLY. The "hot / high-intent" bar is a separate band
+# (HIGH_INTENT in apps/api/definitions/intent_bands.py) — do not couple them.
+RESOLUTION_MIN_INTENT = RESOLUTION_FLOOR
 
 
 def resolution_intent_filter(all_us_site_ids=(), no_floor_site_ids=()):

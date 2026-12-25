@@ -32,7 +32,14 @@ from apps.api.models.database import Base
 # email_ciphertext keyed by the same blind index this queue already carries, so
 # it must be erased in the same sweep — otherwise decryptable PII for an erased
 # person survives the erasure.
-ERASURE_TARGETS: tuple[str, ...] = ("beam_identity_graph", "identity_signals")
+# "engage_contact_memory" rows are deleted; "engage_outcomes" rows only lose their
+# contact key. A name added here also needs a branch in graph_erasure._process_claimed.
+ERASURE_TARGETS: tuple[str, ...] = (
+    "beam_identity_graph",
+    "identity_signals",
+    "engage_contact_memory",
+    "engage_outcomes",
+)
 
 ERASURE_STATUSES: tuple[str, ...] = ("pending", "processing", "done", "failed")
 
@@ -66,6 +73,11 @@ class ErasureRequest(Base):
         ARRAY(String(64)), nullable=True
     )
     fingerprint_list: Mapped[list[str] | None] = mapped_column(
+        ARRAY(String(64)), nullable=True
+    )
+    # Blind indexes of the person's social handles. Rows are kept after processing,
+    # which is what stops engage memory from being written for them again.
+    author_bidx_list: Mapped[list[str] | None] = mapped_column(
         ARRAY(String(64)), nullable=True
     )
     targets: Mapped[list[str]] = mapped_column(

@@ -16,13 +16,16 @@ import structlog
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.definitions.predicates import (
+    candidate_filter,
+    enriched_filter,
+    high_intent_filter,
+    identified_filter,
+)
 from apps.api.models.draft import Draft, DraftStatus
 from apps.api.models.visitor import Visitor
 
 logger = structlog.get_logger()
-
-# Same intent bar as the resolution sweep + hot-alert: a "qualified" lead.
-HIGH_INTENT = 40
 
 
 def derive_rates(visitors: int, identified: int, high_intent: int, acted_high: int) -> dict:
@@ -52,29 +55,24 @@ async def compute_kpis(db: AsyncSession, site_id: str, days: int = 30) -> dict:
         return (await db.execute(stmt)).scalar() or 0
 
     visitors = await count(base)
-    identified = await count(base.where(Visitor.identity_status == "identified"))
+    identified = await count(base.where(identified_filter()))
     # Identity-honesty Phase 1 (B4) — explicit decision for this site: candidates
     # are reported as their OWN funnel number, never folded into `identified` and
     # never silently dropped. `identified` keeps its existing meaning (CONFIRMED
     # identities only), so every downstream rate below stays honest.
-    candidates = await count(base.where(Visitor.identity_status == "candidate"))
-    enriched = await count(base.where(Visitor.enrichment_status == "enriched"))
+    candidates = await count(base.where(candidate_filter()))
+    enriched = await count(base.where(enriched_filter()))
     # Decision (B4): high_intent / acted_high stay CONFIRMED-only. These feed the
     # "qualified lead" rates; counting unconfirmed guesses there would reintroduce
     # exactly the overstatement this program exists to remove.
-    high_intent = await count(
-        base.where(
-            Visitor.identity_status == "identified",
-            Visitor.intent_score >= HIGH_INTENT,
-        )
-    )
+    high_intent = await count(base.where(identified_filter(), high_intent_filter()))
 
     # Acted = distinct site visitors we've drafted outreach for. `acted_high` is
     # the same but restricted to the qualified (identified + high-intent) leads.
     hi_vids = select(Visitor.visitor_id).where(
         Visitor.site_id == site_id,
-        Visitor.identity_status == "identified",
-        Visitor.intent_score >= HIGH_INTENT,
+        identified_filter(),
+        high_intent_filter(),
     )
     site_vids = select(Visitor.visitor_id).where(Visitor.site_id == site_id)
     acted = await count(
