@@ -1575,6 +1575,20 @@ class Settings(BaseSettings):
     tinyfish_site_daily_cap: int = 40            # per-site search AND per-site fetch calls/day
     tinyfish_timeout_s: float = 15.0
 
+    # ─── Enrichment with proof ───
+    # Recording where each enriched value came from has no flag. These switches
+    # cover the parts that show more provider data or spend provider credits.
+    enrichment_extended_fields_enabled: bool = False  # headline and company facts
+    company_facts_lookup_enabled: bool = False   # one extra paid lookup when facts are missing
+    provider_phone_enabled: bool = False         # stored encrypted; never exported or synced
+    email_verification_enabled: bool = False     # free checks and the campaign send gate
+    email_verify_provider_enabled: bool = False  # adds a paid Hunter check
+    reach_out_reasons_enabled: bool = False
+    # Calls per day across all sites, counted in Redis. If Redis is down, no call is made.
+    company_facts_lookup_daily_cap: int = 20
+    email_verify_daily_cap: int = 0              # 0: pick a number before spending anything
+    apollo_outage_daily_cap: int = 25            # Apollo calls made while PDL is unavailable
+
     # ─── phantommm sidecar (LinkedIn outreach automation) ───
     # Beam NEVER talks to LinkedIn directly and NEVER stores the raw LinkedIn
     # session cookie. The cookie lives encrypted inside the phantommm sidecar;

@@ -15,6 +15,10 @@ non-US and small-company addresses. Steps 1b/1c exist to keep the waterfall
 producing something in that (common) case. Consumer mailboxes deliberately get
 nothing from 1c: an employer cannot be inferred from gmail.com.
 
+A provider that is missing, rejected or unreachable never ends the waterfall.
+Only a conclusive "nobody found", with every configured provider answering, may
+mark a visitor "failed"; anything else leaves the visitor retryable.
+
 System-level API keys (PDL, Apollo, Twitter) are used automatically.
 BYOK keys (user-provided) extend coverage when system keys are absent.
 """
@@ -33,6 +37,7 @@ from apps.api.config import settings
 from apps.api.definitions.intent_bands import DEEP_SIGNAL
 from apps.api.models.api_key import UserApiKey
 from apps.api.models.enrichment import EnrichmentProfile
+from apps.api.models.site import Site
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services.gemini_client import GeminiError, gemini_generate
 from apps.api.services.identity_classification import is_unconfirmed_capture
@@ -106,7 +111,7 @@ def _domain_enrichment(email: str | None) -> dict | None:
     """
     if not email or "@" not in email:
         return None
-    domain = email.rsplit("@", 1)[1].strip().lower().lstrip("www.")
+    domain = email.rsplit("@", 1)[1].strip().lower().removeprefix("www.")
     if not domain or "." not in domain or domain in _FREE_MAIL_DOMAINS:
         return None
     # "acme-corp.co.uk" → "Acme Corp"; the registrable label only.
@@ -134,9 +139,42 @@ ENRICH_CACHE_TTL_SECONDS = 7 * 86400
 _CACHE_MISS_MARKER = "__no_match__"
 
 
-class _PDLNonTransientError(Exception):
-    """PDL returned a non-transient, non-404 error (e.g. 401 bad key, 400).
-    NOT a definitive no-match — the caller must leave the visitor retryable."""
+class ProviderUnavailable(Exception):
+    """A configured provider gave no usable answer (bad key, no credits, an
+    unreadable response, or the outage budget is spent). This is not "nobody
+    found", so the visitor must stay retryable. Never put the address in the
+    message."""
+
+
+class _PDLNonTransientError(ProviderUnavailable):
+    """PDL returned an error that retrying now will not fix (e.g. 400, 401, 402)."""
+
+
+_PDL, _APOLLO = "pdl", "apollo"
+
+
+def provider_cache_key(provider: str, scope: str | None, email: str) -> str:
+    """Redis key of one person record. ``scope=None`` is the old shared shape,
+    which is never read any more but still has to be cleared on erasure."""
+    digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()
+    return ":".join(part for part in ("enrich", provider, scope, digest) if part)
+
+
+async def _claim_apollo_outage_call() -> bool:
+    """Reserve one of today's Apollo calls for a PDL outage. No Redis, no call."""
+    key = f"enrich:apollo_outage:{datetime.now(timezone.utc):%Y%m%d}"
+    try:
+        redis = get_redis()
+        used = int(await redis.incr(key))
+        if used == 1:
+            await redis.expire(key, 2 * 86400)
+        return used <= settings.apollo_outage_daily_cap
+    except Exception:
+        return False
+
+
+def _fetched_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 def _apply_twitter(profile, twitter_data: dict) -> None:
@@ -180,15 +218,37 @@ def _avatar_from_social_context(social_context: dict | None) -> str | None:
 
 
 class Enricher:
-    def __init__(self, db: AsyncSession) -> None:
+    def __init__(self, db: AsyncSession, *, cache_scope: str | None = None) -> None:
+        """``cache_scope`` replaces the owner lookup where there is no site, e.g.
+        the public demo."""
         self.db = db
+        self._fixed_scope = cache_scope
+        self._site_scopes: dict[str, str] = {}
+
+    async def cache_scope(self, visitor: Visitor | None) -> str | None:
+        """Who may read a cached provider record: the site's owner and nobody else.
+
+        Provider terms do not allow serving one customer's cached record to another.
+        None means nobody is known, and the record is then not cached at all.
+        """
+        if self._fixed_scope or visitor is None:
+            return self._fixed_scope
+        site_id = visitor.site_id
+        if site_id not in self._site_scopes:
+            owner = (
+                await self.db.execute(select(Site.user_id).where(Site.site_id == site_id))
+            ).scalar_one_or_none()
+            self._site_scopes[site_id] = str(owner) if owner else f"site:{site_id}"
+        return self._site_scopes[site_id]
 
     # ──────────────────── Redis result cache (7-day TTL) ────────────────
 
     @staticmethod
-    async def _cache_get(key: str) -> tuple[bool, dict | None]:
+    async def _cache_get(key: str | None) -> tuple[bool, dict | None]:
         """(hit, data) — data is None on a negative-cache hit.
         Redis failures degrade to a miss; caching is best-effort."""
+        if key is None:
+            return (False, None)
         try:
             raw = await get_redis().get(key)
         except Exception:
@@ -203,7 +263,9 @@ class Enricher:
             return (False, None)
 
     @staticmethod
-    async def _cache_set(key: str, data: dict | None) -> None:
+    async def _cache_set(key: str | None, data: dict | None) -> None:
+        if key is None:
+            return
         try:
             raw = _CACHE_MISS_MARKER if data is None else jsonlib.dumps(data, default=str)
             await get_redis().set(key, raw, ex=ENRICH_CACHE_TTL_SECONDS)
@@ -247,41 +309,15 @@ class Enricher:
                 await self.db.commit()
                 return None
 
-        # Missing PDL key: leave the visitor's enrichment status untouched so
-        # the visitor stays retryable once the key is configured. Calling the
-        # API with an empty key 401s and used to mark everyone permanently
-        # "failed" on key-less deploys.
-        if not settings.people_data_labs_api_key:
-            logger.warning(
-                "enrichment_unavailable_no_pdl_key",
-                visitor_id=visitor.visitor_id[:8],
-            )
-            return None
+        # ── Steps 1 and 1b: PDL, then Apollo ──
+        person_data, unavailable, missed = await self._find_person(visitor, identified.email)
 
-        # ── Step 1: PDL Enrich (email → professional data) ──
-        # A transient PDL failure (timeout/5xx after retries) raises out of
-        # here and the caller leaves the status retryable; only a definitive
-        # no-match marks "failed".
-        try:
-            person_data = await self._enrich_pdl(identified.email, visitor=visitor)
-        except _PDLNonTransientError:
-            # Bad/expired PDL key (or 400): leave the visitor retryable instead
-            # of marking it permanently "failed" on a key problem.
-            logger.warning("enrichment_pdl_non_transient_retryable", visitor_id=visitor.visitor_id[:8])
-            return None
-
-        # ── Step 1b: PDL missed → Apollo person-match ──
-        # PDL is a US-centric B2B dataset, so it 404s on most non-US and
-        # small-company addresses. Before this fallback existed a PDL miss meant
-        # zero enrichment: step 3 below consumes PDL's own output, so it
-        # cannot run without it.
-        if not person_data:
-            person_data = await self._enrich_apollo(identified.email, visitor=visitor)
-
-        # ── Step 1c: both people-providers missed → free company-from-domain ──
+        # ── Step 1c: nobody found → free company-from-domain ──
+        domain_only = False
         if not person_data:
             person_data = _domain_enrichment(identified.email)
-            if person_data:
+            domain_only = person_data is not None
+            if domain_only:
                 logger.info(
                     "enrichment_domain_fallback",
                     visitor_id=visitor.visitor_id[:8],
@@ -289,8 +325,11 @@ class Enricher:
                 )
 
         if not person_data:
-            visitor.enrichment_status = "failed"
-            await self.db.commit()
+            # "failed" is final, so it needs a real answer from every provider we
+            # have. With none configured, or one of them down, try again later.
+            if missed and not unavailable:
+                visitor.enrichment_status = "failed"
+                await self.db.commit()
             return None
 
         # Upsert enrichment profile with whichever provider matched
@@ -340,7 +379,11 @@ class Enricher:
         # ── Final: recalculate completeness with all cascade data ──
         completeness = self._profile_completeness(profile)
         profile.enrichment_completeness = completeness
-        visitor.enrichment_status = "enriched" if completeness >= 0.3 else "partial"
+        if domain_only and unavailable:
+            # Nobody has looked this person up yet: see jobs/backfill_enrichment.py.
+            visitor.enrichment_status = "partial"
+        else:
+            visitor.enrichment_status = "enriched" if completeness >= 0.3 else "partial"
         await self.db.commit()
 
         logger.info(
@@ -351,6 +394,49 @@ class Enricher:
             has_twitter=bool(profile.twitter_bio),
         )
         return profile
+
+    async def _find_person(
+        self, visitor: Visitor, email: str
+    ) -> tuple[dict | None, bool, bool]:
+        """Ask PDL, then Apollo. Returns (data, any provider unavailable, any miss)."""
+        unavailable = missed = False
+        pdl_configured = bool(settings.people_data_labs_api_key)
+        if pdl_configured:
+            try:
+                data = await self._enrich_pdl(email, visitor=visitor)
+                if data:
+                    return data, False, False
+                missed = True
+            except (ProviderUnavailable, httpx.HTTPError) as exc:
+                # The class only: PDL's request URL contains the address.
+                unavailable = True
+                self._log_unavailable(visitor, _PDL, exc)
+        else:
+            logger.warning(
+                "enrichment_unavailable_no_pdl_key", visitor_id=visitor.visitor_id[:8]
+            )
+
+        try:
+            data = await self._enrich_apollo(
+                email, visitor=visitor, strict=True, outage=unavailable or not pdl_configured
+            )
+            if data:
+                return data, unavailable, missed
+            # None also means "not configured", which is not an answer.
+            missed = missed or bool(settings.apollo_api_key and settings.apollo_enabled)
+        except (ProviderUnavailable, httpx.HTTPError) as exc:
+            unavailable = True
+            self._log_unavailable(visitor, _APOLLO, exc)
+        return None, unavailable, missed
+
+    @staticmethod
+    def _log_unavailable(visitor: Visitor, provider: str, exc: Exception) -> None:
+        logger.warning(
+            "enrichment_provider_unavailable",
+            visitor_id=visitor.visitor_id[:8],
+            provider=provider,
+            error_type=type(exc).__name__,
+        )
 
     # ──────────────────── Tier 2: BYOK (on-demand) ──────────────────────
 
@@ -491,15 +577,35 @@ class Enricher:
     async def _enrich_pdl(self, email: str, *, visitor: Visitor | None = None) -> dict | None:
         """Enrich a person record from PDL by email.
 
-        Cached in Redis for 7 days (positive and negative results) — the
-        enrich_tier1 caller guards the missing-key case.
+        Cached in Redis for 7 days per site owner (positive and negative results)
+        — the enrich_tier1 caller guards the missing-key case.
         Retries up to 3× on transient errors (5xx, 429, timeouts).
+        Returns None only when PDL has nobody for this address; every other
+        failure raises.
         """
-        cache_key = f"enrich:pdl:{hashlib.sha256(email.strip().lower().encode()).hexdigest()}"
+        if settings.mock_external_apis and not settings.people_data_labs_api_key:
+            return None
+        scope = await self.cache_scope(visitor)
+        cache_key = provider_cache_key(_PDL, scope, email) if scope else None
         hit, cached = await self._cache_get(cache_key)
         if hit:
             logger.debug("pdl_enrich_cache_hit", match=cached is not None)
             return cached
+
+        if settings.mock_external_apis:
+            # One company per address domain: a fixed name would look like
+            # everybody changing jobs to the same employer.
+            company = _domain_enrichment(email) or {}
+            domain = company.get("company_domain")
+            data = {
+                "job_title": "Mock Title",
+                "company_name": f"Mock Co ({domain})" if domain else None,
+                "company_domain": domain,
+                "seniority_level": "manager",
+                "_fetched_at": _fetched_now(),
+            }
+            await self._cache_set(cache_key, data)
+            return data
 
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(
@@ -508,7 +614,22 @@ class Enricher:
                 params={"email": email},
             )
             if resp.status_code == 200:
-                p = resp.json().get("data", {})
+                try:
+                    body = resp.json()
+                except ValueError:
+                    body = None
+                p = body.get("data") if isinstance(body, dict) else None
+                if p == {}:
+                    await self._cache_set(cache_key, None)
+                    await self._log_enrich(visitor, "pdl", "person_enrich", False)
+                    return None
+                if not isinstance(p, dict):
+                    logger.warning(
+                        "pdl_enrich_unmapped_response",
+                        response_keys=sorted(body)[:25] if isinstance(body, dict) else [],
+                    )
+                    await self._log_enrich(visitor, "pdl", "person_enrich", False)
+                    raise _PDLNonTransientError("PDL response not understood")
                 data = {
                     "full_name": p.get("full_name"),
                     "job_title": p.get("job_title"),
@@ -524,11 +645,17 @@ class Enricher:
                     "city": p.get("location_locality"),
                     "country": p.get("location_country"),
                 }
+                if not any(data.values()):
+                    logger.warning("pdl_enrich_unmapped_response", person_keys=sorted(p)[:25])
+                    await self._log_enrich(visitor, "pdl", "person_enrich", False)
+                    raise _PDLNonTransientError("PDL response not understood")
+                data["_fetched_at"] = _fetched_now()
+                data["_likelihood"] = body.get("likelihood")
                 await self._cache_set(cache_key, data)
                 await self._log_enrich(visitor, "pdl", "person_enrich", True)
                 return data
             elif resp.status_code == 404:
-                logger.debug("pdl_enrich_no_match", email_prefix=email[:5])
+                logger.debug("pdl_enrich_no_match")
                 await self._cache_set(cache_key, None)
                 await self._log_enrich(visitor, "pdl", "person_enrich", False)
                 return None
@@ -536,13 +663,21 @@ class Enricher:
                 logger.warning("pdl_enrich_error", status=resp.status_code)
                 if resp.status_code in _TRANSIENT_HTTP_STATUSES:
                     resp.raise_for_status()
-                # Non-transient (401 bad key / 403 / 400): NOT a no-match. Don't
-                # negative-cache; signal the caller to keep the visitor retryable.
+                # Non-transient (401 bad key / 402 out of credits / 403 / 400): NOT
+                # a no-match. Don't negative-cache; signal the caller to keep the
+                # visitor retryable.
                 raise _PDLNonTransientError(f"PDL non-transient {resp.status_code}")
         return None
 
     @_http_retry
-    async def _enrich_apollo(self, email: str, *, visitor: Visitor | None = None) -> dict | None:
+    async def _enrich_apollo(
+        self,
+        email: str,
+        *,
+        visitor: Visitor | None = None,
+        strict: bool = False,
+        outage: bool = False,
+    ) -> dict | None:
         """Enrich a person from Apollo by email — the fallback when PDL 404s.
 
         Apollo's coverage skews differently from PDL's (better on non-US and
@@ -553,12 +688,19 @@ class Enricher:
         than the product needs is not free, legally or in credits.
 
         Returns the same dict shape as ``_enrich_pdl`` so ``_upsert_profile``
-        consumes either interchangeably. Cached 7 days, positive and negative.
+        consumes either interchangeably. Cached 7 days per site owner, positive
+        and negative.
+
+        ``strict`` raises ProviderUnavailable where the default returns None for an
+        error, so the caller can tell "nobody found" from "could not ask".
+        ``outage`` counts each request against ``apollo_outage_daily_cap``: while PDL
+        is down every visitor would otherwise cost an Apollo credit.
         """
         if not settings.apollo_api_key or not settings.apollo_enabled:
             return None
 
-        cache_key = f"enrich:apollo:{hashlib.sha256(email.strip().lower().encode()).hexdigest()}"
+        scope = await self.cache_scope(visitor)
+        cache_key = provider_cache_key(_APOLLO, scope, email) if scope else None
         hit, cached = await self._cache_get(cache_key)
         if hit:
             logger.debug("apollo_enrich_cache_hit", match=cached is not None)
@@ -571,9 +713,17 @@ class Enricher:
                 "company_name": f"Mock Co ({domain})",
                 "company_domain": domain,
                 "seniority_level": "manager",
+                "_fetched_at": _fetched_now(),
             }
             await self._cache_set(cache_key, data)
             return data
+
+        def unusable(reason: str) -> None:
+            if strict:
+                raise ProviderUnavailable(reason)
+
+        if outage and not await _claim_apollo_outage_call():
+            return unusable("Apollo outage budget spent")
 
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(
@@ -583,23 +733,34 @@ class Enricher:
             )
             if resp.status_code != 200:
                 if resp.status_code == 404:
-                    logger.debug("apollo_enrich_no_match", email_prefix=email[:5])
+                    logger.debug("apollo_enrich_no_match")
                     await self._cache_set(cache_key, None)
                     await self._log_enrich(visitor, "apollo", "person_enrich", False)
                     return None
                 logger.warning("apollo_enrich_error", status=resp.status_code)
                 if resp.status_code in _TRANSIENT_HTTP_STATUSES:
                     resp.raise_for_status()
-                # Non-transient (401 bad key / 422): not a no-match. Don't
-                # negative-cache, and don't raise — PDL already missed, so the
-                # caller should still fall through to the free domain fill.
-                return None
+                # Non-transient (401 bad key / 402 out of credits / 422): not a
+                # no-match, so don't negative-cache.
+                return unusable(f"Apollo {resp.status_code}")
 
-            person = (resp.json() or {}).get("person") or {}
+            try:
+                body = resp.json()
+            except ValueError:
+                body = None
+            if body is not None and not isinstance(body, dict):
+                body = None
+            person = (body or {}).get("person") or {}
+            if body is None or not isinstance(person, dict):
+                logger.warning(
+                    "apollo_enrich_unmapped_response", response_keys=sorted(body or {})[:25]
+                )
+                await self._log_enrich(visitor, "apollo", "person_enrich", False)
+                return unusable("Apollo response not understood")
             if not person:
                 # A 200 with no person IS Apollo's documented "no records
                 # enriched" answer, so treat it as a definitive miss.
-                logger.debug("apollo_enrich_empty_person", email_prefix=email[:5])
+                logger.debug("apollo_enrich_empty_person")
                 await self._cache_set(cache_key, None)
                 await self._log_enrich(visitor, "apollo", "person_enrich", False)
                 return None
@@ -630,14 +791,15 @@ class Enricher:
                     org_keys=sorted(org.keys())[:25],
                 )
                 await self._log_enrich(visitor, "apollo", "person_enrich", False)
-                return None
+                return unusable("Apollo response not understood")
 
             # company_size arrives as an int; the column is a string.
             if data["company_size"] is not None:
                 data["company_size"] = str(data["company_size"])
+            data["_fetched_at"] = _fetched_now()
             await self._cache_set(cache_key, data)
             await self._log_enrich(visitor, "apollo", "person_enrich", True)
-            logger.info("cascade_apollo_ok", email_prefix=email[:5])
+            logger.info("cascade_apollo_ok")
             return data
 
     async def _enrich_twitter(

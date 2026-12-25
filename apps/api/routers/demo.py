@@ -209,7 +209,7 @@ async def demo_identify(request: Request, body: IdentifyBody = IdentifyBody()) -
         })
         try:
             from apps.api.services.enricher import Enricher
-            prof = await Enricher(None)._enrich_pdl(best_match["email"])
+            prof = await Enricher(None, cache_scope="demo")._enrich_pdl(best_match["email"])
             if prof:
                 base.update({
                     "job_title": prof.get("job_title"),
@@ -266,7 +266,7 @@ async def demo_identify(request: Request, body: IdentifyBody = IdentifyBody()) -
         })
         try:
             from apps.api.services.enricher import Enricher
-            prof = await Enricher(None)._enrich_pdl(contact["email"])
+            prof = await Enricher(None, cache_scope="demo")._enrich_pdl(contact["email"])
             if prof:
                 base.update({
                     "job_title": prof.get("job_title"),
@@ -569,7 +569,7 @@ async def demo_identify_by_email(request: Request, body: EmailIdentifyRequest) -
 
     try:
         from apps.api.services.enricher import Enricher
-        prof = await Enricher(None)._enrich_pdl(email)
+        prof = await Enricher(None, cache_scope="demo")._enrich_pdl(email)
         name = (prof.get("full_name") or "").strip() if prof else ""
         has_identity = bool(name or (prof and prof.get("linkedin_url")))
         if prof and has_identity:
