@@ -554,6 +554,45 @@ export interface WebResearchResult {
   } | null;
 }
 
+/** What one source said about one enriched field. Null = the source did not say. */
+export interface EvidenceSource {
+  value: unknown;
+  source: string;
+  fetched_at?: string | null;
+  confidence?: number | null;
+  confidence_basis?: string | null;
+  source_url?: string | null;
+  displayed: boolean;
+}
+
+export interface FieldEvidence {
+  status: "recorded" | "not_recorded";
+  conflict: boolean;
+  sources: EvidenceSource[];
+}
+
+export interface CompanyFacts {
+  headcount?: number | null;
+  revenue_range?: string | null;
+  funding_total_usd?: number | null;
+  funding_stage?: string | null;
+  last_funding_date?: string | null;
+  technologies?: string[] | null;
+}
+
+export interface EmailVerification {
+  status: "valid" | "invalid" | "catch_all" | "unknown" | "unchecked";
+  reason?: string | null;
+  provider?: string | null;
+  checked_at?: string | null;
+}
+
+export interface ReachOutReason {
+  code: string;
+  label: string;
+  evidence: { kind: string; value: unknown; source: string; observed_at?: string | null }[];
+}
+
 export interface VisitorDetail extends Visitor {
   // Deterministic 0-100 fit against the site's reviewed ICP profile. Detail-only
   // (absent from the list `Visitor` type by design). null/undefined = not
@@ -611,6 +650,11 @@ export interface VisitorDetail extends Visitor {
   handoff_delta_seconds?: number | null;
   handoff_matched_page?: string | null;
   handoff_fetch_at?: string | null;
+  // Enrichment with proof. Missing (older API) or null = the feature is off.
+  enrichment_evidence?: Record<string, FieldEvidence> | null;
+  company_facts?: CompanyFacts | null;
+  email_verification?: EmailVerification | null;
+  reach_out_reasons?: ReachOutReason[] | null;
 }
 
 // WS1 — one AI-agent fetch event in a visitor's evaluation timeline. Thin
@@ -810,6 +854,8 @@ export interface CampaignSendSummary {
   skipped_no_email: number;
   skipped_suppressed: number;
   skipped_already_sent: number;
+  // Only sent while email verification is on.
+  skipped_invalid_email?: number;
   throttled: number;
   failed: number;
   held_needs_gmail: number;
