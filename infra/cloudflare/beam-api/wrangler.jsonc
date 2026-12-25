@@ -1,0 +1,72 @@
+// The Beam API on Cloudflare Containers. No account id and no routes here:
+// scripts/lib-account.sh picks the account, and the api.getbeam.fyi domain is
+// attached by hand in the dashboard (README.md).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "beam-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+
+  // Starts the container if it is down and applies changed settings.
+  "triggers": { "crons": ["* * * * *"] },
+
+  "containers": [
+    {
+      "class_name": "BeamApi",
+      "image": "./Dockerfile",
+      "image_build_context": "../../..",
+      "instance_type": "standard-1",
+      // One instance only: the schedulers and the Redis inside must not be doubled.
+      "max_instances": 1,
+      "scheduling_policy": "default",
+      "constraints": { "regions": ["APAC"] }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "BEAM_API", "class_name": "BeamApi" }]
+  },
+  "exports": {
+    "BeamApi": { "type": "durable-object", "storage": "sqlite" }
+  },
+
+  // invocation_logs off: they record request URLs and headers.
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
+
+  // To override any other setting listed under "vars" in config/env-names.json,
+  // add it here. Secrets never go in this file.
+  "vars": {
+    // "run" or "stop". "stop" shuts the container down and answers 503.
+    "SERVICE_STATE": "run",
+    // "baseline" or "all" (config/flags.json).
+    "FLAG_PROFILE": "baseline",
+
+    "APP_ENV": "production",
+    "API_BASE_URL": "https://api.getbeam.fyi",
+    "FRONTEND_URL": "https://getbeam.fyi",
+
+    // The container is reachable only through this Worker, so CF-Connecting-IP
+    // is always set by Cloudflare and needs no peer check.
+    "TRUSTED_PROXY_HOPS": "0",
+    "INGEST_TRUST_CF_CONNECTING_IP": "true",
+    "INGEST_CF_PEER_CHECK_MODE": "off",
+
+    "HUBSPOT_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/crm/callback/hubspot",
+    "PIPEDRIVE_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/crm/callback/pipedrive",
+    "SALESFORCE_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/crm/callback/salesforce",
+    "SLACK_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/slack/callback",
+    "META_ADS_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/ads/callback/meta",
+    "GOOGLE_ADS_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/ads/callback/google",
+    "LINKEDIN_ADS_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/ads/callback/linkedin",
+    "TWITTER_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/social/callback/twitter",
+    "FACEBOOK_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/social/callback/facebook",
+    "INSTAGRAM_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/social/callback/instagram",
+    "LINKEDIN_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/social/callback/linkedin",
+    "TIKTOK_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/social/callback/tiktok",
+    "GOOGLE_REDIRECT_URI": "https://api.getbeam.fyi/api/v1/email/callback/google"
+  }
+}

@@ -1,6 +1,6 @@
 ---
 name: note:engage-track-record-e2e-auth-harness
-description: "KG-4: the dashboard track-record panel is not built, and has no e2e lane to prove it."
+description: "KG-4: the dashboard track-record panel has no e2e lane to prove that it renders."
 date: 17-08-26
 feature: campaigns-outreach
 metadata:
@@ -16,7 +16,7 @@ metadata:
 **Origin:** engage-learning-agent Phase 2.
 
 `GET /api/v1/engagement/{site_id}/track-record` is live behind `engage_memory_enabled` and covered by
-integration tests. The panel that would show it (plan step D5) was **not built** in the backend EXECUTE.
+integration tests. The panel is `apps/web/src/components/engage-track-record.tsx`; it renders nothing on
+404. Only its number formatting is unit-tested.
 
-- Build the panel. It should render nothing on 404, like `components/outbound-card.tsx`.
 - Proving that it renders needs the repo-wide Clerk Playwright auth harness, which does not exist yet.

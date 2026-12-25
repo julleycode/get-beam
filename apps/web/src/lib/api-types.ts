@@ -1373,6 +1373,23 @@ export interface EngagementROI {
   period_days: number;
 }
 
+export interface StrategyTrackRecord {
+  strategy: string;
+  sends: number;
+  replies: number;
+  positive_outcomes: number;
+  /** Distinct people, not events. */
+  sample_n: number;
+  positive_contacts: number;
+  /** null = too few people for a rate, which is not the same as 0. */
+  positive_rate: number | null;
+}
+
+export interface EngageTrackRecord {
+  site_id: string;
+  strategies: StrategyTrackRecord[];
+}
+
 export type BillingPlan = "free" | "pro" | "max";
 export type BillingInterval = "monthly" | "yearly";
 

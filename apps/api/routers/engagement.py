@@ -14,6 +14,7 @@ from apps.api.models.draft import Draft
 from apps.api.models.database import get_db
 from apps.api.models.user import User
 from apps.api.schemas.engage import StrategyTrackRecord, TrackRecordResponse
+from apps.api.services.ai_reply import OUTCOME_FLOOR
 from apps.api.services.engage_track_record import compute_track_record
 from apps.api.services.engagement_tracker import EngagementTracker
 from pydantic import BaseModel
@@ -93,5 +94,18 @@ async def get_track_record(
     stats = await compute_track_record(db, site_id)
     return TrackRecordResponse(
         site_id=site_id,
-        strategies=[StrategyTrackRecord.model_validate(s) for s in stats],
+        strategies=[
+            StrategyTrackRecord(
+                strategy=s.strategy,
+                sends=s.sends,
+                replies=s.replies,
+                positive_outcomes=s.positive_outcomes,
+                sample_n=s.sample_n,
+                positive_contacts=s.positive_contacts,
+                # The same floor the reply selector uses: below it, "100%" could be
+                # one person.
+                positive_rate=s.positive_rate if s.sample_n >= OUTCOME_FLOOR else None,
+            )
+            for s in stats
+        ],
     )

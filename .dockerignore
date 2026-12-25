@@ -4,6 +4,8 @@ node_modules
 __pycache__
 *.pyc
 .env
+**/.env
+**/.env.*
 .git
 *.md
 tests/
@@ -14,3 +16,4 @@ packages/
 pyrightconfig.json
 .pytest_cache
 .mypy_cache
+!infra/cloudflare/beam-api/container/

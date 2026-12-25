@@ -8,6 +8,7 @@ import os
 import asyncio
 from collections.abc import AsyncGenerator
 
+import httpx
 import pytest
 import pytest_asyncio
 import sqlalchemy as sa
@@ -36,6 +37,10 @@ os.environ.setdefault("TOKEN_ENCRYPTION_KEY", _Fernet.generate_key().decode())
 # agentic /ai/ask path would silently hit the live API before its fallback.
 # Env vars beat dotenv in pydantic-settings, so an empty value forces mocks.
 os.environ.setdefault("GEMINI_API_KEY", "")
+# Same for mail: several tests run the real EmailSender (a feature request emails
+# the admin, a referral activation emails the user). Set, not setdefault, so a key
+# exported in the shell cannot win either.
+os.environ["SENDGRID_API_KEY"] = ""
 # A developer .env may set SENTRY_DSN. Force it off for the suite so imports
 # of the API never phone home. Capture tests pass a dummy DSN into init_sentry.
 os.environ["SENTRY_DSN"] = ""
@@ -65,6 +70,43 @@ for _flag in (
 # exercise the cross-check enable it themselves via monkeypatch and stub
 # `_lookup_second`, which never touches the network.
 os.environ.setdefault("GEO_CROSSCHECK_ENABLED", "false")
+
+
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def _block_real_providers() -> None:
+    """Refuse every httpx request that would leave this machine.
+
+    httpx is the only HTTP client the API uses. Patched on the transport, below
+    ``AsyncClient``, so tests that stub a client, a transport or ``ASGITransport``
+    are unaffected, and for the whole process rather than per test, so a background
+    task that outlives its test is covered too. The error is the one a machine with
+    no network gives, which the callers already handle.
+    """
+
+    def refuse(request: httpx.Request) -> None:
+        host = request.url.host
+        # `.invalid` is reserved and never resolves; the DNS-failure test needs it.
+        if host not in _LOCAL_HOSTS and not host.endswith(".invalid"):
+            raise httpx.ConnectError(f"tests may not call {host}", request=request)
+
+    send_async = httpx.AsyncHTTPTransport.handle_async_request
+    send_sync = httpx.HTTPTransport.handle_request
+
+    async def guarded_async(self, request):
+        refuse(request)
+        return await send_async(self, request)
+
+    def guarded_sync(self, request):
+        refuse(request)
+        return send_sync(self, request)
+
+    httpx.AsyncHTTPTransport.handle_async_request = guarded_async
+    httpx.HTTPTransport.handle_request = guarded_sync
+
+
+_block_real_providers()
 
 
 def _native_enum_names(metadata) -> list[str]:

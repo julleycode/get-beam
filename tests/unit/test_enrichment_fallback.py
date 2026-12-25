@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 import apps.api.main  # noqa: F401 — registers ORM mappers before model construction
-from apps.api.services.enricher import Enricher, _domain_enrichment
+from apps.api.services.enricher import Enricher, _domain_enrichment, _most_senior_level
 
 
 class TestDomainEnrichment:
@@ -190,6 +190,53 @@ class TestApolloEnrich:
             data = await e._enrich_apollo("a@b.com", visitor=_visitor())
             assert data == {"job_title": "CTO"}
             client.assert_not_called()
+
+
+class TestMostSeniorLevel:
+    """PDL sends seniority as a list of canonical levels. Pure — no I/O."""
+
+    @pytest.mark.parametrize(
+        "levels,expected",
+        [
+            (["director"], "director"),
+            (["manager", "vp"], "vp"),
+            (["vp", "manager"], "vp"),
+            (["owner", "cxo", "senior"], "cxo"),
+            (["wizard", "senior"], "senior"),
+            ([None, 7, {}, "entry"], "entry"),
+        ],
+    )
+    def test_picks_the_most_senior_known_level(self, levels, expected):
+        assert _most_senior_level(levels) == expected
+
+    @pytest.mark.parametrize("levels", [None, [], "vp", {"vp": 1}, ["wizard"], [None, 7]])
+    def test_missing_or_unknown_yields_nothing(self, levels):
+        assert _most_senior_level(levels) is None
+
+
+@pytest.mark.asyncio
+class TestPdlEnrich:
+    async def test_seniority_comes_from_levels_not_the_job_function(self):
+        """job_title_role is the function ("engineering"), not a seniority."""
+        e = _enricher()
+        e._cache_get = AsyncMock(return_value=(False, None))
+        e._cache_set = AsyncMock()
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {
+            "data": {
+                "job_title_role": "engineering",
+                "job_title_levels": ["manager", "vp"],
+            }
+        }
+        client = AsyncMock()
+        client.get.return_value = resp
+        cm = MagicMock()
+        cm.__aenter__ = AsyncMock(return_value=client)
+        cm.__aexit__ = AsyncMock(return_value=False)
+        with patch("apps.api.services.enricher.httpx.AsyncClient", return_value=cm):
+            data = await e._enrich_pdl("chris@dvrk.vn", visitor=_visitor())
+        assert data["seniority_level"] == "vp"
 
 
 @pytest.mark.asyncio
