@@ -797,7 +797,7 @@ export default function VisitorDetailPage() {
           </div>
 
           {/* Intent + primary action */}
-          <div className="flex shrink-0 flex-row items-center gap-4 sm:flex-col sm:items-end">
+          <div className="flex flex-row flex-wrap items-center gap-4 sm:shrink-0 sm:flex-col sm:items-end">
             <IntentRing score={visitor.intent_score} />
             {/* ICP fit — band vocabulary only. Never renders raw site_profile
                 text: the label and tooltip come from constant-only builders. */}

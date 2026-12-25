@@ -28,8 +28,8 @@ const SOURCE_LABELS: Record<string, string> = {
   // Reasons to reach out.
   site_visits: "Visits to your site",
   job_change_check: "Job change check",
-  work_email_domain: "Matches their work email domain",
-  company_graph_ip: "Matches the network they visit from",
+  work_email_domain: "Confirmed by their work email domain",
+  company_graph_ip: "Confirmed by the network they visit from",
 };
 
 export function sourceLabel(source: string): string {

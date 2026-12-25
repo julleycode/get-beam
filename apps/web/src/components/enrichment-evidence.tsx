@@ -13,7 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const SUMMARY =
-  "flex cursor-pointer list-none items-start justify-between gap-4 rounded-md transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden";
+  "-mx-1 flex cursor-pointer list-none items-start justify-between gap-4 rounded-md px-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden";
 
 function Chevron() {
   return (

@@ -208,7 +208,7 @@ describe("reasonRows", () => {
 describe("small helpers", () => {
   it("joins two confirming sources and copes with an unknown one", () => {
     expect(sourceLabel("work_email_domain+company_graph_ip")).toBe(
-      "Matches their work email domain, Matches the network they visit from",
+      "Confirmed by their work email domain, Confirmed by the network they visit from",
     );
     expect(sourceLabel("new_vendor")).toBe("new vendor");
   });
