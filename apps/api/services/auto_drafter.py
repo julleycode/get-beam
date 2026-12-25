@@ -20,6 +20,9 @@ from apps.api.models.draft import Draft, DraftStatus, DraftType
 from apps.api.models.social_account import Platform
 from apps.api.models.user import User
 from apps.api.models.visitor import Visitor
+from apps.api.services.enrichment_evidence import current_identity
+from apps.api.services.identity_rule import Identity
+from apps.api.services.person_change import still_current
 from apps.api.services.reach_out_reasons import draft_facts, reasons_if_enabled
 
 logger = structlog.get_logger()
@@ -57,6 +60,7 @@ class AutoDrafter:
         social_context: dict,
         user: User,
         trigger_reason: Optional[str] = None,
+        identity: Optional[Identity] = None,
     ) -> Optional[Draft]:
         """Auto-generate an engagement draft for a high-intent identified visitor.
 
@@ -73,6 +77,8 @@ class AutoDrafter:
                 is satisfied by a synthesized context line instead. Either way
                 the result is still a ``pending`` draft for human review; this
                 parameter does not create a send path.
+            identity: Address and name the arguments above are about; by default
+                whoever the visitor is when this is called.
 
         Returns:
             A saved Draft instance, or None if generation is not possible.
@@ -112,6 +118,9 @@ class AutoDrafter:
         platform_str = best_post.get("platform", "linkedin")
         platform = _PLATFORM_MAP.get(platform_str, Platform.linkedin)
 
+        if identity is None:
+            identity = await current_identity(self.db, visitor.site_id, visitor.visitor_id)
+
         # Generate the draft text
         reasons = await reasons_if_enabled(self.db, visitor)
         draft_text = await self._generate_draft_text(
@@ -134,6 +143,13 @@ class AutoDrafter:
         site_id = await derive_draft_site_id(
             self.db, user_id=user.id, visitor_id=visitor.visitor_id
         )
+
+        # Erased or identified as somebody else while the text was written. Otherwise
+        # they stay who they are until the draft is saved, and a later change finds it.
+        if not await still_current(self.db, visitor.site_id, visitor.visitor_id, *identity):
+            await self.db.commit()
+            logger.info("auto_draft_not_current", visitor_id=visitor.visitor_id[:8])
+            return None
 
         draft = Draft(
             user_id=user.id,
@@ -205,7 +221,6 @@ class AutoDrafter:
         except Exception:
             logger.exception(
                 "auto_draft_generation_failed",
-                visitor_name=visitor_name,
                 platform=platform.value,
             )
             # Only fall back to a canned mock draft in explicit mock mode. In real

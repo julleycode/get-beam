@@ -53,6 +53,7 @@ from apps.api.services.company_resolver import (
 )
 from apps.api.services.enricher import _FREE_MAIL_DOMAINS, fetched_at
 from apps.api.services.enrichment_evidence import latest_job_change, record
+from apps.api.services.identity_rule import Identity
 from apps.api.services.redis_client import get_redis
 from apps.api.services.suppression import is_email_suppressed
 
@@ -515,7 +516,9 @@ async def record_job_change(
     )
 
     try:
-        await _trigger_job_change_draft(db, site=site, visitor=visitor, event=event)
+        await _trigger_job_change_draft(
+            db, site=site, visitor=visitor, event=event, identity=(email, full_name)
+        )
     except Exception as exc:
         logger.warning("job_change_draft_trigger_failed", error=str(exc))
 
@@ -523,7 +526,7 @@ async def record_job_change(
 
 
 async def _trigger_job_change_draft(
-    db: AsyncSession, *, site: Site, visitor: Visitor, event: JobChangeEvent
+    db: AsyncSession, *, site: Site, visitor: Visitor, event: JobChangeEvent, identity: Identity
 ) -> None:
     """Create a DRAFT-status re-engagement draft via the existing AutoDrafter.
 
@@ -560,6 +563,7 @@ async def _trigger_job_change_draft(
             f"job_change:{event.prior_company or 'unknown'}->"
             f"{event.new_company or 'unknown'}"
         ),
+        identity=identity,
     )
 
 

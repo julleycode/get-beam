@@ -54,7 +54,8 @@ def _the_same_person(monkeypatch):
         "apps.api.services.enricher.current_identity": ("jane@acme.example", "Jane Doe"),
         "apps.api.services.enricher.forget_if_erased": None,
         "apps.api.services.social_resolver.still_current": True,
-        "apps.api.services.identity_resolver.lock_visitor": True,
+        "apps.api.services.auto_drafter.still_current": True,
+        "apps.api.services.auto_drafter.current_identity": ("jane@acme.example", "Jane Doe"),
         "apps.api.services.identity_resolver.settle_identity_change": False,
         "apps.api.services.identity_resolver.IdentityResolver._own_identity": None,
     }.items():
@@ -63,4 +64,8 @@ def _the_same_person(monkeypatch):
     async def join(_db, visitor, canonical):
         visitor.canonical_visitor_id = canonical.visitor_id
 
+    async def lock(db, visitor, *, email=None):
+        return (await db.execute("who has it")).scalar_one_or_none() if email else None
+
     monkeypatch.setattr("apps.api.services.identity_resolver.join_visitor", join)
+    monkeypatch.setattr("apps.api.services.identity_resolver.lock_people", lock)

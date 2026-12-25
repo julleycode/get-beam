@@ -38,7 +38,6 @@ from apps.api.services.company_resolver import (
     is_ip_suspicious,
     is_privacy_relay_ip,
 )
-from apps.api.services.enrichment_evidence import lock_visitor
 from apps.api.services.identity_classification import (
     PAID_PERSON_GRAPH_PROVIDERS,
     BROWSER_CAPTURE_PROVIDER,
@@ -47,7 +46,7 @@ from apps.api.services.identity_classification import (
     is_verified_identity,
     name_email_consistent,
 )
-from apps.api.services.person_change import join_visitor, settle_identity_change
+from apps.api.services.person_change import join_visitor, lock_people, settle_identity_change
 from apps.api.services.usage_logger import log_api_call
 
 # Re-exported for backward compatibility: callers and tests import these names
@@ -1293,19 +1292,9 @@ class IdentityResolver(
         # a different visitor_id, link via canonical_visitor_id instead
         # of creating a duplicate IdentifiedVisitor row.
         if data.get("email"):
-            existing_by_email = await self.db.execute(
-                select(IdentifiedVisitor).where(
-                    IdentifiedVisitor.site_id == visitor.site_id,
-                    # lower() on the column too: rows saved before email
-                    # normalization may be mixed case.
-                    func.lower(IdentifiedVisitor.email) == data["email"],
-                    IdentifiedVisitor.visitor_id != visitor.visitor_id,
-                )
-            )
-            canonical = existing_by_email.scalar_one_or_none()
+            canonical = await lock_people(self.db, visitor, email=data["email"])
             if canonical:
                 # Joining another visitor means taking on that identity.
-                await lock_visitor(self.db, visitor.site_id, visitor.visitor_id)
                 await join_visitor(self.db, visitor, canonical)
                 visitor.identity_status = "merged"
                 self._clear_deferral(visitor)
@@ -1327,7 +1316,8 @@ class IdentityResolver(
 
         # Overwriting waits for an enrichment in progress and keeps the next one out.
         site_id, visitor_id = visitor.site_id, visitor.visitor_id
-        await lock_visitor(self.db, site_id, visitor_id)
+        if not data.get("email"):
+            await lock_people(self.db, visitor)
         # A row is already there when this visitor is resolved AGAIN, e.g. after
         # reject-candidate returned them to anonymous.
         row = await self._own_identity(site_id, visitor_id)
@@ -1371,8 +1361,8 @@ class IdentityResolver(
                 # expire_on_commit, and a lazy read afterwards raises MissingGreenlet
                 # — so use the plain ids and load the visitor again.
                 await self.db.rollback()
-                await lock_visitor(self.db, site_id, visitor_id)
                 await self.db.refresh(visitor)
+                await lock_people(self.db, visitor)
                 row = await self._own_identity(site_id, visitor_id)
                 if row is None:
                     # Very unlikely: conflict resolved but row is gone — re-raise
@@ -1462,10 +1452,12 @@ class IdentityResolver(
     async def _own_identity(self, site_id: str, visitor_id: str) -> IdentifiedVisitor | None:
         return (
             await self.db.execute(
-                select(IdentifiedVisitor).where(
+                select(IdentifiedVisitor)
+                .where(
                     IdentifiedVisitor.visitor_id == visitor_id,
                     IdentifiedVisitor.site_id == site_id,
                 )
+                .execution_options(populate_existing=True)
             )
         ).scalar_one_or_none()
 

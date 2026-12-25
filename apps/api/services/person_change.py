@@ -12,16 +12,81 @@ So two rules hold, whatever providers answer:
   (``identity_history``): not shown, not used and not destroyed. It is current again
   when that identity returns, or when a member says it is the same person.
 
-Every place that writes an identity calls ``settle_identity_change`` first.
+Every place that writes an identity calls ``lock_people`` and then
+``settle_identity_change`` first.
 """
 
-from sqlalchemy import select, update
+from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services import identity_history
 from apps.api.services.enrichment_evidence import current_identity, lock_visitor
 from apps.api.services.identity_rule import same_address, same_identity
+
+
+async def lock_people(
+    db: AsyncSession, visitor: Visitor, *, email: str | None = None
+) -> IdentifiedVisitor | None:
+    """Lock everybody a change of this visitor's identity touches, until commit: the
+    visitor, those merged into them, and the other visitor that already has ``email``,
+    whose identity row is returned. ``visitor`` is up to date afterwards.
+
+    Everybody is locked in one order, so two changes cannot wait for each other. If
+    somebody joined, or the address moved, while we waited, all locks are let go and
+    taken again: adding one more would break the order.
+    """
+    site_id, visitor_id = visitor.site_id, visitor.visitor_id
+
+    async def has_address() -> IdentifiedVisitor | None:
+        if not email:
+            return None
+        found = await db.execute(
+            select(IdentifiedVisitor)
+            .where(
+                IdentifiedVisitor.site_id == site_id,
+                # lower() on the column too: rows saved before email
+                # normalization may be mixed case.
+                func.lower(IdentifiedVisitor.email) == email,
+                IdentifiedVisitor.visitor_id != visitor_id,
+            )
+            .execution_options(populate_existing=True)
+        )
+        return found.scalar_one_or_none()
+
+    # No autoflush: a half-written visitor would be locked out of order.
+    with db.no_autoflush:
+        while True:
+            other = await has_address()
+            other_id = other.visitor_id if other else None
+            people = select(Visitor.visitor_id).where(
+                Visitor.site_id == site_id,
+                or_(
+                    Visitor.visitor_id.in_([i for i in (visitor_id, other_id) if i]),
+                    Visitor.canonical_visitor_id == visitor_id,
+                ),
+            )
+            await db.execute(text("SAVEPOINT lock_people"))
+            locked = await db.execute(
+                people.order_by(Visitor.visitor_id).with_for_update(key_share=True)
+            )
+            held = set(locked.scalars())
+            other = await has_address()
+            now = set((await db.execute(people)).scalars())
+            complete = now <= held and (other.visitor_id if other else None) == other_id
+            if not complete:
+                await db.execute(text("ROLLBACK TO SAVEPOINT lock_people"))
+            await db.execute(text("RELEASE SAVEPOINT lock_people"))
+            if complete:
+                break
+    # Autoflush keeps what the caller has already set on the visitor.
+    await db.execute(
+        select(Visitor)
+        .filter_by(site_id=site_id, visitor_id=visitor_id)
+        .execution_options(populate_existing=True)
+    )
+    return other
+
 
 async def settle_identity_change(
     db: AsyncSession,
@@ -32,7 +97,7 @@ async def settle_identity_change(
     email: str | None,
     full_name: str | None,
 ) -> bool:
-    """Call before an identity is written, with the visitor locked and in the
+    """Call before an identity is written, after ``lock_people`` and in the
     transaction that writes it. True when the identity changes.
 
     ``known`` is the visitor's own identity row, if there is one. ``becomes`` is the
@@ -94,7 +159,7 @@ async def _merged_into(db: AsyncSession, visitor: Visitor) -> list[Visitor]:
             ~own_row,
         )
         .order_by(Visitor.visitor_id)
-        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
     )
     return list(merged)
 
@@ -102,13 +167,13 @@ async def _merged_into(db: AsyncSession, visitor: Visitor) -> list[Visitor]:
 async def join_visitor(
     db: AsyncSession, visitor: Visitor, canonical: IdentifiedVisitor
 ) -> None:
-    """Take on the identity of another visitor, with this one locked. The previous
+    """Take on the identity of another visitor, which ``lock_people`` returned. The previous
     identity, if there was one, is set aside; its row would otherwise stay a second
     address that can still be written to."""
     known = await db.scalar(
-        select(IdentifiedVisitor).filter_by(
-            site_id=visitor.site_id, visitor_id=visitor.visitor_id
-        )
+        select(IdentifiedVisitor)
+        .filter_by(site_id=visitor.site_id, visitor_id=visitor.visitor_id)
+        .execution_options(populate_existing=True)
     )
     changed = await settle_identity_change(
         db,

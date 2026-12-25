@@ -5,6 +5,11 @@
 ``previous_identities`` what was known about somebody a visitor is no longer taken
 for. Nothing is backfilled: values from before this have no recorded source, and the API says so.
 
+``idx_visitors_canonical`` finds the visitors merged into another one. Creating it blocks
+writes to ``visitors`` (a SHARE lock, reads go on) while the table is read once: 34 ms
+measured for 300,000 rows. Production is small and the API is offline while
+migrations run, so it is not built CONCURRENTLY, which could not share this transaction.
+
 Revision ID: e2b7c94d1f63
 Revises: b3d9e6a2f174
 Create Date: 2026-12-25
@@ -104,10 +109,17 @@ def upgrade() -> None:
         "idx_previous_identities_visitor", "previous_identities", ["site_id", "visitor_id"]
     )
     op.create_index("idx_previous_identities_email_bidx", "previous_identities", ["email_bidx"])
+    op.create_index(
+        "idx_visitors_canonical",
+        "visitors",
+        ["site_id", "canonical_visitor_id"],
+        postgresql_where=sa.text("canonical_visitor_id IS NOT NULL"),
+    )
     for table in TABLES:
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
 
 
 def downgrade() -> None:
+    op.drop_index("idx_visitors_canonical", table_name="visitors")
     for table in reversed(TABLES):
         op.drop_table(table)

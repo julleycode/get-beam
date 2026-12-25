@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from structlog.testing import capture_logs
 
 import apps.api.main  # noqa: F401  registers ORM mappers
 from apps.api.agents.prompt_safety import UNTRUSTED_OPEN
@@ -153,3 +154,13 @@ async def test_reasons_alone_do_not_create_a_draft(prompts, monkeypatch):
     monkeypatch.setattr(ror, "load_reasons", AsyncMock(return_value=REASONS))
     assert await _draft(social={}) is None
     assert prompts == []
+
+
+async def test_a_failed_draft_is_logged_without_the_name(prompts, monkeypatch):
+    monkeypatch.setattr(settings, "reach_out_reasons_enabled", False)
+    monkeypatch.setattr(settings, "mock_external_apis", False)
+    monkeypatch.setattr(ai_reply, "generate_draft", AsyncMock(side_effect=RuntimeError("down")))
+    with capture_logs() as logs, pytest.raises(RuntimeError):
+        await _draft()
+    (failed,) = [e for e in logs if e["event"] == "auto_draft_generation_failed"]
+    assert "Jane" not in str(failed)

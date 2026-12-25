@@ -75,7 +75,7 @@ from apps.api.services.identity_history import (
 from apps.api.services.identity_resolver import IdentityResolver
 from apps.api.services.known_hash import email_hash
 from apps.api.services.person_caches import forget_keys, person_cache_keys
-from apps.api.services.person_change import settle_identity_change
+from apps.api.services.person_change import lock_people, settle_identity_change
 from apps.api.services.pii_crypto import email_hash as pii_email_hash
 from apps.api.services.rate_limiter import limiter
 from apps.api.services.reach_out_reasons import reasons_if_enabled
@@ -1612,12 +1612,14 @@ async def manual_identify_visitor(
 
     # Upsert identified visitor. Locked first, so an enrichment in progress finishes
     # before we decide what the previous person leaves behind.
-    await lock_visitor(db, site_id, visitor_id)
+    await lock_people(db, visitor)
     existing = await db.execute(
-        select(IdentifiedVisitor).where(
+        select(IdentifiedVisitor)
+        .where(
             IdentifiedVisitor.site_id == site_id,
             IdentifiedVisitor.visitor_id == visitor_id,
         )
+        .execution_options(populate_existing=True)
     )
     known = existing.scalar_one_or_none()
     identified = known or IdentifiedVisitor(visitor_id=visitor_id, site_id=site_id)

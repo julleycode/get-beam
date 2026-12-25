@@ -6,7 +6,7 @@ encrypted ``previous_identities`` row, and ``bring_back`` moves it out again whe
 identity returns or a member says it is the same person after all. So no reader has
 to ask whose value it is looking at, and nothing is destroyed.
 
-Every function needs the visitor lock and leaves the commit to the caller. Errors are
+Every function needs the visitor lock, a ``Visitor`` read under it, and leaves the commit to the caller. Errors are
 not caught here: a change of identity that cannot be set aside must not happen.
 """
 
@@ -196,6 +196,14 @@ async def set_aside(
         snapshot["profile"] = {
             name: value for name in CLEARED_PROFILE if (value := getattr(profile, name))
         }
+        if context := snapshot["profile"].get("social_context"):
+            # A scan for this identity never finishes now, so it must not return as one
+            # in progress: that would block every new scan.
+            snapshot["profile"]["social_context"] = {
+                key: value
+                for key, value in context.items()
+                if not (isinstance(value, dict) and value.get("status") == "scanning")
+            }
         snapshot["completeness"] = profile.enrichment_completeness
         # social_context_updated_at stays: it holds no personal data and meters the
         # daily research budget.
@@ -257,7 +265,11 @@ async def set_strays_aside(db: AsyncSession, site_id: str, visitor_id: str, emai
     )
     if subject is None:
         return
-    visitor = await db.scalar(select(Visitor).filter_by(site_id=site_id, visitor_id=visitor_id))
+    visitor = await db.scalar(
+        select(Visitor)
+        .filter_by(site_id=site_id, visitor_id=visitor_id)
+        .execution_options(populate_existing=True)
+    )
     if visitor is not None:
         await set_aside(db, visitor, None, email=None, full_name=None, email_bidx=subject)
 

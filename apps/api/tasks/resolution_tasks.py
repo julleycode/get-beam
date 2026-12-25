@@ -179,6 +179,7 @@ async def _process_site(db, site_id: str) -> tuple[int, int]:
                                             enrichment_data=enrichment_data,
                                             social_context=social_context,
                                             user=site_user,
+                                            identity=(identified.email, identified.full_name),
                                         )
                                     except Exception as draft_err:
                                         logger.warning(
