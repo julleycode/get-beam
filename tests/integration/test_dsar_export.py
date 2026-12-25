@@ -13,6 +13,8 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
+from tests.evidence_rows import evidence_rows
+
 pytestmark = pytest.mark.integration
 
 
@@ -59,6 +61,8 @@ async def dsar_setup(test_client, test_db):
     test_db.add(VisitorEmail(site_id=site_id, visitor_id=vid, email="lead@acme.com", source="form"))
     test_db.add(Event(site_id=site_id, visitor_id=vid, event_type="pageview", url="https://d.example.com/pricing", created_at=now))
     test_db.add(ResolutionLog(site_id=site_id, visitor_id=vid, provider="pdl", success=True, cost_usd=0.05))
+    await test_db.flush()
+    test_db.add_all(evidence_rows(site_id, vid, "lead@acme.com"))
     seg = Segment(site_id=site_id, name="Seg")
     test_db.add(seg)
     await test_db.flush()
@@ -88,6 +92,14 @@ class TestDsarExport:
         assert len(data["segments"]) == 1
         assert isinstance(data["social_posts"], list)
         assert data["events_truncated"] is False
+        company = data["enrichment_evidence"]["company_name"]
+        assert [(s["value"], s["source"], s["displayed"]) for s in company["sources"]] == [
+            ("Acme", "pdl", True)
+        ]
+        # A profile value nobody recorded is listed as such.
+        assert data["enrichment_evidence"]["twitter_handle"]["status"] == "not_recorded"
+        assert data["email_verification"]["status"] == "valid"
+        assert "bidx" not in str(data["email_verification"]) + str(data["enrichment_evidence"])
         # Attachment header so the dashboard can offer a file download.
         assert "attachment" in resp.headers.get("content-disposition", "")
 

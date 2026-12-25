@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.config import settings
 from apps.api.models.api_usage import ApiUsageLog
 from apps.api.models.database import get_db
+from apps.api.models.email_verification import EmailVerification
 from apps.api.models.enrichment import EnrichmentProfile
+from apps.api.models.enrichment_evidence import EnrichmentFieldValue
 from apps.api.models.site import Site
 from apps.api.models.user import User
 from apps.api.models.visitor import (
@@ -47,10 +49,13 @@ from apps.api.schemas.visitors import (
 from apps.api.services.agent_visitor_filters import human_only_visitor_filter
 from apps.api.services.billing import check_usage_allowed, increment_usage
 from apps.api.services.conviction import build_conviction
-from apps.api.services.enricher import Enricher
+from apps.api.services.enricher import Enricher, forget_provider_records
+from apps.api.services.enrichment_evidence import current_email, load_evidence
+from apps.api.services.enrichment_evidence import record as record_evidence
 from apps.api.services.identity_classification import identity_level, is_unconfirmed_capture
 from apps.api.services.identity_resolver import IdentityResolver
 from apps.api.services.known_hash import email_hash
+from apps.api.services.pii_crypto import email_hash as pii_email_hash
 from apps.api.services.rate_limiter import limiter
 from apps.api.services.resolution_claim import resolution_claim
 from apps.api.services.resolution_eligibility import (
@@ -441,7 +446,7 @@ async def delete_visitor_data(
     """
     from sqlalchemy import text as sql_text
 
-    await _verify_site_access(db, site_id, user)
+    site = await _verify_site_access(db, site_id, user)
 
     # KG-8 enforced cumulative cap: refuse the whole request (nothing enqueued,
     # nothing deleted) with an explicit, retryable 429 once this site has queued
@@ -467,6 +472,19 @@ async def delete_visitor_data(
         )
     ).first()
     fingerprints = [fp for fp in (fp_row or ()) if fp]
+    emails = {
+        email
+        for model in (IdentifiedVisitor, VisitorEmail)
+        for email in (
+            await db.execute(
+                select(model.email).where(
+                    model.site_id == site_id, model.visitor_id == visitor_id
+                )
+            )
+        ).scalars()
+        if email
+    }
+    owner_scopes = (str(site.user_id), f"site:{site_id}")
 
     # ORDERING-CRITICAL: enqueue the cross-tenant graph erasure BEFORE any
     # delete statement runs. The visitor/identity rows below are the only source
@@ -494,11 +512,22 @@ async def delete_visitor_data(
         )
         await db.rollback()
 
+    # Wait for an enrichment in progress, and keep the next one out: it finds no
+    # visitor and writes nothing. After enqueue_erasure, whose commit would release
+    # this lock.
+    await db.execute(
+        select(Visitor.id)
+        .where(Visitor.site_id == site_id, Visitor.visitor_id == visitor_id)
+        .with_for_update()
+    )
+
     deleted: dict[str, int] = {}
     for table in (
         "resolution_logs",
         "identified_visitors",
         "enrichment_profiles",
+        "enrichment_field_values",
+        "email_verifications",
         "events",
         "segment_members",
         # job_change_events carries no FK onto visitors (string-pair convention),
@@ -515,11 +544,14 @@ async def delete_visitor_data(
         "visitor_emails",
         "visitors",
     ):
+        # A savepoint each: without it one missing table aborts the transaction and
+        # every later delete fails while the answer still says "deleted".
         try:
-            r = await db.execute(
-                sql_text(f"DELETE FROM {table} WHERE site_id = :sid AND visitor_id = :vid"),
-                {"sid": site_id, "vid": visitor_id},
-            )
+            async with db.begin_nested():
+                r = await db.execute(
+                    sql_text(f"DELETE FROM {table} WHERE site_id = :sid AND visitor_id = :vid"),
+                    {"sid": site_id, "vid": visitor_id},
+                )
             deleted[table] = r.rowcount
         except Exception as e:
             logger.warning("visitor_data_delete_partial", table=table, error=str(e))
@@ -533,19 +565,22 @@ async def delete_visitor_data(
     # data, and reporting a hit would make this an oracle for it.
     if fingerprints:
         try:
-            r = await db.execute(
-                sql_text(
-                    "DELETE FROM identity_feedback WHERE fingerprint = ANY(:fps) "
-                    "AND (site_id = :sid OR site_id IS NULL)"
-                ),
-                {"fps": fingerprints, "sid": site_id},
-            )
+            async with db.begin_nested():
+                r = await db.execute(
+                    sql_text(
+                        "DELETE FROM identity_feedback WHERE fingerprint = ANY(:fps) "
+                        "AND (site_id = :sid OR site_id IS NULL)"
+                    ),
+                    {"fps": fingerprints, "sid": site_id},
+                )
             logger.info("identity_feedback_erased", site_id=site_id, rows=r.rowcount)
         except Exception as e:
             logger.warning(
                 "visitor_data_delete_partial", table="identity_feedback", error=str(e)
             )
     await db.commit()
+    # After the commit, so an enrichment that was waiting cannot fill them again.
+    await forget_provider_records(emails, owner_scopes)
 
     logger.info("visitor_data_deleted", site_id=site_id, visitor_id=visitor_id[:8], deleted=deleted)
     # Uniform response shape, always. No match count, no "found" boolean, no
@@ -557,6 +592,24 @@ async def delete_visitor_data(
         "deleted": deleted,
         "erasure_request": {"id": erasure_request_id, "status": "queued"},
     }
+
+
+async def _export_verification(
+    db: AsyncSession, site_id: str, visitor_id: str
+) -> dict | None:
+    """The stored check of the current address, without its blind index."""
+    row = (
+        await db.execute(
+            select(EmailVerification).where(
+                EmailVerification.site_id == site_id,
+                EmailVerification.visitor_id == visitor_id,
+            )
+        )
+    ).scalar_one_or_none()
+    email = await current_email(db, site_id, visitor_id) if row else None
+    if not email or row.email_bidx != pii_email_hash(email):
+        return None
+    return {k: v for k, v in _row_to_dict(row).items() if k != "email_bidx"}
 
 
 @router.get("/{site_id}/{visitor_id}/data/export")
@@ -628,6 +681,8 @@ async def export_visitor_data(
         "visitor": _row_to_dict(visitor) if visitor else None,
         "identified": _row_to_dict(identified) if identified else None,
         "enrichment": _row_to_dict(enrichment) if enrichment else None,
+        "enrichment_evidence": await load_evidence(db, site_id, visitor_id),
+        "email_verification": await _export_verification(db, site_id, visitor_id),
         "emails": [_row_to_dict(e) for e in emails],
         "events": [_row_to_dict(e) for e in events_rows],
         "events_truncated": events_truncated,
@@ -670,12 +725,16 @@ async def cleanup_test_visitors(
 
     pattern_conditions = [Visitor.visitor_id.like(p) for p in test_patterns]
 
-    # Get visitor_ids to delete their events too
+    # Get visitor_ids to delete their events too. Locked so that an enrichment in
+    # progress cannot add rows behind us.
     vid_result = await db.execute(
-        select(Visitor.visitor_id).where(
+        select(Visitor.visitor_id)
+        .where(
             Visitor.site_id == site_id,
             or_(*pattern_conditions),
         )
+        .order_by(Visitor.visitor_id)
+        .with_for_update()
     )
     test_vids = [row[0] for row in vid_result.all()]
 
@@ -695,8 +754,6 @@ async def cleanup_test_visitors(
     # emails) — deleting only Visitor used to leave these behind as orphans
     # that no page can ever render (2026-07-02: 8 orphan enrichment_profiles
     # found on prod from exactly this gap).
-    from apps.api.models.visitor_email import VisitorEmail
-
     await db.execute(
         IdentifiedVisitor.__table__.delete().where(
             IdentifiedVisitor.site_id == site_id,
@@ -709,12 +766,10 @@ async def cleanup_test_visitors(
             EnrichmentProfile.visitor_id.in_(test_vids),
         )
     )
-    await db.execute(
-        VisitorEmail.__table__.delete().where(
-            VisitorEmail.site_id == site_id,
-            VisitorEmail.visitor_id.in_(test_vids),
+    for model in (EnrichmentFieldValue, EmailVerification, VisitorEmail):
+        await db.execute(
+            delete(model).where(model.site_id == site_id, model.visitor_id.in_(test_vids))
         )
-    )
 
     # Delete the visitors
     visitor_del = await db.execute(
@@ -1505,35 +1560,40 @@ async def manual_identify_visitor(
     visitor.identity_status = "identified"
     await db.commit()
 
-    # Also create/update enrichment profile if company info provided
-    if body.company_name or body.job_title:
-        from apps.api.models.enrichment import EnrichmentProfile
-
-        ep_result = await db.execute(
-            select(EnrichmentProfile).where(
-                EnrichmentProfile.site_id == site_id,
-                EnrichmentProfile.visitor_id == visitor_id,
+    # Called even without company info: a new address means a new person, and the
+    # old one's provider values must go.
+    recorded = await record_evidence(
+        db,
+        site_id=site_id,
+        visitor_id=visitor_id,
+        source="manual",
+        values={"company_name": body.company_name, "job_title": body.job_title},
+        subject_email=body.email,
+        fetched_at=datetime.now(timezone.utc),
+    )
+    if recorded.updates:
+        profile = (
+            await db.execute(
+                select(EnrichmentProfile)
+                .where(
+                    EnrichmentProfile.site_id == site_id,
+                    EnrichmentProfile.visitor_id == visitor_id,
+                )
+                .execution_options(populate_existing=True)
             )
-        )
-        profile = ep_result.scalar_one_or_none()
-        if profile:
-            if body.company_name:
-                profile.company_name = body.company_name
-            if body.job_title:
-                profile.job_title = body.job_title
-        else:
+        ).scalar_one_or_none()
+        if profile is None:
             profile = EnrichmentProfile(
-                visitor_id=visitor_id,
-                site_id=site_id,
-                company_name=body.company_name,
-                job_title=body.job_title,
-                enrichment_completeness=0.3,
+                visitor_id=visitor_id, site_id=site_id, enrichment_completeness=0.3
             )
             db.add(profile)
-        visitor.enrichment_status = "enriched"
-        await db.commit()
+        for field, value in recorded.updates.items():
+            setattr(profile, field, value)
+        if any(recorded.updates.values()):
+            visitor.enrichment_status = "enriched"
+    await db.commit()
 
-    logger.info("visitor_manually_identified", visitor_id=visitor_id[:8], email=body.email[:5] + "***")
+    logger.info("visitor_manually_identified", visitor_id=visitor_id[:8])
 
     return {
         "status": "identified",

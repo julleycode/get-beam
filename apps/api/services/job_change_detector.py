@@ -51,7 +51,8 @@ from apps.api.services.company_resolver import (
     is_datacenter_ip,
     is_proxy_or_vpn,
 )
-from apps.api.services.enricher import _FREE_MAIL_DOMAINS
+from apps.api.services.enricher import _FREE_MAIL_DOMAINS, fetched_at
+from apps.api.services.enrichment_evidence import latest_job_change, record
 from apps.api.services.redis_client import get_redis
 from apps.api.services.suppression import is_email_suppressed
 
@@ -386,6 +387,12 @@ async def run_recheck(
         if not compare_company(baseline.company_name, new_company):
             return None
 
+        # Already reported. The profile can still differ when the owner typed the
+        # employer, and comparing with it alone would report this every time.
+        last = await latest_job_change(db, visitor.site_id, visitor.visitor_id)
+        if last and _normalize_company(last.new_company) == _normalize_company(new_company):
+            return None
+
         graph_hit = await _company_graph_confirms(
             db, getattr(visitor, "ip_address", None), new_company
         )
@@ -408,6 +415,8 @@ async def run_recheck(
             visitor=visitor,
             baseline=baseline,
             fresh=fresh,
+            source=source,
+            email=email,
             confidence=confidence,
             signal=signal,
         )
@@ -430,14 +439,20 @@ async def record_job_change(
     visitor: Visitor,
     baseline: EnrichmentProfile,
     fresh: dict,
+    source: str,
+    email: str,
     confidence: float,
     signal: str | None,
-) -> JobChangeEvent:
+) -> JobChangeEvent | None:
     """Persist the transition, refresh the profile, then trigger a DRAFT.
 
     Order matters: the ``JobChangeEvent`` row and the profile refresh commit
     FIRST, and the draft trigger runs afterwards wrapped in try/except, so a
     draft-generation failure can never lose the detection itself.
+
+    ``source`` is the provider that answered. Its new employer is shown even when a
+    better-ranked source still names the old one, but never over what the owner typed.
+    Returns None when the visitor was erased meanwhile.
 
     NEVER SENDS (SPEC AC-8). The draft lands in the owner's review queue; this
     module imports no send path.
@@ -446,6 +461,19 @@ async def record_job_change(
     prior_title = baseline.job_title
     new_company = fresh.get("company_name")
     new_title = fresh.get("job_title")
+
+    recorded = await record(
+        db,
+        site_id=visitor.site_id,
+        visitor_id=visitor.visitor_id,
+        source=source,
+        values={"company_name": new_company, "job_title": new_title},
+        subject_email=email,
+        fetched_at=fetched_at(fresh),
+        corroborated_change=True,
+    )
+    if recorded.gone:
+        return None
 
     event = JobChangeEvent(
         site_id=visitor.site_id,
@@ -460,11 +488,9 @@ async def record_job_change(
     db.add(event)
 
     # "Current" professional fields keep living on the profile and are
-    # overwritten in place — existing behavior, matching _upsert_profile's
-    # pattern without modifying that function.
-    baseline.company_name = new_company
-    if new_title:
-        baseline.job_title = new_title
+    # overwritten in place.
+    for field, value in recorded.updates.items():
+        setattr(baseline, field, value)
     baseline.enriched_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     await db.commit()

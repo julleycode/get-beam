@@ -33,11 +33,12 @@ from urllib.parse import urlsplit
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.prompt_safety import clean_text, wrap_untrusted
+from apps.api.agents.prompt_safety import clean_text, strip_url, wrap_untrusted
 from apps.api.config import settings
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
 from apps.api.services import tinyfish_client
+from apps.api.services.enrichment_evidence import record
 from apps.api.services.gemini_client import gemini_generate_json
 from apps.api.services.redis_client import get_redis
 
@@ -278,6 +279,39 @@ def _apply(profile: EnrichmentProfile, extracted: dict[str, Any]) -> list[str]:
     return filled
 
 
+async def _record_evidence(
+    db: AsyncSession,
+    visitor: Visitor,
+    identified: IdentifiedVisitor,
+    profile: EnrichmentProfile,
+    extracted: dict[str, Any],
+) -> bool:
+    """Store what the web pages said. False when nothing may be written."""
+    try:
+        fetched_at = datetime.fromisoformat(extracted.get("fetched_at") or "")
+    except (TypeError, ValueError):
+        fetched_at = None
+    pages = extracted.get("sources") or []
+    recorded = await record(
+        db,
+        site_id=visitor.site_id,
+        visitor_id=visitor.visitor_id,
+        source="tinyfish",
+        values={k: extracted.get(k) for k in _FILLABLE},
+        subject_email=getattr(identified, "email", None),
+        fetched_at=fetched_at,
+        # With several pages we do not know which one a value came from.
+        source_url=strip_url(pages[0]) if len(pages) == 1 else None,
+    )
+    if recorded.gone:
+        return False
+    if recorded.status == "recorded":
+        for field, value in recorded.updates.items():
+            if value is None:
+                setattr(profile, field, None)
+    return True
+
+
 async def enrich_from_web(
     visitor: Visitor,
     identified: IdentifiedVisitor,
@@ -337,6 +371,12 @@ async def enrich_from_web(
             extracted["fetched_at"] = datetime.now(timezone.utc).isoformat()
             await _cache_set(key, extracted)
 
+        # Before _apply: this also clears what is left of a previous person, and only
+        # empty fields are filled.
+        if db is not None and not await _record_evidence(
+            db, visitor, identified, profile, extracted
+        ):
+            return False
         filled = _apply(profile, extracted)
         logger.info("tinyfish_enriched", visitor_id=vid, filled=len(filled))
         return True

@@ -25,6 +25,7 @@ BYOK keys (user-provided) extend coverage when system keys are absent.
 
 import hashlib
 import json as jsonlib
+from collections.abc import Iterable
 from datetime import datetime, timezone
 
 import httpx
@@ -39,6 +40,7 @@ from apps.api.models.api_key import UserApiKey
 from apps.api.models.enrichment import EnrichmentProfile
 from apps.api.models.site import Site
 from apps.api.models.visitor import IdentifiedVisitor, Visitor
+from apps.api.services.enrichment_evidence import lock_visitor, record
 from apps.api.services.gemini_client import GeminiError, gemini_generate
 from apps.api.services.identity_classification import is_unconfirmed_capture
 from apps.api.services.key_vault import decrypt_key
@@ -152,12 +154,32 @@ class _PDLNonTransientError(ProviderUnavailable):
 
 _PDL, _APOLLO = "pdl", "apollo"
 
+# Marks a company guessed from the address domain because no people provider could
+# be asked. jobs/backfill_enrichment.py looks for it.
+PROVIDERS_UNAVAILABLE = "people_providers_unavailable"
+
 
 def provider_cache_key(provider: str, scope: str | None, email: str) -> str:
     """Redis key of one person record. ``scope=None`` is the old shared shape,
     which is never read any more but still has to be cleared on erasure."""
     digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()
     return ":".join(part for part in ("enrich", provider, scope, digest) if part)
+
+
+async def forget_provider_records(emails: Iterable[str], scopes: Iterable[str]) -> None:
+    """Drop an erased person's cached records for one owner. Never raises."""
+    keys = [
+        provider_cache_key(provider, scope, email)
+        for provider in (_PDL, _APOLLO)
+        for scope in (None, *scopes)
+        for email in emails
+    ]
+    if not keys:
+        return
+    try:
+        await get_redis().delete(*keys)
+    except Exception as exc:
+        logger.warning("provider_cache_clear_failed", error_type=type(exc).__name__)
 
 
 async def _claim_apollo_outage_call() -> bool:
@@ -175,6 +197,14 @@ async def _claim_apollo_outage_call() -> bool:
 
 def _fetched_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def fetched_at(data: dict) -> datetime | None:
+    """When a provider record was fetched, which a cached one was not today."""
+    try:
+        return datetime.fromisoformat(data.get("_fetched_at") or "")
+    except (TypeError, ValueError):
+        return None
 
 
 def _apply_twitter(profile, twitter_data: dict) -> None:
@@ -310,14 +340,14 @@ class Enricher:
                 return None
 
         # ── Steps 1 and 1b: PDL, then Apollo ──
-        person_data, unavailable, missed = await self._find_person(visitor, identified.email)
+        person_data, source, unavailable, missed = await self._find_person(
+            visitor, identified.email
+        )
 
         # ── Step 1c: nobody found → free company-from-domain ──
-        domain_only = False
         if not person_data:
-            person_data = _domain_enrichment(identified.email)
-            domain_only = person_data is not None
-            if domain_only:
+            person_data, source = _domain_enrichment(identified.email), "email_domain"
+            if person_data:
                 logger.info(
                     "enrichment_domain_fallback",
                     visitor_id=visitor.visitor_id[:8],
@@ -332,8 +362,19 @@ class Enricher:
                 await self.db.commit()
             return None
 
-        # Upsert enrichment profile with whichever provider matched
-        profile = await self._upsert_profile(visitor, person_data)
+        # Nobody has looked this person up yet: jobs/backfill_enrichment.py retries it.
+        retry_later = source == "email_domain" and unavailable
+        profile = await self._upsert_profile(
+            visitor,
+            person_data,
+            source=source,
+            email=identified.email,
+            confidence_basis=PROVIDERS_UNAVAILABLE if retry_later else None,
+        )
+        if profile is None:
+            return None
+        # Release the visitor lock before the network calls below.
+        await self.db.commit()
 
         # ── Step 3: Cascade — Twitter (handle → bio/followers) ──
         # Runs when EITHER the official X bearer token OR the TwitterAPI.io
@@ -376,11 +417,16 @@ class Enricher:
             if osint_avatar:
                 profile.avatar_url = osint_avatar
 
+        # Erased during the calls above: there is no profile row left to update.
+        if not await lock_visitor(self.db, visitor.site_id, visitor.visitor_id):
+            logger.info("enrichment_visitor_gone", visitor_id=visitor.visitor_id[:8])
+            self.db.expunge(profile)
+            return None
+
         # ── Final: recalculate completeness with all cascade data ──
         completeness = self._profile_completeness(profile)
         profile.enrichment_completeness = completeness
-        if domain_only and unavailable:
-            # Nobody has looked this person up yet: see jobs/backfill_enrichment.py.
+        if retry_later:
             visitor.enrichment_status = "partial"
         else:
             visitor.enrichment_status = "enriched" if completeness >= 0.3 else "partial"
@@ -397,15 +443,16 @@ class Enricher:
 
     async def _find_person(
         self, visitor: Visitor, email: str
-    ) -> tuple[dict | None, bool, bool]:
-        """Ask PDL, then Apollo. Returns (data, any provider unavailable, any miss)."""
+    ) -> tuple[dict | None, str | None, bool, bool]:
+        """Ask PDL, then Apollo. Returns (data, its source, any provider unavailable,
+        any miss)."""
         unavailable = missed = False
         pdl_configured = bool(settings.people_data_labs_api_key)
         if pdl_configured:
             try:
                 data = await self._enrich_pdl(email, visitor=visitor)
                 if data:
-                    return data, False, False
+                    return data, _PDL, False, False
                 missed = True
             except (ProviderUnavailable, httpx.HTTPError) as exc:
                 # The class only: PDL's request URL contains the address.
@@ -421,13 +468,13 @@ class Enricher:
                 email, visitor=visitor, strict=True, outage=unavailable or not pdl_configured
             )
             if data:
-                return data, unavailable, missed
+                return data, _APOLLO, unavailable, missed
             # None also means "not configured", which is not an answer.
             missed = missed or bool(settings.apollo_api_key and settings.apollo_enabled)
         except (ProviderUnavailable, httpx.HTTPError) as exc:
             unavailable = True
             self._log_unavailable(visitor, _APOLLO, exc)
-        return None, unavailable, missed
+        return None, None, unavailable, missed
 
     @staticmethod
     def _log_unavailable(visitor: Visitor, provider: str, exc: Exception) -> None:
@@ -497,29 +544,53 @@ class Enricher:
         return result.scalar_one_or_none()
 
     async def _upsert_profile(
-        self, visitor: Visitor, pdl_data: dict
-    ) -> EnrichmentProfile:
-        """Create or update enrichment profile with PDL data."""
-        existing = await self._get_existing_profile(visitor)
-        pdl_fields = [
-            "job_title", "company_name", "company_size", "industry",
-            "seniority_level", "linkedin_url", "twitter_handle",
-            "facebook_url", "github_url", "personal_website",
-        ]
-        if existing:
-            for field in pdl_fields:
-                val = pdl_data.get(field)
-                if val is not None:
-                    setattr(existing, field, val)
-            return existing
+        self,
+        visitor: Visitor,
+        data: dict,
+        *,
+        source: str,
+        email: str,
+        confidence_basis: str | None = None,
+    ) -> EnrichmentProfile | None:
+        """Record what ``source`` said and create or update the profile with it.
 
-        profile = EnrichmentProfile(
-            visitor_id=visitor.visitor_id,
+        None when the visitor was erased or became somebody else meanwhile. Holds the
+        visitor lock until the caller commits.
+        """
+        recorded = await record(
+            self.db,
             site_id=visitor.site_id,
-            **{f: pdl_data.get(f) for f in pdl_fields},
-            enrichment_completeness=0.0,
+            visitor_id=visitor.visitor_id,
+            source=source,
+            values=data,
+            subject_email=email,
+            fetched_at=(
+                datetime.now(timezone.utc) if source == "email_domain" else fetched_at(data)
+            ),
+            confidence_basis=confidence_basis,
         )
-        self.db.add(profile)
+        if recorded.gone:
+            return None
+        # Read again under the lock: another worker may have just written this row.
+        profile = (
+            await self.db.execute(
+                select(EnrichmentProfile)
+                .where(
+                    EnrichmentProfile.site_id == visitor.site_id,
+                    EnrichmentProfile.visitor_id == visitor.visitor_id,
+                )
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+        if profile is None:
+            profile = EnrichmentProfile(
+                visitor_id=visitor.visitor_id,
+                site_id=visitor.site_id,
+                enrichment_completeness=0.0,
+            )
+            self.db.add(profile)
+        for field, value in recorded.updates.items():
+            setattr(profile, field, value)
         return profile
 
     def _profile_completeness(self, profile: EnrichmentProfile) -> float:

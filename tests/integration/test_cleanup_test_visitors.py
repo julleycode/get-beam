@@ -16,6 +16,8 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
+from tests.evidence_rows import EVIDENCE_MODELS, evidence_rows
+
 pytestmark = pytest.mark.integration
 
 
@@ -48,6 +50,7 @@ def _add_full_visitor(test_db, site_id: str, vid: str, now: datetime) -> None:
     test_db.add(EnrichmentProfile(site_id=site_id, visitor_id=vid, twitter_handle="leadx", company_name="Acme"))
     test_db.add(VisitorEmail(site_id=site_id, visitor_id=vid, email=f"{vid}@acme.com", source="form"))
     test_db.add(Event(site_id=site_id, visitor_id=vid, event_type="pageview", url="https://c.example.com/", created_at=now))
+    test_db.add_all(evidence_rows(site_id, vid, f"{vid}@acme.com"))
 
 
 @pytest_asyncio.fixture
@@ -66,6 +69,7 @@ async def cleanup_setup(test_client, test_db):
     now = datetime.utcnow()
 
     test_db.add(Site(site_id=site_id, user_id=user.id, name="Cln", url="https://c.example.com"))
+    await test_db.flush()
     _add_full_visitor(test_db, site_id, test_vid, now)
     _add_full_visitor(test_db, site_id, real_vid, now)
     await test_db.commit()
@@ -92,6 +96,9 @@ class TestCleanupTestVisitors:
         test_vid = cleanup_setup["test_vid"]
         real_vid = cleanup_setup["real_vid"]
 
+        for model in EVIDENCE_MODELS:
+            assert await _count(test_db, model, sid, test_vid) == 1, model.__name__
+
         resp = await test_client.delete(
             f"/api/v1/visitors/{sid}/cleanup-test", headers=_auth(cleanup_setup["token"])
         )
@@ -101,12 +108,13 @@ class TestCleanupTestVisitors:
         assert body["visitors_deleted"] == 1
         assert body["events_deleted"] == 1
 
+        every = (Visitor, Event, IdentifiedVisitor, EnrichmentProfile, VisitorEmail, *EVIDENCE_MODELS)
         # Test visitor: gone from EVERY table — no orphans left behind.
-        for model in (Visitor, Event, IdentifiedVisitor, EnrichmentProfile, VisitorEmail):
+        for model in every:
             assert await _count(test_db, model, sid, test_vid) == 0, model.__name__
 
         # Real visitor: fully intact.
-        for model in (Visitor, Event, IdentifiedVisitor, EnrichmentProfile, VisitorEmail):
+        for model in every:
             assert await _count(test_db, model, sid, real_vid) == 1, model.__name__
 
     @pytest.mark.asyncio

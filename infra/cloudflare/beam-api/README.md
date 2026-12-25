@@ -60,10 +60,11 @@ auto-identify for a site, or move a post back to draft.
 
 **3. APPROVAL 1: change the production database.**
 
-Sixteen migrations are waiting after `d3f8a2c61b47`. In order: `e8c4a1b67d02`,
+Seventeen migrations are waiting after `d3f8a2c61b47`. In order: `e8c4a1b67d02`,
 `b4d9e1a7c052`, `c5e0f2b8d163`, `e8c4b2a7d913`, `e9c4a7d2f318`, `e5c2a9f71d36`,
 `f7d1b3c84e29`, `a2d6e8f41c93`, `b3e9c4d71a58`, `c8f2a6d40e17`, `d9b4e7a2c615`,
-`a2d5f9c31e07`, `f4a8c1d27e93`, `b9e3d7f25a14`, `a6c3e9f15b48` and `b3d9e6a2f174`.
+`a2d5f9c31e07`, `f4a8c1d27e93`, `b9e3d7f25a14`, `a6c3e9f15b48`, `b3d9e6a2f174` and
+`e2b7c94d1f63`.
 They add tables and columns and turn on row level security. They change no
 existing row. From the repository root, with the production `DATABASE_URL` set in
 your shell:

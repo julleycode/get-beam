@@ -327,6 +327,8 @@ async def delete_site(
             "resolution_logs",
             "identified_visitors",
             "enrichment_profiles",
+            "enrichment_field_values",
+            "email_verifications",
             "visitor_emails",
             "segment_members",
             "visitors",

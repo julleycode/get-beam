@@ -1,4 +1,8 @@
-"""Re-run enrichment for identified visitors that have no profile.
+"""Re-run enrichment for identified visitors that nobody has looked up yet.
+
+Either they have no profile, or their profile holds only a company guessed from
+the address domain because no people provider could be asked at the time (retried
+after 24 hours).
 
 Why a dedicated job: the resolution sweep only looks at visitors whose
 ``identity_status`` is still ``anonymous``, so a visitor that was identified and
@@ -23,6 +27,7 @@ import argparse
 import asyncio
 import importlib
 import pkgutil
+from datetime import datetime, timedelta, timezone
 
 import structlog
 
@@ -31,18 +36,42 @@ import apps.api.models as _models_pkg
 for _m in pkgutil.iter_modules(_models_pkg.__path__):
     importlib.import_module(f"apps.api.models.{_m.name}")
 
-from sqlalchemy import select  # noqa: E402
+from sqlalchemy import and_, exists, or_, select  # noqa: E402
 
 from apps.api.models.database import async_session  # noqa: E402
 from apps.api.models.enrichment import EnrichmentProfile  # noqa: E402
+from apps.api.models.enrichment_evidence import EnrichmentFieldValue  # noqa: E402
 from apps.api.models.visitor import IdentifiedVisitor, Visitor  # noqa: E402
-from apps.api.services.enricher import Enricher  # noqa: E402
+from apps.api.services.enricher import PROVIDERS_UNAVAILABLE, Enricher  # noqa: E402
 
 logger = structlog.get_logger()
 
+RETRY_AFTER = timedelta(hours=24)
+
+
+def _guessed_during_an_outage():
+    """The provider check stops a visitor who was found later from being picked
+    again forever. EXISTS, not a join: evidence has many rows per visitor."""
+
+    def evidence(*conditions):
+        return exists().where(
+            EnrichmentFieldValue.site_id == Visitor.site_id,
+            EnrichmentFieldValue.visitor_id == Visitor.visitor_id,
+            *conditions,
+        )
+
+    return and_(
+        evidence(
+            EnrichmentFieldValue.source == "email_domain",
+            EnrichmentFieldValue.confidence_basis == PROVIDERS_UNAVAILABLE,
+            EnrichmentFieldValue.updated_at < datetime.now(timezone.utc) - RETRY_AFTER,
+        ),
+        ~evidence(EnrichmentFieldValue.source.in_(("pdl", "apollo"))),
+    )
+
 
 async def backfill(*, apply: bool, limit: int, site_id: str | None) -> dict:
-    """Re-enrich identified-with-email visitors that have no profile row."""
+    """Re-enrich identified-with-email visitors nobody has looked up yet."""
     counters = {"candidates": 0, "enriched": 0, "still_empty": 0, "errors": 0}
 
     async with async_session() as db:
@@ -60,7 +89,7 @@ async def backfill(*, apply: bool, limit: int, site_id: str | None) -> dict:
             )
             .where(
                 IdentifiedVisitor.email.is_not(None),
-                EnrichmentProfile.id.is_(None),
+                or_(EnrichmentProfile.id.is_(None), _guessed_during_an_outage()),
                 # Agent-origin identities are never a real person.
                 IdentifiedVisitor.source_agent_visit_id.is_(None),
             )
@@ -100,11 +129,11 @@ async def backfill(*, apply: bool, limit: int, site_id: str | None) -> dict:
                     print(f"  no match {visitor.visitor_id[:8]}")
             except Exception as exc:
                 counters["errors"] += 1
-                logger.exception(
-                    "backfill_enrich_failed", visitor_id=visitor.visitor_id[:8]
-                )
-                print(f"  ERROR {visitor.visitor_id[:8]}: {type(exc).__name__} {exc}")
+                # The type only: a provider error can repeat the address.
+                error_type = type(exc).__name__
                 await db.rollback()
+                logger.warning("backfill_enrich_failed", error_type=error_type)
+                print(f"  ERROR: {error_type}")
 
     print(f"\n{counters}")
     return counters
