@@ -46,7 +46,7 @@ jobs:
       - run: npm ci
       - name: Shellcheck
         working-directory: .
-        run: shellcheck apps/web/scripts/*.sh
+        run: shellcheck -x apps/web/scripts/*.sh
       - name: Build
         # A made-up Clerk key: the build only needs its shape.
         run: |

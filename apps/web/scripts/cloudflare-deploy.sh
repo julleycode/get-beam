@@ -63,5 +63,6 @@ beam_wrangler r2 bucket info "$bucket" >/dev/null 2>&1 ||
 
 npx opennextjs-cloudflare deploy -- --var "NEXT_PUBLIC_RELEASE_SHA:$release"
 
-beam_wrangler secret list | grep -q '"CLERK_SECRET_KEY"' ||
+secrets="$(beam_wrangler secret list)" || beam_die "deployed, but could not list the secrets on beam-web."
+[[ "$secrets" == *'"CLERK_SECRET_KEY"'* ]] ||
   beam_die "deployed, but CLERK_SECRET_KEY is not set on beam-web, so pages will fail. See CLOUDFLARE.md, step 2."
