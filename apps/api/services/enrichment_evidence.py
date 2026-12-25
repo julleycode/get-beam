@@ -199,6 +199,8 @@ def values_agree(field: str, a: Any, b: Any) -> bool:
 
 
 def has_conflict(field: str, values: Iterable[Any]) -> bool:
+    """Whether real answers disagree. Leave out ``email_domain``: a name guessed from
+    an address ("Getbeam") is not a second opinion about the company ("Beam")."""
     if field in _NEVER_CONFLICT:
         return False
     return any(not values_agree(field, a, b) for a, b in combinations(list(values), 2))
@@ -570,7 +572,9 @@ async def load_evidence(
             match["displayed"] = True
         evidence[name] = {
             "status": "recorded" if sources else "not_recorded",
-            "conflict": has_conflict(name, [s["value"] for s in sources]),
+            "conflict": has_conflict(
+                name, [s["value"] for s in sources if s["source"] != "email_domain"]
+            ),
             "sources": sources,
         }
     return evidence
