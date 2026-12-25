@@ -8,7 +8,7 @@ date: 10-08-26
 
 # Beam - All Context
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 This file is the root context entrypoint for the repo.
 
@@ -133,9 +133,24 @@ Details + evidence: `process/general-plans/backlog/repo-audit_REPORT_14-11-26.md
   committed and is now lost entirely — see
   `process/features/visitors-identity/backlog/roster-precision-lost_NOTE_14-11-26.md`.
 
+## Hosting (25-12-26): moving to Cloudflare, not finished
+
+- **Railway API is gone** since about 2026-12-01 (`api.getbeam.fyi` answers Railway's "Application
+  not found"). Statements below that a merge to `main` deploys the API or runs migrations are history.
+- **Vercel still serves `getbeam.fyi`** behind Cloudflare DNS, frozen on Next.js 14
+  (`157dde0`). `apps/web/vercel.json` stops `main` from deploying. Do not redeploy production there:
+  the blog lives only in that deployment's cache, and Next.js 15 cannot read it.
+- **Target:** Worker `beam-api` (`infra/cloudflare/beam-api/README.md`) and Worker `beam-web`
+  (`apps/web/CLOUDFLARE.md`, Next.js 15 + OpenNext). Both deploy by hand, never on merge.
+- **Order is fixed: database, API, then website.** The new website has an empty cache, so the blog
+  fails while the API is down.
+- A new API setting or flag must be classified in `infra/cloudflare/beam-api/config/`; a unit test
+  fails otherwise.
+
 ## Go-to-Market Repositioning Release (24-12-26, branch `claude/youthful-bohr-www3fs`)
 
-Built and tested, NOT deployed until its PR merges to `main`. Every feature flag defaults OFF.
+Merged to `main` 2026-12-25 (PR 113). The API part is not live: see Hosting above. Every feature flag
+defaults OFF.
 Alembic head: `b3d9e6a2f174`.
 
 Beam's framing moves from "identify visitors" to "go-to-market agent": learn the company, write a
@@ -508,7 +523,7 @@ getbeam/
 
 ## Technology Stack
 
-- **Frontend:** Next.js 14.2 (App Router) + React 18, Tailwind CSS + shadcn/ui + Radix, TanStack Query 5, react-hook-form + zod, Recharts, Clerk 5 (auth) + legacy JWT signup/login endpoints
+- **Frontend:** Next.js 15.5 (App Router) + React 18, Tailwind CSS + shadcn/ui + Radix, TanStack Query 5, react-hook-form + zod, Recharts, Clerk 5 (auth) + legacy JWT signup/login endpoints
 - **Backend:** Python 3.11 (Dockerfile `python:3.11-slim`; type hints use 3.11-safe syntax only), FastAPI, SQLAlchemy 2 async + asyncpg, Alembic migrations, Celery 5 (redis broker) + APScheduler, structlog
 - **Data:** PostgreSQL 16 (primary — events ingest also lands in Postgres, e.g. `agent_visits`), Redis 7 (cache/queue/rate limits). `apps/api/services/clickhouse_client.py` + `CLICKHOUSE_*` config exist but have zero callers anywhere in `apps/api` (confirmed 23-07-26) — vestigial/unused, not the live events store.
 - **AI:** Google Gemini 2.5 Flash via raw httpx REST (`apps/api/services/gemini_client.py`). NOT Anthropic — `anthropic_api_key` is legacy; the only Claude call left is the public demo draft fallback in `routers/demo.py`. OpenRouter is the paid fallback for social replies.

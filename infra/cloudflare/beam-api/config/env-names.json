@@ -23,7 +23,8 @@
     "JWT_SECRET": "no such setting; the API signs its own tokens with APP_SECRET_KEY",
     "LEADPIPE_DEFAULT_PIXEL_ID": "removed; pixel ids are stored per site",
     "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "used by the web app only",
-    "PIXEL_BASE_URL": "not used in the code"
+    "PIXEL_BASE_URL": "not used in the code",
+    "PROXYCURL_API_KEY": "removed; the provider shut down"
   },
   "secrets": [
     "APP_SECRET_KEY",

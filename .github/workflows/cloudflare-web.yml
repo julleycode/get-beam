@@ -1,0 +1,90 @@
+# Checks the Cloudflare build of the website, and deploys it on request.
+# Runbook: apps/web/CLOUDFLARE.md
+name: Cloudflare web
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "infra/cloudflare/beam-api/scripts/**"
+      - ".github/workflows/cloudflare-web.yml"
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy after the checks pass (main branch only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-web-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+defaults:
+  run:
+    working-directory: apps/web
+
+jobs:
+  # No secrets in this job: it runs code from pull requests.
+  check:
+    name: Build and start on Workers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - name: Shellcheck
+        working-directory: .
+        run: shellcheck -x apps/web/scripts/*.sh
+      - name: Build
+        # A made-up Clerk key: the build only needs its shape.
+        run: |
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="pk_test_$(printf 'example.clerk.accounts.dev$' | base64 -w0)" \
+            scripts/cloudflare-deploy.sh --dry-run
+      - name: Static pages answer in the Workers runtime
+        run: |
+          npx wrangler dev --port 8787 --var CLERK_SECRET_KEY:sk_test_example > /tmp/dev.log 2>&1 &
+          for _ in $(seq 60); do curl -sf -o /dev/null localhost:8787/robots.txt && break; sleep 1; done
+          for path in / /onboarding /apply /sign-in /robots.txt; do
+            code=$(curl -s -o /tmp/body -w '%{http_code}' "localhost:8787$path")
+            echo "$path $code"
+            [ "$code" = 200 ] || { tail -40 /tmp/dev.log; exit 1; }
+          done
+          curl -s localhost:8787/ | cmp - public/beam/index.html
+
+  deploy:
+    name: Deploy
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      # Must come before any wrangler output: the account id is masked here.
+      - name: Check the account and hide it from the log
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_BIN: ${{ github.workspace }}/apps/web/node_modules/.bin/wrangler
+        run: ../../infra/cloudflare/beam-api/scripts/ci-mask.sh
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+        run: scripts/cloudflare-deploy.sh
+      - name: Smoke test
+        run: scripts/cloudflare-smoke.sh "${BEAM_API_URL/beam-api/beam-web}"

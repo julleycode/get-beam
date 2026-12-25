@@ -7,5 +7,5 @@ export async function register() {
   }
 }
 
-// Next.js 15 calls this. Next.js 14 ignores the export; it does not throw.
+// Next.js 15 calls this for errors in server rendering and route handlers.
 export const onRequestError = Sentry.captureRequestError;

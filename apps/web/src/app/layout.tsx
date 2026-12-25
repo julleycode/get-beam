@@ -1,14 +1,29 @@
 import type { Metadata } from "next";
-import { Inter, Fraunces, DM_Mono } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
+import localFont from "next/font/local";
 import { cn } from "@/lib/utils";
 import { OG_IMAGE, OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH, SITE_URL } from "@/lib/blog-fetch";
 import { Providers } from "./providers";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-serif", weight: ["400", "500", "600"] });
-const dmMono = DM_Mono({ subsets: ["latin"], variable: "--font-mono", weight: ["400", "500"] });
+// Stored in the repo: a production build failed when Google Fonts misbehaved.
+const inter = localFont({
+  src: "../fonts/inter-latin.woff2",
+  weight: "100 900",
+  variable: "--font-sans",
+});
+const fraunces = localFont({
+  src: "../fonts/fraunces-latin.woff2",
+  weight: "400 600",
+  variable: "--font-serif",
+  adjustFontFallback: "Times New Roman",
+});
+const dmMono = localFont({
+  src: [
+    { path: "../fonts/dm-mono-latin-400.woff2", weight: "400" },
+    { path: "../fonts/dm-mono-latin-500.woff2", weight: "500" },
+  ],
+  variable: "--font-mono",
+});
 
 // Social-card defaults for every App Router page. Without these, any route
 // outside /blog (e.g. /pricing) shared on LinkedIn/Facebook/X previews as a
@@ -53,7 +68,6 @@ export default function RootLayout({
     <html lang="en">
       <body className={cn(inter.variable, fraunces.variable, dmMono.variable, "font-sans antialiased")}>
         <Providers>{children}</Providers>
-        <Analytics />
       </body>
     </html>
   );

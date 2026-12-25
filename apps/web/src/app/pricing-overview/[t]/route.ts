@@ -52,11 +52,11 @@ the human approves and sends.</p>
 </html>`;
 }
 
-export function GET(
+export async function GET(
   _req: Request,
-  { params }: { params: { t: string } }
-): Response {
-  const { t } = params;
+  { params }: { params: Promise<{ t: string }> }
+): Promise<Response> {
+  const { t } = await params;
 
   // XSS gate — reject before ANY HTML is built.
   if (!TOKEN_RE.test(t)) {
