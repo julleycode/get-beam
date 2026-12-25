@@ -9,7 +9,7 @@ feature: visitors-identity
 
 **Date**: 25-12-26
 **Complexity**: COMPLEX (one plan, seven small phases)
-**Status**: 🧪 Phases 1 to 6 built, automated gates green, nothing checked against a live provider. Phase 7 not started.
+**Status**: 🧪 Phases 1 to 6 built, automated gates green, two independent reviews done and their findings fixed. Nothing checked against a live provider. Phase 7 left: step 59 evidence pack and step 60 operator checks.
 **Branch**: `enrichment-proof`. The repository is public: no real addresses, account ids, keys or customer names in code, tests, fixtures or this folder.
 
 ## TL;DR
@@ -145,7 +145,10 @@ Rank: `manual` > `pdl` > `apollo` > `tinyfish` > `email_domain` > `unrecorded`.
 
 Manual identify, reject-then-resolve and `_save_identified` can all replace a visitor's email. Without a guard, the old person's `pdl` row would outrank the new person's `apollo` answer.
 
-- `record` compares `subject_bidx` with the current address. On a mismatch it deletes the old provider rows and clears the evidence-tracked profile columns before applying the new values. `manual` rows stay: the owner typed them for this visitor.
+- `record` compares `subject_bidx` with the current address. On a mismatch it deletes the old provider rows and clears the evidence-tracked profile columns before applying the new values. `manual` rows go too: they were typed about the old person.
+- Where an identity is overwritten (manual identify, `_save_identified`, a merge), `person_change.settle_identity_change` decides first. The same person means the same address, the same first and last name, or, when one side has no name, an address that spells it. Anything less certain is somebody else: every person column and all evidence is cleared. For the same person the evidence moves to the new address.
+- A profile from before evidence existed does not say whose it is. Once the providers have answered, it is kept only when the employer, a link or the name ties it to the current person.
+- The person is checked again, under the lock, before anything a slow lookup found is saved.
 - `load_evidence` hides mismatched provider rows, for the page and the subject export alike. For a merged visitor, the current address is the one on `canonical_visitor_id`.
 
 ### Concurrency and erasure
@@ -175,7 +178,7 @@ Two sources conflict when normalized values differ. Company: reuse `job_change_d
 - Nothing found and any provider unavailable: leave `enrichment_status` as it was (`pending`).
 - Domain-only result while a provider was unavailable: save it, set `partial`, and set `confidence_basis="people_providers_unavailable"` on the domain rows. `jobs/backfill_enrichment.py` also selects these, but only when no `pdl` or `apollo` row exists for the visitor and the marker is over 24 hours old; otherwise a repaired visitor would be selected forever. A later conclusive miss rewrites the domain rows without the marker. The resolution sweep never revisits identified visitors, so this operator-run job is the retry path.
 - `_enrich_pdl` and `_enrich_apollo` keep returning a dict or None, because `routers/demo.py` and the job-change detector call them. A new keyword `strict=False` on `_enrich_apollo` raises `ProviderUnavailable` when true; only `enrich_tier1` passes it.
-- **Outage spending cap.** When PDL was unavailable or not configured, each real Apollo request first claims `apollo_outage_daily_cap` (Redis daily counter, all sites together). The claim comes after the cache check, so cache hits are free. Cap spent or Redis down: treat Apollo as unavailable. An ordinary PDL miss is not capped, as today.
+- **Outage spending cap.** When PDL was unavailable or not configured, each real Apollo request first claims `apollo_outage_daily_cap` (counted in `api_usage_logs`, all sites together). The claim comes after the cache check, so cache hits are free. Cap spent or not countable: treat Apollo as unavailable. An ordinary PDL miss is not capped, as today.
 - Log the exception class only. PDL's request URL contains the address.
 
 ### Provider cache scope
@@ -489,7 +492,8 @@ Validators:
 |---|---|
 | Evidence table missing or write fails | Savepoint rolls back; enrichment continues; error type logged |
 | PDL and Apollo both down | Status stays retryable; domain facts may show with their source |
-| Redis down | Caps fail closed; no paid lookup or verification |
+| Redis down or restarted | Caps still hold: they are counted in the database |
+| Claims cannot be counted | Caps fail closed; no capped paid lookup or verification; sending continues |
 | DNS or Hunter down | `unknown`; sending continues |
 | Email address changed after a check | Old result ignored; shows unchecked |
 | Boolean where a phone is expected | Dropped; key names logged |
@@ -565,10 +569,10 @@ These do not block code. They block turning flags on.
 ## Resume and Execution Handoff
 
 1. **Plan path:** `process/features/visitors-identity/active/enrichment-with-proof_25-12-26/enrichment-with-proof_PLAN_25-12-26.md`
-2. **Last completed step:** 55 (Phases 1 to 6). See Deviations.
+2. **Last completed step:** 58. See Deviations.
 3. **Validate-contract status:** written 25-12-26, below.
 4. **Context loaded:** `process/context/all-context.md`, `process/context/tests/all-tests.md`, orchestration protocol, visitors-identity feature files, outbound-prospecting provider research.
-5. **Next step:** Phase 7, then the operator checks.
+5. **Next step:** independent re-check of the review fixes, step 59 evidence pack, then the operator checks.
 
 ## Deviations
 
@@ -600,6 +604,10 @@ These do not block code. They block turning flags on.
 | Step 45 | "Verified visitor" now reads "Identified visitor" | It could sit next to an address that is not verified |
 | Step 45 | The action buttons wrap on a phone | The second one ran off the screen |
 | Step 46 | `vitest.config.ts` compiles JSX the way Next does | No component could be rendered in a test before |
+| Review | `manual` evidence about a previous person is deleted, not kept | It described the old person. The owner sees an empty field instead of somebody else's |
+| Review | Daily caps moved from Redis to `api_usage_logs` (category `daily_cap`) | Redis on Cloudflare starts empty at every restart, which reset the caps. TinyFish and per-site job-change caps are still in Redis |
+| Review | Erasure and site delete also clear TinyFish, Twitter and OSINT cache entries, and a lookup that ends after them clears its own | They held personal data for up to 30 days. Clearing also makes other customers of a shared entry look it up again |
+| Review | `email_domain` never counts as a disagreeing source | A guess from an address is not a second opinion |
 | Extra | Three demo log lines now record the error type, not its text | PDL's request URL contains the address |
 
 ## Validate Contract
